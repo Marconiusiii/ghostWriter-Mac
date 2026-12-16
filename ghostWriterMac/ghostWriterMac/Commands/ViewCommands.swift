@@ -6,7 +6,7 @@ struct ViewCommands: Commands {
     private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
 
     private var zoomBinding: Binding<Int> {
-        editors.active?.render.isShowing == true ? $settings.renderZoom : $settings.zoom
+        editors.renderActive ? $settings.renderZoom : $settings.zoom
     }
     private var zoom: Int {
         get { zoomBinding.wrappedValue }
@@ -16,9 +16,9 @@ struct ViewCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Divider()
-            Button("Show Editor") { editors.active?.render.showEditor() }
+            Button("Show Editor") { editors.showEditor() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-                .disabled(unavailable || editors.active?.render.isShowing != true)
+                .disabled(unavailable || !editors.renderActive)
             Button("Render") {
                 editors.active?.renderDocument(store: editors.store, settings: settings)
             }

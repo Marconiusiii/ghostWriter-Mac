@@ -29,14 +29,23 @@ enum CustomStylesheetChecks {
         guard let url = store.selected, let session = store.open(url) else { throw CheckFailure() }
         session.buffer.readText = { "# Unpublished" }
         session.buffer.selection = NSRange(location: 3, length: 2)
+        var presentations = 0
+        session.render.presentWindow = { presentations += 1 }
         session.render.render(session, store: store, settings: reopened, fontSize: 16)
         for _ in 0..<200 where session.render.page == nil && session.render.error == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         let html = session.render.page?.html ?? ""
         try verify(html.contains("<h1>Unpublished</h1>") && html.contains(updated), session.render.error ?? "")
-        session.render.showEditor()
-        try verify(!session.render.isShowing && session.buffer.selection == NSRange(location: 3, length: 2))
+        try verify(presentations == 1)
+        let original = session.render.page?.id
+        session.render.render(session, store: store, settings: reopened, fontSize: 16, explicit: false)
+        for _ in 0..<200 where session.render.page?.id == original && session.render.error == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try verify(session.render.isShowing && session.render.page?.id != original && presentations == 1)
+        session.render.closePreview()
+        try verify(!session.closed && !session.render.isShowing && session.buffer.selection == NSRange(location: 3, length: 2))
         try verify(try String(contentsOf: url, encoding: .utf8).isEmpty)
         store.finish(session)
 

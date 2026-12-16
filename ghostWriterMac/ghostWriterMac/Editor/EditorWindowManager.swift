@@ -5,6 +5,7 @@ import Observation
     let store: DocumentStore
     let settings: AppSettings
     private(set) var active: EditorSession?
+    private(set) var renderActive = false
     @ObservationIgnored private var controllers: [EditorWindowController] = []
     @ObservationIgnored private var nextOrigin: NSPoint?
 
@@ -49,14 +50,27 @@ import Observation
         window.tabbingMode = .automatic
     }
 
+    func showEditor() {
+        guard renderActive, let active, active.sheet == nil else { return }
+        controller(for: active)?.showEditor()
+    }
+
     func activated(_ controller: EditorWindowController) {
         controllers.removeAll { $0 === controller }
         controllers.insert(controller, at: 0)
+        renderActive = false
         active = controller.session
     }
 
-    func resigned(_ session: EditorSession) {
-        if active === session { active = nil }
+    func activatedRender(_ session: EditorSession) {
+        renderActive = true
+        active = session
+    }
+
+    func resigned(_ session: EditorSession, render: Bool = false) {
+        guard active === session, renderActive == render else { return }
+        active = nil
+        renderActive = false
     }
 
     func closed(_ controller: EditorWindowController) {

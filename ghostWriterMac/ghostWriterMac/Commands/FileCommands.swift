@@ -29,7 +29,7 @@ struct FileCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Document...") {
-                if let active { active.sheet = .document }
+                if let active { active.present(.document, inRender: editors.renderActive) }
                 else if let store { store.sheet = .document(store.directory) }
             }
             .keyboardShortcut("n").disabled(store == nil && active == nil)
@@ -60,7 +60,7 @@ struct FileCommands: Commands {
             Button("Save") { active?.save() }
                 .keyboardShortcut("s").disabled(active == nil)
             if let active {
-                Button("Rename...") { active.sheet = .rename }
+                Button("Rename...") { active.present(.rename, inRender: editors.renderActive) }
                 Button("Duplicate") { editors.store.duplicate(active.url, from: active) }
             } else if let store {
                 if let url = store.selected {
@@ -82,7 +82,7 @@ struct FileCommands: Commands {
             }
             Divider()
             Button("Export...") {
-                if let active { active.sheet = .export }
+                if let active { active.present(.export, inRender: editors.renderActive) }
                 else if let store, let url = store.selected { store.sheet = .export(url) }
             }
             .keyboardShortcut("e").disabled(active == nil && store?.selected == nil)

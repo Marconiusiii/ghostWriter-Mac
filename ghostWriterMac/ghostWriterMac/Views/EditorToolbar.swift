@@ -5,7 +5,6 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
     private let store: DocumentStore
     private let settings: AppSettings
     private let render = NSToolbarItem.Identifier("editor.render")
-    private weak var renderItem: NSToolbarItem?
     private let newDocument = NSToolbarItem.Identifier("editor.new")
     private let save = NSToolbarItem.Identifier("editor.save")
     private let export = NSToolbarItem.Identifier("editor.export")
@@ -15,17 +14,6 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
         self.store = store
         self.settings = settings
         super.init()
-        session.render.modeChanged = { [weak self] showing in
-            if let self, let item = renderItem { configure(item, showing: showing) }
-        }
-    }
-
-    private func configure(_ item: NSToolbarItem, showing: Bool) {
-        if showing {
-            item.ghostAction("Editor", symbol: "pencil.line", action: #selector(showEditor))
-        } else {
-            item.ghostAction("Render", symbol: "doc.richtext", action: #selector(renderDocument))
-        }
     }
 
     func makeToolbar() -> NSToolbar {
@@ -54,8 +42,7 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
         case save:
             item.ghostAction("Save", symbol: "square.and.arrow.down", action: #selector(saveDocument))
         case render:
-            if flag { renderItem = item }
-            configure(item, showing: session.render.isShowing)
+            item.ghostAction("Render", symbol: "doc.richtext", action: #selector(renderDocument))
         case export:
             item.ghostAction("Export", symbol: "square.and.arrow.up", action: #selector(exportDocument))
         default: return nil
@@ -64,7 +51,6 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
     }
 
     @objc private func renderDocument() { session.renderDocument(store: store, settings: settings) }
-    @objc private func showEditor() { session.render.showEditor() }
     @objc private func create() { session.sheet = .document }
     @objc private func saveDocument() { session.save() }
     @objc private func exportDocument() { session.sheet = .export }

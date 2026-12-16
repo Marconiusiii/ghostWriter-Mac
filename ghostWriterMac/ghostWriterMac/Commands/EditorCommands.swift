@@ -24,6 +24,7 @@ struct EditorCommands: Commands {
                     Button("Find...") { find(.showFindInterface) }.keyboardShortcut("f")
                     Button("Find and Replace...") { find(.showReplaceInterface) }
                         .keyboardShortcut("f", modifiers: [.command, .option])
+                        .disabled(editors.renderActive)
                     Button("Find Next") { find(.nextMatch) }.keyboardShortcut("g")
                     Button("Find Previous") { find(.previousMatch) }
                         .keyboardShortcut("g", modifiers: [.command, .shift])

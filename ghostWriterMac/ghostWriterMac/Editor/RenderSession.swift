@@ -10,14 +10,14 @@ import Observation
     private(set) var page: Page?
     var isShowing: Bool { page != nil }
     var error: String?
-    @ObservationIgnored var modeChanged: ((Bool) -> Void)?
+    @ObservationIgnored var presentWindow: (() -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    func showEditor() {
+    func closePreview() {
         task?.cancel()
         task = nil
         page = nil
-        modeChanged?(false)
+        error = nil
     }
 
     func render(_ session: EditorSession, store: DocumentStore, settings: AppSettings,
@@ -63,7 +63,7 @@ import Observation
                     }
                 }
                 page = Page(html: html)
-                modeChanged?(true)
+                if explicit { presentWindow?() }
                 if explicit && settings.renderSound { await RenderSound.shared.play() }
             } catch {
                 guard !Task.isCancelled, session?.url == file else { return }

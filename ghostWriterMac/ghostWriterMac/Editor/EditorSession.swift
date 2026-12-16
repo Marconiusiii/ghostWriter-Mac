@@ -18,7 +18,17 @@ enum EditorSheet: Identifiable {
     @ObservationIgnored private var refresh: Task<Void, Never>?
     @ObservationIgnored private var reportedExternalChange = false
     var cloudDisconnected = false
-    var sheet: EditorSheet?
+    // Keep a sheet on its originating window even when the sheet becomes key.
+    private(set) var sheetInRender = false
+    var sheet: EditorSheet? {
+        didSet { if sheet == nil { sheetInRender = false } }
+    }
+    func present(_ item: EditorSheet, inRender: Bool) {
+        guard sheet == nil else { return }
+        sheetInRender = inRender
+        sheet = item
+    }
+
     var failure: String?
     var pendingOpen: URL?
     var pendingMode: DocumentOpeningPreference?
@@ -62,7 +72,7 @@ enum EditorSheet: Identifiable {
     func finish() {
         autosave.cancel()
         refresh?.cancel()
-        render.showEditor()
+        render.closePreview()
         closed = true
         buffer.readText = nil
     }
