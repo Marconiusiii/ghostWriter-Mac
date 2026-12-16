@@ -167,6 +167,7 @@ enum MovementTarget: Equatable {
     // Keep it separate so a click or ordinary row navigation never starts a move.
     private var held: URL?
     private var navigated: URL?
+    private var voiceOverDrag = false
 
     func hold(_ url: URL) {
         guard held == nil, source == nil else { return }
@@ -219,8 +220,9 @@ enum MovementTarget: Equatable {
         if id == nil { cancel() }
     }
 
-    func begin(_ url: URL, in store: DocumentStore) -> UUID {
+    func begin(_ url: URL, in store: DocumentStore, voiceOver: Bool = false) -> UUID {
         let token = UUID()
+        voiceOverDrag = voiceOver
         if source != url {
             prepare(url, in: store)
             store.announceMovement("Moving \(url.libraryTitle).")
@@ -276,16 +278,27 @@ enum MovementTarget: Equatable {
         }
     }
 
+    // Native drag callbacks can arrive before the cursor reaches the row.
+    // Use the row's label for the whole drag, regardless of callback order.
+    private func usesRowLabel(_ target: MovementTarget) -> Bool {
+        guard voiceOverDrag, initialOrder != nil else { return false }
+        switch target {
+        case .row, .centered: return true
+        case .folder, .unavailable: return false
+        }
+    }
+
     @discardableResult
     func hover(_ target: MovementTarget, spokenByRow: Bool = false) -> Bool {
         guard let store, let source else { return false }
         if indicator == target { return true }
+        let shouldAnnounce = !spokenByRow && !usesRowLabel(target)
         guard let placement = placement(target) else {
             indicator = nil
             last = nil
             // Crossing the source or its original gap is not a failed move.
             let original = target.url == source || target.url.map { initialOrder?.others.contains($0) == true } == true
-            if !original && !rejected && !spokenByRow { store.announceMovement("Can't move here.") }
+            if !original && !rejected && shouldAnnounce { store.announceMovement("Can't move here.") }
             rejected = !original
             return false
         }
@@ -299,7 +312,7 @@ enum MovementTarget: Equatable {
         rejected = false
         if last != placement {
             last = placement
-            if !spokenByRow {
+            if shouldAnnounce {
                 store.announceMovement(placement.message(root: store.root, library: store.storage.name))
             }
         }
@@ -316,7 +329,7 @@ enum MovementTarget: Equatable {
             return false
         }
         let initial = initialOrder
-        let announced = placement == last
+        let announced = placement == last || usesRowLabel(target)
         reset()
         if case .folder(let folder) = placement {
             return store.moveItem(source, into: folder)
@@ -340,6 +353,7 @@ enum MovementTarget: Equatable {
 
     private func reset() {
         id = nil
+        voiceOverDrag = false
         held = nil
         navigated = nil
         source = nil

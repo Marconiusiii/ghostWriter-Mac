@@ -24,7 +24,7 @@ struct DocumentRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .ghostRow()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .onDrag { store.dragProvider(for: url) }
+            .onDrag { store.dragProvider(for: url, voiceOver: voiceOver) }
             .simultaneousGesture(voiceOver && store.canReorder ? heldRow : nil)
             .onChange(of: pressing) { _, pressed in
                 if !pressed { store.documentDrag.endHold(url) }
@@ -102,8 +102,8 @@ nonisolated private final class MovementLifetime: Sendable {
 }
 
 extension DocumentStore {
-    func dragProvider(for url: URL) -> NSItemProvider {
-        let token = documentDrag.begin(url, in: self)
+    func dragProvider(for url: URL, voiceOver: Bool) -> NSItemProvider {
+        let token = documentDrag.begin(url, in: self, voiceOver: voiceOver)
         let lifetime = MovementLifetime { [weak documentDrag] in
             if documentDrag?.id == token { documentDrag?.cancel() }
         }
