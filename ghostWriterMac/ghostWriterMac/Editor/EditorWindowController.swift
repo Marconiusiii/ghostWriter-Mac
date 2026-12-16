@@ -1,4 +1,33 @@
+import Carbon.HIToolbox
 import SwiftUI
+
+private final class EditorWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // Give document tabs precedence over AppKit's next-key-view behavior
+        // only for the two tab shortcuts in a multi-document editor window.
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        guard event.type == .keyDown, event.keyCode == kVK_Tab,
+              modifiers == .control || modifiers == [.control, .shift],
+              isKeyWindow, attachedSheet == nil, NSApp.modalWindow == nil,
+              let group = tabGroup, group.windows.count > 1,
+              let controller = windowController as? EditorWindowController,
+              controller.session.sheet == nil,
+              (firstResponder as? NSTextView)?.isFieldEditor != true,
+              (firstResponder as? NSTextInputClient)?.hasMarkedText() != true else {
+            return super.performKeyEquivalent(with: event)
+        }
+
+        if modifiers.contains(.shift) {
+            selectPreviousTab(nil)
+        } else {
+            selectNextTab(nil)
+        }
+        // AppKit can restore a toolbar button as the tab's last responder.
+        let destination = group.selectedWindow?.windowController as? EditorWindowController
+        destination?.focusEditor()
+        return true
+    }
+}
 
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
     let session: EditorSession
@@ -11,7 +40,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         self.session = session
         self.manager = manager
         tools = EditorToolbar(session: session, store: manager.store, settings: manager.settings)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: GhostSize.editorWidth,
+        let window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: GhostSize.editorWidth,
                                                    height: GhostSize.defaultHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
@@ -48,8 +77,13 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.tabGroup?.selectedWindow = window
         window.makeKeyAndOrderFront(nil)
-        if let text = scroll.documentView, text.acceptsFirstResponder,
-           !session.cloudDisconnected, window.attachedSheet == nil {
+        focusEditor()
+    }
+
+    fileprivate func focusEditor() {
+        if let window, window.isKeyWindow, window.attachedSheet == nil,
+           !session.closed, !session.cloudDisconnected, session.sheet == nil,
+           let text = scroll.documentView, text.acceptsFirstResponder, window.firstResponder !== text {
             window.makeFirstResponder(text)
         }
     }
