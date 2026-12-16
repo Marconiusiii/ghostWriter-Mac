@@ -6,6 +6,7 @@ mkdir -p build/Checks
 xcrun swiftc -parse-as-library -enable-bare-slash-regex -default-isolation MainActor -module-cache-path "$PWD/build/Checks/Modules" \
     "$sourceRoot"/Markdown/*.swift "$sourceRoot"/Export/*.swift \
     "$sourceRoot"/Model/*.swift "$sourceRoot"/Editor/Editor{DocumentBuffer,SaveController,Session}.swift \
+    "$sourceRoot"/Editor/RenderSession.swift "$sourceRoot"/Support/RenderSound.swift \
     "$sourceRoot"/Support/DateFormatting.swift "$sourceRoot"/Store/SupportStore.swift "$sourceRoot"/DesignSystem/GhostWriterAppearance.swift BackgroundChecks/*.swift \
     -o build/Checks/LibraryChecks
 build/Checks/LibraryChecks "$sourceRoot/Assets.xcassets"

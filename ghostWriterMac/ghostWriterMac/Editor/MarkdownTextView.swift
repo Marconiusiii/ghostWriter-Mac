@@ -39,6 +39,9 @@ struct MarkdownTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        // Keep the same AppKit text storage, selection, scroll offset and undo stack.
+        let hidden = session.render.isShowing
+        if scroll.isHidden != hidden { scroll.isHidden = hidden }
         // Leave AppKit in charge of selection, marked text and undo.
         guard let text = scroll.documentView as? NSTextView else { return }
         applyTheme(to: text, in: scroll)

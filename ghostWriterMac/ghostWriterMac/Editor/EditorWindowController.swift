@@ -8,7 +8,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     init(session: EditorSession, manager: EditorWindowManager) {
         self.session = session
         self.manager = manager
-        tools = EditorToolbar(session: session)
+        tools = EditorToolbar(session: session, store: manager.store, settings: manager.settings)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: GhostSize.editorWidth,
                                                    height: GhostSize.defaultHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],

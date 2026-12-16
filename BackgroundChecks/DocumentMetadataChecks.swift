@@ -25,9 +25,11 @@ enum DocumentMetadataChecks {
         try source.write(to: url, atomically: true, encoding: .utf8)
         guard let session = store.open(url) else { throw CheckFailure() }
         store.refreshOpenDocuments()
+        store.metadata.setStyle(.standard, for: url)
         store.metadata.togglePin(url)
         store.metadata.toggleInclusion(url)
         let details = store.metadata.details(for: url)
+        try verify(details.style == .standard)
         try verify(details.pinned && !details.included && store.visible.first == url)
         try verify(details.pinAction == "Unpin" && details.compilationAction == "Include in Compilations")
         let reopened = DocumentStore(storage: storage, defaults: defaults)
@@ -68,6 +70,9 @@ enum DocumentMetadataChecks {
         store.duplicate(restored)
         guard let copy = store.selected, copy != restored else { throw CheckFailure() }
         try verify(store.metadata.details(for: copy).lastOpened == nil)
+        try verify(store.metadata.details(for: copy).style == .standard)
+        store.metadata.setStyle(nil, for: copy)
+        try verify(store.metadata.details(for: copy).style == nil && store.metadata.details(for: restored).style == .standard)
         store.discard(restored)
         guard let deleted = store.deleted.first else { throw CheckFailure() }
         store.purge(deleted)

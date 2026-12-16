@@ -30,6 +30,19 @@ enum FileListField: String, CaseIterable {
             appearance.apply()
         }
     }
+    var defaultStyle: DocumentStyle {
+        didSet {
+            if let data = try? PropertyListEncoder().encode(defaultStyle) {
+                defaults.set(data, forKey: "defaultDocumentStyle")
+            }
+        }
+    }
+    var renderSound: Bool {
+        didSet { defaults.set(renderSound, forKey: "renderSound") }
+    }
+    var renderZoom: Int {
+        didSet { defaults.set(renderZoom, forKey: "renderZoom") }
+    }
     var zoom: Int {
         didSet { defaults.set(zoom, forKey: "textZoom") }
     }
@@ -37,6 +50,12 @@ enum FileListField: String, CaseIterable {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
+            try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
+        } ?? .ghostWriter
+        renderSound = defaults.object(forKey: "renderSound") as? Bool ?? true
+        let renderSize = defaults.integer(forKey: "renderZoom")
+        renderZoom = TextZoom.levels.contains(renderSize) ? renderSize : TextZoom.standard
         if let savedFields = defaults.stringArray(forKey: "fileListFields") {
             fileListFields = Set(savedFields.compactMap(FileListField.init(rawValue:)))
         } else {

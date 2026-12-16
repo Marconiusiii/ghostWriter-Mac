@@ -39,7 +39,7 @@ nonisolated enum HTMLTemplate {
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>\(MarkdownRenderer.escape(title))</title>
-        \(baseStyle == .none ? "" : "<style>" + (baseStyle == .ghostWriter ? stylesheet(baseFontPointSize: baseFontPointSize) + noteLinkStyles : exportStylesheet(for: baseStyle) + "\nhtml { font-size: \(String(format: "%.1f", max(12, baseFontPointSize)))px; }") + "</style>")
+        \(previewStyle(baseStyle, size: baseFontPointSize))
         \(authored.styles)
         </head>
         <body>
@@ -49,6 +49,17 @@ nonisolated enum HTMLTemplate {
         </body>
         </html>
         """
+    }
+
+    private static func previewStyle(_ style: HTMLExportStyle, size: CGFloat) -> String {
+        switch style {
+        case .none: return ""
+        case .ghostWriter: return "<style>" + stylesheet(baseFontPointSize: size) + noteLinkStyles + "</style>"
+        case .standard:
+            let base = String(format: "%.1f", max(12, size))
+            return "<style>" + exportStylesheet(for: style) + "\nhtml { font-size: \(base)px; }</style>"
+        case .custom: return "<style>" + exportStylesheet(for: style) + "</style>"
+        }
     }
 
     /// A standalone document for export or sharing. Font sizing is left to the
@@ -285,6 +296,7 @@ nonisolated enum HTMLTemplate {
 
     /// Shared export CSS, independent of the in-app preview's text sizing.
     static func exportStylesheet(for style: HTMLExportStyle) -> String {
+        if case .custom(let css) = style { return css }
         guard style != .none else { return "" }
         return (style == .ghostWriter ? ghostWriterExportStylesheet : exportStylesheet) + "\n" + noteLinkStyles
     }

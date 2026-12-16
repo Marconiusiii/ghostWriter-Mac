@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 // Resolve the current URL at the time of the action. An open file or one
@@ -10,6 +10,7 @@ enum EditorSheet: Identifiable {
 
 @MainActor @Observable final class EditorSession: Identifiable {
     let id = UUID()
+    let render = RenderSession()
     let buffer: EditorDocumentBuffer
     private let positions: EditorPositionStore
     private let autosave = EditorSaveController()
@@ -26,6 +27,11 @@ enum EditorSheet: Identifiable {
     init(url: URL, positions: EditorPositionStore) throws {
         self.positions = positions
         buffer = try EditorDocumentBuffer(url: url, position: positions.position(for: url) ?? 0)
+    }
+
+    func renderDocument(store: DocumentStore, settings: AppSettings, explicit: Bool = true) {
+        render.render(self, store: store, settings: settings,
+                      fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize, explicit: explicit)
     }
 
     func changed() {
@@ -56,6 +62,7 @@ enum EditorSheet: Identifiable {
     func finish() {
         autosave.cancel()
         refresh?.cancel()
+        render.showEditor()
         closed = true
         buffer.readText = nil
     }

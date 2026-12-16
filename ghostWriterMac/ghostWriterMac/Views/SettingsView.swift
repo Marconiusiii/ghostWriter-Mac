@@ -12,6 +12,8 @@ struct SettingsView: View {
                 .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
             EditorSettingsView()
                 .tabItem { Label("Editor", systemImage: "textformat.size") }
+            RenderingSettingsView()
+                .tabItem { Label("Rendering", systemImage: "doc.richtext") }
             LibrarySettingsView(store: store)
                 .tabItem { Label("Library", systemImage: "books.vertical") }
         }

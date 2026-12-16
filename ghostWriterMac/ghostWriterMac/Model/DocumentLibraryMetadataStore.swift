@@ -8,6 +8,7 @@ struct DocumentDetails: Codable, Equatable {
     var included = true
     var language = DocumentLanguage.automatic
     var lastOpened: Date?
+    var style: DocumentStyle?
 
     var pinAction: String { pinned ? "Unpin" : "Pin" }
     var compilationAction: String { included ? "Exclude from Compilations" : "Include in Compilations" }
@@ -76,6 +77,10 @@ struct DocumentDetails: Codable, Equatable {
 
     func details(for url: URL) -> DocumentDetails {
         records[key(url)] ?? DocumentDetails()
+    }
+
+    func setStyle(_ style: DocumentStyle?, for url: URL) {
+        records[key(url), default: DocumentDetails()].style = style
     }
 
     func togglePin(_ url: URL) {

@@ -69,6 +69,15 @@ enum MarkdownRendererChecks {
         let details = "## Context\n\n<details><summary>More</summary><p>Text</p></details>"
         try verify(MarkdownRenderer.html(from: details).contains("<details><summary>More</summary>"))
         try verify(MarkdownDocumentParser.parse(details).headings().map(\.level) == [2, 3])
+        let css = "p {color:purple}"
+        let custom = HTMLTemplate.exportDocument(title: "Example", style: .custom(css), body: body)
+        try verify(custom.contains(css) && !custom.contains("--page-bg"))
+        guard let base = custom.range(of: css), let authored = custom.range(of: "p {color:navy}") else {
+            throw CheckFailure()
+        }
+        try verify(base.lowerBound < authored.lowerBound)
+        try verify(HTMLTemplate.exportDocument(title: "Example", style: .custom(css),
+                                               output: .contentOnly, body: body) == body)
         for style in HTMLExportStyle.allCases {
             let page = HTMLTemplate.document(title: "A & B", language: "es", body: body,
                                              baseFontPointSize: 22, baseStyle: style)

@@ -1,19 +1,11 @@
 import Foundation
 
-nonisolated enum HTMLExportStyle: String, CaseIterable, Identifiable, Sendable {
-    case none
-    case standard
-    case ghostWriter
+// The template receives resolved CSS, never the user's file URL.
+nonisolated enum HTMLExportStyle: Equatable, Sendable {
+    case ghostWriter, standard, custom(String), none
 
-    var id: Self { self }
-
-    var label: String {
-        switch self {
-        case .none: return String(localized: "None")
-        case .standard: return String(localized: "Standard")
-        case .ghostWriter: return "ghostWriter"
-        }
-    }
+    // Built-in styles can be rendered without reading a user file.
+    static let allCases: [Self] = [.ghostWriter, .standard, .none]
 }
 
 nonisolated enum HTMLExportOutput: String, CaseIterable, Identifiable, Sendable {
