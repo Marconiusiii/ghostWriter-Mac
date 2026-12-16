@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 struct LibraryView: View {
@@ -47,7 +48,9 @@ struct LibraryView: View {
         }
         .onAppear {
             store.announceMovement = { message in
-                AccessibilityNotification.Announcement(message).post()
+                var announcement = AttributedString(message)
+                announcement.accessibilitySpeechAnnouncementPriority = .high
+                AccessibilityNotification.Announcement(announcement).post()
             }
         }
         .onDisappear {
