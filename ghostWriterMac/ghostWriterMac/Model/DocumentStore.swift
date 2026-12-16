@@ -33,11 +33,47 @@ enum LibrarySheet: Identifiable {
     var sheet: LibrarySheet?
     var permanentDeletion: URL?
     var failure: String?
+    @ObservationIgnored private var searchIndex = DocumentSearchIndex()
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    private var searchResults = Set<URL>()
+    private(set) var searching = false
     var search = "" {
-        didSet {
+        didSet { updateSearch() }
+    }
+    var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func updateSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        let term = query
+        searching = !term.isEmpty && !disconnected
+        guard searching else {
+            searchResults = []
+            searchIndex = DocumentSearchIndex()
             if let selected, !matches(selected) { select(nil) }
+            return
+        }
+
+        // Keep the last completed results in place until the latest search
+        // finishes so the list doesn't drop a selection between keystrokes.
+        let index = searchIndex
+        let sources = scopedDocuments.map { url in
+            let file = document(for: url)
+            return DocumentSearchIndex.Source(url: url, modified: file.modified, size: file.byteCount,
+                                              local: !remoteOnly.contains(url))
+        }
+        searchTask = Task { [weak self] in
+            guard let (next, matches) = try? await index.search(term, in: sources),
+                  !Task.isCancelled, let self else { return }
+            searchIndex = next
+            searchResults = matches
+            searching = false
+            if let selected, !matches.contains(selected) { select(nil) }
         }
     }
+
+    func waitForSearch() async { await searchTask?.value }
+
     private(set) var selected: URL?
     var root: URL { storage.root }
     var directories: [URL] { [root] + folders.flatMap(\.flattened) }
@@ -47,19 +83,42 @@ enum LibrarySheet: Identifiable {
         return root
     }
 
+    private var sortFolder: URL? { location == .all ? nil : directory }
+    var sort: DocumentSort {
+        get { metadata.sort(for: sortFolder) }
+        set { metadata.setSort(newValue, for: sortFolder) }
+    }
+
+    private var scopedDocuments: [URL] {
+        if location == .all { return documents }
+        if location == .deleted { return [] }
+        let path = directory.path
+        return documents.filter { $0.deletingLastPathComponent().path == path }
+    }
+
     var visible: [URL] {
-        var pinned: [URL] = []
-        var unpinned: [URL] = []
-        for url in documents where matches(url) {
-            if metadata.details(for: url).pinned { pinned.append(url) }
-            else { unpinned.append(url) }
-        }
-        return pinned + unpinned
+        let scope = scopedDocuments
+        let filtered = query.isEmpty ? scope : scope.filter(searchResults.contains)
+        return sort.sorted(filtered.compactMap { fileDetails[$0] }, metadata: metadata)
+    }
+
+    func count(showing shown: Int) -> DocumentCount {
+        DocumentCount(shown: shown, total: scopedDocuments.count, filtering: !query.isEmpty)
     }
 
     private func matches(_ url: URL) -> Bool {
-        (location == .all || url.deletingLastPathComponent().path == directory.path) &&
-            (search.isEmpty || url.libraryTitle.localizedStandardContains(search))
+        guard location == .all || (location != .deleted && url.deletingLastPathComponent().path == directory.path)
+        else { return false }
+        return query.isEmpty || searchResults.contains(url) || (searching && url.libraryTitle.localizedStandardContains(query))
+    }
+
+    func moveManually(_ file: URL, by delta: Int) {
+        guard sort.field == .manual, query.isEmpty, delta == 1 || delta == -1 else { return }
+        var files = visible
+        guard let index = files.firstIndex(of: file), files.indices.contains(index + delta),
+              metadata.details(for: file).pinned == metadata.details(for: files[index + delta]).pinned else { return }
+        files.swapAt(index, index + delta)
+        sort.manualOrder = files.map(metadata.key)
     }
 
     func document(for url: URL) -> Document {
@@ -74,7 +133,10 @@ enum LibrarySheet: Identifiable {
         guard fileDetails[file] != nil else { return }
         // A fresh URL avoids reusing resource values cached during enumeration.
         let current = Document.readMetadata(URL(fileURLWithPath: file.path), cloud: cloudDetails[file])
-        if current != fileDetails[file] { fileDetails[file] = current }
+        if current != fileDetails[file] {
+            fileDetails[file] = current
+            if !query.isEmpty { updateSearch() }
+        }
     }
 
     convenience init() { self.init(storage: .local) }
@@ -121,6 +183,7 @@ enum LibrarySheet: Identifiable {
         if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
         if storage.cloud, let selected, !urls.contains(selected) { select(nil) }
         if case .folder(let folder) = location, !directories.contains(folder) { location = .all }
+        if !query.isEmpty { updateSearch() }
     }
 
     private func perform(from owner: EditorSession? = nil, _ action: () throws -> Void) {
@@ -462,6 +525,7 @@ extension DocumentStore {
             guard let self, storage.cloud else { return }
             monitor.stop()
             disconnected = true
+            search = ""
             defaults.set(false, forKey: "useICloudLibrary")
             for session in sessions { session.cloudDisconnected = true }
             failure = "The iCloud Library is unavailable. Switch to On My Mac in Library Settings and check your Apple Account."

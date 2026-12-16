@@ -3,6 +3,8 @@ import SwiftUI
 struct SupportView: View {
     let store: SupportStore
 
+    @Environment(\.controlActiveState) private var state
+
     var body: some View {
         VStack(alignment: .leading, spacing: GhostSpace.row) {
             Text("Support ghostWriter").ghostHeading()
@@ -35,6 +37,9 @@ struct SupportView: View {
             }
         }
         .ghostInfoWindow(alignment: .leading)
+        .onChange(of: state, initial: true) { _, state in
+            if state == .key { NSApp.keyWindow?.isExcludedFromWindowsMenu = true }
+        }
         .task { if store.products.isEmpty { await store.loadProducts() } }
     }
 }

@@ -3,6 +3,8 @@ import SwiftUI
 struct AboutView: View {
     @Environment(\.openWindow) private var openWindow
 
+    @Environment(\.controlActiveState) private var state
+
     var body: some View {
         let bundle = Bundle.main
         let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "ghostWriter Markdown"
@@ -29,5 +31,8 @@ struct AboutView: View {
         }
         .multilineTextAlignment(.center)
         .ghostInfoWindow()
+        .onChange(of: state, initial: true) { _, state in
+            if state == .key { NSApp.keyWindow?.isExcludedFromWindowsMenu = true }
+        }
     }
 }

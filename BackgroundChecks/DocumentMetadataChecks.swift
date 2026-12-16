@@ -20,7 +20,7 @@ enum DocumentMetadataChecks {
         store.create("Arrival", parent: store.root, folder: false)
         store.create("Winter walk", parent: store.root, folder: false)
         guard let url = store.selected else { throw CheckFailure() }
-        try verify(store.visible.last == url && store.metadata.details(for: url).lastOpened == nil)
+        try verify(store.visible.contains(url) && store.metadata.details(for: url).lastOpened == nil)
         let source = "# Winter walk\n\nFresh snow at the river's edge."
         try source.write(to: url, atomically: true, encoding: .utf8)
         guard let session = store.open(url) else { throw CheckFailure() }

@@ -23,11 +23,13 @@ import SwiftUI
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .commandsRemoved()
 
         Window("Support ghostWriter", id: ApplicationCommands.supportID) {
             SupportView(store: delegate.support).ghostTheme(delegate.editors.settings)
         }
         .windowResizability(.contentSize)
+        .commandsRemoved()
 
         Settings {
             SettingsView(store: delegate.editors.store).ghostTheme(delegate.editors.settings)

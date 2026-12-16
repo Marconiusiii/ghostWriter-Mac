@@ -1,11 +1,14 @@
 import SwiftUI
 
-// The single SwiftUI Window scene supplies the Library entry in Window.
-// These document-opening commands belong to File and apply only in the Library.
 struct WindowCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
     @FocusedValue(\.library) private var library
 
     var body: some Commands {
+        CommandGroup(replacing: .singleWindowList) {
+            Button("Show Library") { openWindow(id: "library") }
+                .keyboardShortcut("1")
+        }
         CommandGroup(after: .newItem) {
             if let library, library.location != .deleted {
                 Button("Open") {

@@ -37,8 +37,25 @@ struct FileCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
         }
-        // Keep the native Close command available even without an active editor.
-        CommandGroup(after: .saveItem) {
+        // Resolve the key window at invocation, even during a change of scene.
+        // performClose still consults the editor's save delegate.
+        CommandGroup(replacing: .saveItem) {
+            Button("Close") {
+                guard let window = NSApp.keyWindow ?? NSApp.mainWindow,
+                      window.attachedSheet == nil, window.styleMask.contains(.closable) else { return }
+                window.performClose(nil)
+            }
+            .keyboardShortcut("w")
+            Button("Close All") {
+                let windows = NSApp.windows.filter {
+                    $0.isMainWindow || $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized || $0.tabGroup != nil)
+                }
+                for window in windows where window.styleMask.contains(.closable) && window.attachedSheet == nil {
+                    window.performClose(nil)
+                }
+            }
+            .keyboardShortcut("w", modifiers: [.command, .option])
+            Divider()
             Button("Save") { active?.save() }
                 .keyboardShortcut("s").disabled(active == nil)
             if let active {
