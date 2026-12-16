@@ -5,7 +5,7 @@ import Foundation
     private let query = NSMetadataQuery()
     private var pending: Task<Void, Never>?
     private var root: URL?
-    var onChange: (([URL: Bool]) -> Void)?
+    var onChange: (([URL: Document]) -> Void)?
     var onIdentityChange: (() -> Void)?
 
     func start(at root: URL) {
@@ -42,7 +42,7 @@ import Foundation
             guard let self, let root else { return }
             pending = nil
             query.disableUpdates()
-            var documents: [URL: Bool] = [:]
+            var documents: [URL: Document] = [:]
             for index in 0..<query.resultCount {
                 guard let item = query.result(at: index) as? NSMetadataItem,
                       let file = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { continue }
@@ -52,7 +52,25 @@ import Foundation
                       !relative.contains(where: { $0.hasPrefix(".") }),
                       ["md", "markdown"].contains(url.pathExtension.lowercased()) else { continue }
                 let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
-                documents[url] = status == NSMetadataUbiquitousItemDownloadingStatusNotDownloaded
+                func number(_ key: String) -> NSNumber? { item.value(forAttribute: key) as? NSNumber }
+                let sync = DocumentSyncStatus.iCloudState(
+                    downloadingStatus: status,
+                    isDownloading: number(NSMetadataUbiquitousItemIsDownloadingKey)?.boolValue ?? false,
+                    percentDownloaded: number(NSMetadataUbiquitousItemPercentDownloadedKey)?.doubleValue,
+                    errorDescription: (item.value(forAttribute: NSMetadataUbiquitousItemDownloadingErrorKey) as? NSError)?.localizedDescription,
+                    isUploaded: number(NSMetadataUbiquitousItemIsUploadedKey)?.boolValue,
+                    isUploading: number(NSMetadataUbiquitousItemIsUploadingKey)?.boolValue ?? false,
+                    percentUploaded: number(NSMetadataUbiquitousItemPercentUploadedKey)?.doubleValue,
+                    uploadErrorDescription: (item.value(forAttribute: NSMetadataUbiquitousItemUploadingErrorKey) as? NSError)?.localizedDescription
+                )
+                documents[url] = Document(
+                    url: url,
+                    created: item.value(forAttribute: NSMetadataItemFSCreationDateKey) as? Date,
+                    modified: item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date,
+                    byteCount: number(NSMetadataItemFSSizeKey)?.int64Value,
+                    sync: sync,
+                    remoteOnly: status == NSMetadataUbiquitousItemDownloadingStatusNotDownloaded
+                )
             }
             query.enableUpdates()
             onChange?(documents)

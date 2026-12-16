@@ -72,7 +72,7 @@ struct DocumentStorage {
     }
 
     func items(in folder: URL) throws -> [URL] {
-        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey]
+        let keys = Document.resourceKeys.union([.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey])
         let entries = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
                                                     options: [.skipsHiddenFiles])
         return try entries.map(\.standardizedFileURL).filter { url in

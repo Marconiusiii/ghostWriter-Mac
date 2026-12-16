@@ -84,6 +84,7 @@ import Foundation
         try await EditorSessionChecks.run(storage: storage, defaults: defaults)
         try EditorPositionChecks.run(storage: storage, defaults: defaults)
         try await DocumentMigrationChecks.run(root: root, defaults: defaults)
+        try DocumentMetadataChecks.run(root: root)
         try await SupportStoreChecks.run(defaults: defaults)
     }
 }

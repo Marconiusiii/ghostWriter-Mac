@@ -30,3 +30,14 @@ struct TrashActions: View {
         Button("Delete Permanently...", role: .destructive) { store.permanentDeletion = url }
     }
 }
+
+struct DocumentMetadataActions: View {
+    let store: DocumentStore
+    let url: URL
+
+    var body: some View {
+        let details = store.metadata.details(for: url)
+        Button(details.pinAction) { store.metadata.togglePin(url) }
+        Button(details.compilationAction) { store.metadata.toggleInclusion(url) }
+    }
+}

@@ -3,6 +3,7 @@ import SwiftUI
 enum GhostType {
     static let heading = Font.headline
     static let body = Font.body
+    static let documentTitle = Font.body.weight(.semibold)
     static let detail = Font.callout
     static let symbol = Font.title3.weight(.medium)
 

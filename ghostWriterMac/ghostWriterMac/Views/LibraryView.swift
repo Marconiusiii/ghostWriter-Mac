@@ -2,6 +2,8 @@ import SwiftUI
 
 struct LibraryView: View {
     let store: DocumentStore
+    @FocusState private var documentsFocused: Bool
+    @Environment(\.controlActiveState) private var state
 
     var body: some View {
         NavigationSplitView {
@@ -25,12 +27,18 @@ struct LibraryView: View {
                             }
                         }
                 } else {
-                    DocumentListView(store: store)
+                    DocumentListView(store: store, focused: $documentsFocused)
                 }
             }
             .frame(minWidth: GhostSize.list)
         }
         .navigationSplitViewStyle(.balanced)
+        .defaultFocus($documentsFocused, true)
+        .onChange(of: state, initial: true) { _, value in
+            guard value == .key else { return }
+            NSApp.keyWindow?.labelNativeToolbar("Library Toolbar")
+            store.refreshOpenDocuments()
+        }
         .toolbar { LibraryToolbar(store: store) }
         .ghostToolbar()
         .frame(minHeight: GhostSize.windowHeight)

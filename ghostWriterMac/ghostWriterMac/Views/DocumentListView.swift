@@ -2,22 +2,13 @@ import SwiftUI
 
 struct DocumentListView: View {
     @Bindable var store: DocumentStore
+    let focused: FocusState<Bool>.Binding
 
     var body: some View {
         List(store.visible, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
-            VStack(alignment: .leading, spacing: GhostSpace.small) {
-                Text(verbatim: url.libraryTitle)
-                if store.remoteOnly.contains(url) {
-                    Text("In iCloud").font(GhostType.detail)
-                }
-                if store.location == .all {
-                    Text(verbatim: store.folderName(url.deletingLastPathComponent()))
-                        .font(GhostType.detail)
-                        .foregroundStyle(store.selected == url ? AnyShapeStyle(.primary) : AnyShapeStyle(GhostPalette.secondary))
-                }
-            }
-            .ghostRow()
+            DocumentRow(store: store, url: url)
         }
+        .focused(focused)
         .contextMenu(forSelectionType: URL.self) { urls in
             if let url = urls.first { DocumentContextMenu(store: store, url: url) }
         } primaryAction: { urls in
@@ -32,14 +23,7 @@ struct DocumentListView: View {
         }
         .listStyle(.inset)
         .ghostList("Documents")
-        .safeAreaInset(edge: .top, spacing: 0) {
-            TextField("Search Documents", text: $store.search)
-                .ghostField()
-                .padding(GhostSpace.row)
-                .background(GhostPalette.panel)
-        }
-        .navigationTitle("Library")
-        .navigationSubtitle(store.location == .all ? "All Documents" : store.folderName(store.directory))
+        .searchable(text: $store.search, placement: .toolbar, prompt: "Search Documents")
     }
 }
 

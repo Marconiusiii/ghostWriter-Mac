@@ -10,7 +10,6 @@ struct RecentlyDeletedView: View {
                 .contextMenu { TrashActions(store: store, url: url) }
         }
         .ghostList("Recently Deleted")
-        .navigationTitle("Recently Deleted")
     }
 }
 

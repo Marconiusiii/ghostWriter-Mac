@@ -23,7 +23,6 @@ struct LibrarySidebar: View {
         }
         .listStyle(.sidebar)
         .ghostList("Library")
-        .navigationTitle("Library")
         .navigationSplitViewColumnWidth(ideal: GhostSize.sidebar)
     }
 }

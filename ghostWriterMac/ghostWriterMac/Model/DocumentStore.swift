@@ -8,7 +8,9 @@ enum LibrarySheet: Identifiable {
 
 @MainActor @Observable final class DocumentStore {
     private(set) var storage: DocumentStorage
-    private var metadata: DocumentLibraryMetadataStore
+    private(set) var metadata: DocumentLibraryMetadataStore
+    private var fileDetails: [URL: Document] = [:]
+    private var cloudDetails: [URL: Document] = [:]
     private var positions: EditorPositionStore
     private let local: DocumentStorage
     private let defaults: UserDefaults
@@ -33,7 +35,7 @@ enum LibrarySheet: Identifiable {
     var failure: String?
     var search = "" {
         didSet {
-            if let selected, !visible.contains(selected) { select(nil) }
+            if let selected, !matches(selected) { select(nil) }
         }
     }
     private(set) var selected: URL?
@@ -46,10 +48,33 @@ enum LibrarySheet: Identifiable {
     }
 
     var visible: [URL] {
-        documents.filter { url in
-            (location == .all || url.deletingLastPathComponent().path == directory.path) &&
-                (search.isEmpty || url.libraryTitle.localizedStandardContains(search))
+        var pinned: [URL] = []
+        var unpinned: [URL] = []
+        for url in documents where matches(url) {
+            if metadata.details(for: url).pinned { pinned.append(url) }
+            else { unpinned.append(url) }
         }
+        return pinned + unpinned
+    }
+
+    private func matches(_ url: URL) -> Bool {
+        (location == .all || url.deletingLastPathComponent().path == directory.path) &&
+            (search.isEmpty || url.libraryTitle.localizedStandardContains(search))
+    }
+
+    func document(for url: URL) -> Document {
+        fileDetails[url] ?? Document(url: url)
+    }
+
+    func refreshOpenDocuments() {
+        for session in sessions { refreshFile(session.url) }
+    }
+
+    private func refreshFile(_ file: URL) {
+        guard fileDetails[file] != nil else { return }
+        // A fresh URL avoids reusing resource values cached during enumeration.
+        let current = Document.readMetadata(URL(fileURLWithPath: file.path), cloud: cloudDetails[file])
+        if current != fileDetails[file] { fileDetails[file] = current }
     }
 
     convenience init() { self.init(storage: .local) }
@@ -81,6 +106,15 @@ enum LibrarySheet: Identifiable {
                 urls.append(url)
             }
         }
+        var details: [URL: Document] = [:]
+        for url in urls {
+            if remoteOnly.contains(url), let cloud = cloudDetails[url] {
+                details[url] = cloud
+            } else {
+                details[url] = Document.readMetadata(url, cloud: cloudDetails[url])
+            }
+        }
+        fileDetails = details
         folders = tree
         documents = urls.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
         deleted = trash
@@ -107,6 +141,7 @@ enum LibrarySheet: Identifiable {
               from owner: EditorSession? = nil) -> EditorSession? {
         guard !working, !disconnected else { return nil }
         if let existing = session(for: url) {
+            metadata.recordOpened(existing.url)
             presentEditor?(existing, mode)
             return existing
         }
@@ -120,6 +155,7 @@ enum LibrarySheet: Identifiable {
                 throw DocumentAvailability.downloading(document.lastPathComponent)
             }
             let session = try EditorSession(url: document, positions: positions)
+            metadata.recordOpened(document)
             sessions.append(session)
             presentEditor?(session, mode)
             return session
@@ -144,6 +180,7 @@ enum LibrarySheet: Identifiable {
     }
 
     func finish(_ session: EditorSession) {
+        refreshFile(session.url)
         session.finish()
         sessions.removeAll { $0 === session }
     }
@@ -195,7 +232,7 @@ enum LibrarySheet: Identifiable {
     }
 
     func select(_ url: URL?) {
-        guard url != selected, url.map(visible.contains) ?? true else { return }
+        guard url != selected, url.map({ fileDetails[$0] != nil && matches($0) }) ?? true else { return }
         selected = url
         metadata.lastDocument = url
     }
@@ -247,6 +284,7 @@ enum LibrarySheet: Identifiable {
                 let contents = try CoordinatedFileAccess.read(url)
                 try CoordinatedFileAccess.write(target) { try contents.write(to: $0, options: .withoutOverwriting) }
             }
+            metadata.relocateTree(url, to: target, copying: true)
             try reload()
             if let owner { open(target, from: owner) } else { reveal(target) }
         }
@@ -258,6 +296,7 @@ enum LibrarySheet: Identifiable {
         perform(from: owner) {
             let target = try storage.relocate(url, to: parent, name: name)
             positions.relocateTree(url, to: target)
+            metadata.relocateTree(url, to: target)
             for session in sessions where session.url.pathComponents.starts(with: url.pathComponents) {
                 session.buffer.url = session.url.replacingAncestor(url, with: target)
                 updateTitle?(session)
@@ -286,6 +325,7 @@ enum LibrarySheet: Identifiable {
                 dismissEditor?(session)
             }
             positions.relocateTree(url, to: target)
+            metadata.relocateTree(url, to: target)
             if selected?.pathComponents.starts(with: url.pathComponents) == true { select(nil) }
             if directory.pathComponents.starts(with: url.pathComponents) { location = .all }
             try reload()
@@ -298,6 +338,7 @@ enum LibrarySheet: Identifiable {
         perform {
             let target = try storage.restore(url, folders: directories)
             positions.relocateTree(url, to: target)
+            metadata.relocateTree(url, to: target)
             try reload()
             reveal(target)
         }
@@ -309,6 +350,7 @@ enum LibrarySheet: Identifiable {
         perform {
             try storage.purge(url)
             positions.relocateTree(url, to: nil)
+            metadata.relocateTree(url, to: nil)
             try reload()
         }
     }
@@ -360,6 +402,7 @@ extension DocumentStore {
         guard saveAll() else { throw DocumentAvailability.saveFailed }
         let previous = storage
         let oldPositions = positions
+        let oldMetadata = metadata
         let openEditors = sessions
         for session in openEditors {
             finish(session)
@@ -371,12 +414,15 @@ extension DocumentStore {
                                             folderName: storage.cloud ? "From iCloud Drive" : "From My Mac")
             transfer = try await Task.detached { try request.copy() }.value
         }
+        let priorCloudDetails = cloudDetails
+        cloudDetails = [:]
         let offline = remoteOnly
         remoteOnly = []
         storage = destination
         do { try reload() }
         catch {
             storage = previous
+            cloudDetails = priorCloudDetails
             remoteOnly = offline
             throw error
         }
@@ -393,6 +439,7 @@ extension DocumentStore {
         trashSelection = nil
         permanentDeletion = nil
         if let transfer {
+            metadata.copyDetails(from: oldMetadata, paths: transfer.paths, into: transfer.folder)
             positions.copyPositions(from: oldPositions, paths: transfer.paths, into: transfer.folder)
             storageStatus = "Copied \(transfer.paths.count) documents to \(transfer.folder.lastPathComponent)."
         }
@@ -404,7 +451,8 @@ extension DocumentStore {
     private func startMonitor() {
         monitor.onChange = { [weak self] items in
             guard let self, storage.cloud else { return }
-            remoteOnly = Set(items.compactMap { $0.value ? $0.key : nil })
+            cloudDetails = items
+            remoteOnly = Set(items.compactMap { $0.value.remoteOnly ? $0.key : nil })
             perform { try self.reload() }
             for session in sessions where !remoteOnly.contains(session.url) {
                 session.checkForExternalChanges()

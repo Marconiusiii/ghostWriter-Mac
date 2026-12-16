@@ -4,7 +4,7 @@ import SwiftUI
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("Library", id: "library") {
+        Window("ghostWriter Markdown", id: "library") {
             ContentView(store: delegate.editors.store)
                 .ghostTheme(delegate.editors.settings)
         }

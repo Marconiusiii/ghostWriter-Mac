@@ -9,6 +9,8 @@ struct DocumentContextMenu: View {
         Button("Open in New Window") { store.open(url, in: .windows) }
         Button("Open in New Tab") { store.open(url, in: .tabs) }
         Divider()
+        DocumentMetadataActions(store: store, url: url)
+        Divider()
         LibraryActions(store: store, url: url)
     }
 }
