@@ -5,6 +5,7 @@ struct DocumentRow: View {
     @Environment(AppSettings.self) private var settings
     let store: DocumentStore
     let url: URL
+    let dragOrder: ManualOrder?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @GestureState private var pressing = false
     @State private var height: CGFloat = 0
@@ -17,6 +18,7 @@ struct DocumentRow: View {
             folder: store.location == .all ? store.folderName(url.deletingLastPathComponent()) : nil,
             fields: settings.fileListFields
         )
+        let movement = dragOrder.flatMap { store.documentDrag.movementLabel(for: url, order: $0, in: store) }
         Text(label(for: row))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,7 +34,7 @@ struct DocumentRow: View {
             .overlay(alignment: .bottom) { insertionMark(below: true) }
             .accessibilityDragPoint(.center, description: Text("Drag \(url.libraryTitle)"))
             .documentDropPoints(url: url, enabled: store.canReorder)
-            .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
+            .accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
             .accessibilityAction { store.open(url) }
             .accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
             .accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }

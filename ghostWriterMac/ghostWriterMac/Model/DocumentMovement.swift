@@ -173,14 +173,36 @@ enum MovementTarget: Equatable {
         held = url
     }
 
-    func navigate(to url: URL, in store: DocumentStore) {
+    // Make destinations available before the first cursor move, without
+    // treating a mouse down by itself as a drag.
+    func navigationOrder(in store: DocumentStore) -> ManualOrder? {
+        guard let file = source ?? held, store.canReorder, store.sheet == nil else { return nil }
+        return initialOrder ?? store.currentOrder(for: file)
+    }
+
+    private func centeredPlacement(_ url: URL, in order: ManualOrder) -> DocumentPlacement? {
+        guard let index = order.group.firstIndex(of: url) else { return nil }
+        let previous = last.flatMap(order.offset(for:))
+        if previous == index { return last }
+        return order.placement(at: index, from: previous, nameNeighbor: true)
+    }
+
+    func movementLabel(for url: URL, order: ManualOrder, in store: DocumentStore) -> String? {
+        guard let placement = centeredPlacement(url, in: order) else {
+            // The held document has no direction until the cursor moves.
+            return url == order.source ? nil : "Can't move here."
+        }
+        return placement.message(root: store.root, library: store.storage.name)
+    }
+
+    func navigate(to url: URL, in store: DocumentStore, spokenByRow: Bool = false) {
         guard let file = source ?? held, store.canReorder, store.sheet == nil else { return }
         if source == nil {
             guard file != url else { return }
             prepare(file, in: store)
         }
         navigated = url
-        hover(.centered(url))
+        hover(.centered(url), spokenByRow: spokenByRow)
     }
 
     func release(_ url: URL) {
@@ -229,11 +251,8 @@ enum MovementTarget: Equatable {
         guard let source, let store, !store.working, !store.disconnected, store.sheet == nil else { return nil }
         switch target {
         case .centered(let url):
-            guard store.canReorder, let order = initialOrder,
-                  let index = order.group.firstIndex(of: url) else { return nil }
-            let previous = last.flatMap(order.offset(for:))
-            if previous == index { return last }
-            return order.placement(at: index, from: previous, nameNeighbor: true)
+            guard store.canReorder, let order = initialOrder else { return nil }
+            return centeredPlacement(url, in: order)
         case .row(let url, let below):
             guard store.canReorder, let order = initialOrder, let current = order.current else { return nil }
             // Compare with the last preview, not just the start. Reversing
@@ -258,7 +277,7 @@ enum MovementTarget: Equatable {
     }
 
     @discardableResult
-    func hover(_ target: MovementTarget) -> Bool {
+    func hover(_ target: MovementTarget, spokenByRow: Bool = false) -> Bool {
         guard let store, let source else { return false }
         if indicator == target { return true }
         guard let placement = placement(target) else {
@@ -266,7 +285,7 @@ enum MovementTarget: Equatable {
             last = nil
             // Crossing the source or its original gap is not a failed move.
             let original = target.url == source || target.url.map { initialOrder?.others.contains($0) == true } == true
-            if !original && !rejected { store.announceMovement("Can't move here.") }
+            if !original && !rejected && !spokenByRow { store.announceMovement("Can't move here.") }
             rejected = !original
             return false
         }
@@ -280,7 +299,9 @@ enum MovementTarget: Equatable {
         rejected = false
         if last != placement {
             last = placement
-            store.announceMovement(placement.message(root: store.root, library: store.storage.name))
+            if !spokenByRow {
+                store.announceMovement(placement.message(root: store.root, library: store.storage.name))
+            }
         }
         return !original
     }

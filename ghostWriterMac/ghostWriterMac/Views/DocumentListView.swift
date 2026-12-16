@@ -101,8 +101,10 @@ struct DocumentListView: View {
     }
 
     private func documentList(_ files: [URL]) -> some View {
-        List(files, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
-            DocumentRow(store: store, url: url)
+        let drag = store.documentDrag
+        let order = voiceOver ? drag.navigationOrder(in: store) : nil
+        return List(files, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
+            DocumentRow(store: store, url: url, dragOrder: order)
                 .accessibilityFocused($voiceOverRow, equals: url)
                 .accessibilityActions {
                     DocumentMovementActions(store: store, url: url, files: files)
@@ -111,10 +113,10 @@ struct DocumentListView: View {
         }
         .focused($focus, equals: .documents)
         .onChange(of: voiceOverRow) { _, row in
-            if let row { store.documentDrag.navigate(to: row, in: store) }
+            if let row { drag.navigate(to: row, in: store, spokenByRow: order != nil) }
         }
         .onChange(of: store.selected) { _, row in
-            if voiceOver, let row { store.documentDrag.navigate(to: row, in: store) }
+            if voiceOver, let row { drag.navigate(to: row, in: store, spokenByRow: order != nil) }
         }
         .focusedValue(\.movingDocument, store.selected)
         .contextMenu(forSelectionType: URL.self) { urls in
