@@ -12,7 +12,8 @@ struct RenderedDocumentView: NSViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: .zero, configuration: configuration)
-        web.setAccessibilityLabel("Rendered Document")
+        // WebKit exposes the document through its own native web area.
+        web.setAccessibilityElement(false)
         web.navigationDelegate = context.coordinator
         web.underPageBackgroundColor = GhostPalette.editor
         return web
@@ -23,11 +24,22 @@ struct RenderedDocumentView: NSViewRepresentable {
         if web.pageZoom != scale { web.pageZoom = scale }
         guard context.coordinator.pageID != page.id else { return }
         context.coordinator.pageID = page.id
-        web.loadHTMLString(page.html, baseURL: nil)
+        context.coordinator.navigation = web.loadHTMLString(page.html, baseURL: nil)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var pageID: UUID?
+        var navigation: WKNavigation?
+        private var enteringRender = true
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // Each transition into Render creates one web view. Refreshes reuse it.
+            guard enteringRender, navigation === self.navigation else { return }
+            enteringRender = false
+            guard let window = webView.window, window.isKeyWindow, window.attachedSheet == nil,
+                  webView.acceptsFirstResponder else { return }
+            window.makeFirstResponder(webView)
+        }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
