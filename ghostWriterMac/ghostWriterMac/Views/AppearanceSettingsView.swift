@@ -11,6 +11,6 @@ struct AppearanceSettingsView: View {
             }
         }
         .pickerStyle(.radioGroup)
-        .ghostSettingsPane()
+        .ghostSettingsPane("Appearance")
     }
 }

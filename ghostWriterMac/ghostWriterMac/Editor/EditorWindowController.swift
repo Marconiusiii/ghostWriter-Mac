@@ -45,7 +45,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         session.sheet = .newTab
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { manager?.activated(self) }
+    func windowDidBecomeKey(_ notification: Notification) {
+        manager?.activated(self)
+        if manager?.store.storage.cloud == true { session.checkForExternalChanges() }
+    }
     func windowDidResignKey(_ notification: Notification) { manager?.resigned(session) }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -98,6 +98,19 @@ final class EditorPositionStore {
 }
 
 extension EditorPositionStore {
+    func copyPositions(from source: EditorPositionStore, paths: [String], into folder: URL) {
+        guard let root = source.libraryRoot else { return }
+        let original = source.positions
+        var updated = positions
+        for path in paths {
+            let file = root.appendingPathComponent(path)
+            if let value = original[source.key(for: file)] ?? original[source.legacyKey(for: file)] {
+                updated[key(for: folder.appendingPathComponent(path))] = value
+            }
+        }
+        defaults.set(updated, forKey: storageKey)
+    }
+
     func relocateTree(_ old: URL, to new: URL?) {
         let source = key(for: old)
         let target = new.map { key(for: $0) }

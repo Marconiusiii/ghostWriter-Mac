@@ -5,6 +5,8 @@ struct ContentView: View {
 
     var body: some View {
         LibraryView(store: store)
+            .task { await store.restorePreferredLibrary() }
+            .disabled(store.working || store.disconnected)
             .focusedSceneValue(\.library, store)
             .sheet(item: $store.sheet, onDismiss: { store.sheetDismissed() }) { sheet in
                 Group {

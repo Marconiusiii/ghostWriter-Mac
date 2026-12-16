@@ -7,7 +7,7 @@ struct LibrarySidebar: View {
         List(selection: Binding<Location?>(get: { store.location }, set: store.navigate)) {
             Label("All Documents", systemImage: "doc.on.doc")
                 .ghostRow().tag(Location.all)
-            Label("On My Mac", systemImage: "internaldrive")
+            Label(store.storage.name, systemImage: store.storage.cloud ? "icloud" : "internaldrive")
                 .ghostRow().tag(Location.folder(store.root))
                 .contextMenu {
                     Button("New Document") { store.sheet = .document(store.root) }

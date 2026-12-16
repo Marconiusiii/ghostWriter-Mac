@@ -5,6 +5,6 @@ sourceRoot=ghostWriterMac/ghostWriterMac
 mkdir -p build/Checks
 xcrun swiftc -parse-as-library -default-isolation MainActor -module-cache-path "$PWD/build/Checks/Modules" \
     "$sourceRoot"/Model/*.swift "$sourceRoot"/Editor/Editor{DocumentBuffer,SaveController,Session}.swift \
-    "$sourceRoot"/DesignSystem/GhostWriterAppearance.swift BackgroundChecks/*.swift \
+    "$sourceRoot"/Store/SupportStore.swift "$sourceRoot"/DesignSystem/GhostWriterAppearance.swift BackgroundChecks/*.swift \
     -o build/Checks/LibraryChecks
 build/Checks/LibraryChecks "$sourceRoot/Assets.xcassets"

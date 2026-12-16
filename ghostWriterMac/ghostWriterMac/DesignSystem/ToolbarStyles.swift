@@ -20,3 +20,15 @@ extension NSToolbarItem {
         self.action = action
     }
 }
+
+extension NSWindow {
+    func labelNativeToolbar(_ label: String) {
+        // NSToolbar manages items. The accessibility label belongs to the
+        // toolbar element that AppKit exposes as a child of the window.
+        for case let element as any NSAccessibilityProtocol in accessibilityChildren() ?? [] {
+            if element.accessibilityRole() == .toolbar {
+                element.setAccessibilityLabel(label)
+            }
+        }
+    }
+}

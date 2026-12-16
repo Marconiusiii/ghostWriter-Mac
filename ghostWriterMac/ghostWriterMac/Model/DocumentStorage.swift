@@ -33,15 +33,29 @@ enum LibraryError: LocalizedError {
         case .invalidName: "Choose a name without slashes, colons, or a leading period."
         case .exists: "That name is in use. Choose a different name."
         case .invalidLocation: "Choose another folder in the Library."
-        case .changed: "The file changed on disk. Choose Save a Copy to keep your edits in a new document on this Mac."
+        case .changed: "The file changed on disk. Choose Save a Copy to keep your edits in another document."
         }
     }
 }
 
 struct DocumentStorage {
     let root: URL
+    let cloud: Bool
+    var name: String { cloud ? "iCloud Drive" : "On My Mac" }
 
-    init(root: URL) {
+    nonisolated static let containerID = "iCloud.com.marconius.ghostwritermarkdown"
+
+    nonisolated static func cloudRoot() throws -> URL {
+        let files = FileManager.default
+        guard files.ubiquityIdentityToken != nil else { throw DocumentAvailability.signedOut }
+        guard let container = files.url(forUbiquityContainerIdentifier: containerID) else {
+            throw DocumentAvailability.unavailable
+        }
+        return container.appendingPathComponent("Documents", isDirectory: true)
+    }
+
+    init(root: URL, cloud: Bool = false) {
+        self.cloud = cloud
         // Directory enumeration resolves aliases such as /var and /private/var.
         self.root = root.standardizedFileURL
     }
@@ -105,7 +119,7 @@ struct DocumentStorage {
         if folder {
             try files.createDirectory(at: url, withIntermediateDirectories: false)
         } else {
-            try Data().write(to: url, options: .withoutOverwriting)
+            try CoordinatedFileAccess.write(url) { try Data().write(to: $0, options: .withoutOverwriting) }
         }
         return url
     }
@@ -113,7 +127,7 @@ struct DocumentStorage {
     func relocate(_ url: URL, to parent: URL, name: String, unique: Bool = false) throws -> URL {
         guard !parent.pathComponents.starts(with: url.pathComponents) else { throw LibraryError.invalidLocation }
         let target = try destination(name, in: parent, folder: url.hasDirectoryPath, unique: unique)
-        try files.moveItem(at: url, to: target)
+        try CoordinatedFileAccess.move(url, to: target)
         return target
     }
 
@@ -122,7 +136,7 @@ struct DocumentStorage {
         let record = DeletedItemRecord(originalRelativePath: DocumentStorageKey.key(for: url, relativeTo: root))
         let sidecar = DeletedItemRecord.file(for: target)
         try JSONEncoder().encode(record).write(to: sidecar, options: .atomic)
-        do { try files.moveItem(at: url, to: target) }
+        do { try CoordinatedFileAccess.move(url, to: target) }
         catch {
             try? files.removeItem(at: sidecar)
             throw error
@@ -142,7 +156,7 @@ struct DocumentStorage {
 
     func purge(_ url: URL) throws {
         guard url.deletingLastPathComponent().path == trash.path else { throw LibraryError.invalidLocation }
-        try files.removeItem(at: url)
+        try CoordinatedFileAccess.write(url, options: .forDeleting) { try files.removeItem(at: $0) }
         try? files.removeItem(at: DeletedItemRecord.file(for: url))
     }
 }

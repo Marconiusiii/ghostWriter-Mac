@@ -10,6 +10,7 @@ import SwiftUI
         }
         .defaultSize(width: GhostSize.libraryWidth, height: GhostSize.defaultHeight)
         .commands {
+            ApplicationCommands()
             FileCommands(editors: delegate.editors)
             WindowCommands()
             EditorCommands(editors: delegate.editors)
@@ -17,13 +18,25 @@ import SwiftUI
             ViewCommands(settings: delegate.editors.settings, editors: delegate.editors)
         }
 
+        Window("About ghostWriter Markdown", id: ApplicationCommands.aboutID) {
+            AboutView().ghostTheme(delegate.editors.settings)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+
+        Window("Support ghostWriter", id: ApplicationCommands.supportID) {
+            SupportView(store: delegate.support).ghostTheme(delegate.editors.settings)
+        }
+        .windowResizability(.contentSize)
+
         Settings {
-            SettingsView().ghostTheme(delegate.editors.settings)
+            SettingsView(store: delegate.editors.store).ghostTheme(delegate.editors.settings)
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let support = SupportStore()
     lazy var editors = EditorWindowManager(store: DocumentStore(), settings: AppSettings())
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

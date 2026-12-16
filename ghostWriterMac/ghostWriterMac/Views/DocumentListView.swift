@@ -7,6 +7,9 @@ struct DocumentListView: View {
         List(store.visible, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
             VStack(alignment: .leading, spacing: GhostSpace.small) {
                 Text(verbatim: url.libraryTitle)
+                if store.remoteOnly.contains(url) {
+                    Text("In iCloud").font(GhostType.detail)
+                }
                 if store.location == .all {
                     Text(verbatim: store.folderName(url.deletingLastPathComponent()))
                         .font(GhostType.detail)
@@ -42,6 +45,6 @@ struct DocumentListView: View {
 
 extension DocumentStore {
     func folderName(_ url: URL) -> String {
-        url.path == root.path ? "On My Mac" : DocumentStorageKey.key(for: url, relativeTo: root)
+        url.path == root.path ? storage.name : DocumentStorageKey.key(for: url, relativeTo: root)
     }
 }

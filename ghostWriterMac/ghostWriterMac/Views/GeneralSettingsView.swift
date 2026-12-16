@@ -10,6 +10,6 @@ struct GeneralSettingsView: View {
             Text("Tabs").tag(DocumentOpeningPreference.tabs)
         }
         .pickerStyle(.radioGroup)
-        .ghostSettingsPane()
+        .ghostSettingsPane("General")
     }
 }

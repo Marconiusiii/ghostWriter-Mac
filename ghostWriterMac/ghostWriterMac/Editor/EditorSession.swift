@@ -14,6 +14,9 @@ enum EditorSheet: Identifiable {
     private let positions: EditorPositionStore
     private let autosave = EditorSaveController()
     private(set) var closed = false
+    @ObservationIgnored private var refresh: Task<Void, Never>?
+    @ObservationIgnored private var reportedExternalChange = false
+    var cloudDisconnected = false
     var sheet: EditorSheet?
     var failure: String?
     var pendingOpen: URL?
@@ -34,7 +37,12 @@ enum EditorSheet: Identifiable {
     func save() -> Bool {
         guard !closed else { return true }
         autosave.cancel()
+        if cloudDisconnected && buffer.dirty {
+            failure = "The iCloud account changed. Choose Save a Copy to save your edits on this Mac."
+            return false
+        }
         do {
+            if buffer.dirty { refresh?.cancel() }
             try buffer.save()
             positions.save(position: buffer.position, for: url)
             return true
@@ -47,7 +55,30 @@ enum EditorSheet: Identifiable {
 
     func finish() {
         autosave.cancel()
+        refresh?.cancel()
         closed = true
         buffer.readText = nil
+    }
+}
+
+extension EditorSession {
+    func checkForExternalChanges() {
+        guard !reportedExternalChange, !cloudDisconnected else { return }
+        refresh?.cancel()
+        let file = url
+        refresh = Task { [weak self] in
+            let result = await Task.detached { Result { try CoordinatedFileAccess.read(file) } }.value
+            guard !Task.isCancelled, let self, !closed, !cloudDisconnected, file == url,
+                  failure == nil else { return }
+            switch result {
+            case .success(let data):
+                guard buffer.differsFromSaved(data) else { return }
+                reportedExternalChange = true
+                failure = buffer.dirty ? LibraryError.changed.localizedDescription :
+                    "This document changed in iCloud. Close and reopen it to read the latest version."
+            case .failure(let error):
+                failure = "Could not refresh \(file.libraryTitle). \(error.localizedDescription) Check iCloud Drive."
+            }
+        }
     }
 }

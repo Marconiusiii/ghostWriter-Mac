@@ -21,7 +21,7 @@ struct FileCommands: Commands {
     @FocusedValue(\.library) private var library
 
     private var store: DocumentStore? {
-        guard editors.active == nil, let library, library.sheet == nil else { return nil }
+        guard editors.active == nil, let library, !library.working, !library.disconnected, library.sheet == nil else { return nil }
         return library
     }
 
@@ -37,7 +37,8 @@ struct FileCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
         }
-        CommandGroup(replacing: .saveItem) {
+        // Keep the native Close command available even without an active editor.
+        CommandGroup(after: .saveItem) {
             Button("Save") { active?.save() }
                 .keyboardShortcut("s").disabled(active == nil)
             if let active {
@@ -86,7 +87,7 @@ struct ExportSheet: View {
     }
 
     private func export() {
-        guard let window = NSApp.keyWindow else { return }
+        guard !store.disconnected, let window = NSApp.keyWindow else { return }
         if !store.flush(url) {
             if owner == nil { dismiss() }
             return
@@ -97,7 +98,7 @@ struct ExportSheet: View {
         panel.beginSheetModal(for: window) { result in
             guard result == .OK, let target = panel.url else { return }
             do {
-                try Data(contentsOf: url).write(to: target, options: .atomic)
+                try CoordinatedFileAccess.read(url).write(to: target, options: .atomic)
                 dismiss()
             } catch {
                 let message = "Could not export \(url.libraryTitle). Choose another destination. \(error.localizedDescription)"

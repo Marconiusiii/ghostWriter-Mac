@@ -9,6 +9,7 @@ enum GhostSize {
     static let editor: CGFloat = 320
     static let windowHeight: CGFloat = 420
     static let settings: CGFloat = 400
+    static let aboutIcon: CGFloat = 96
     static let icon: CGFloat = 28
     static let inset = NSSize(width: GhostSpace.section, height: GhostSpace.section)
 }

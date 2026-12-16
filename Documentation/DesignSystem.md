@@ -50,3 +50,13 @@ Use one AppKit window and one editing session for each open document. Only edito
 Use the shared theme and native toolbar action styles in each editor. The native Markdown Editor text area is the window's initial first responder. Preserve the AppKit text view across tab changes, renames, moves, zoom and appearance updates. Keep sheets and actions tied to the originating window.
 
 During authorized review, check the Library and multiple editors together, including inactive selection, tab and standalone window toolbars, title truncation, long filenames and Settings. Verify that the active editor owns Save, Find, Export and Undo and that closing a tab leaves the other documents open.
+
+## Settings and headings
+
+Start each Settings tab with its own ghostHeading inside the tab content below the native Settings toolbar. Use ghostHeading for every authored heading. Its only heading semantic is .accessibilityAddTraits(.isHeader). Never use .accessibilityHeading(_:) or rely on typography alone. Keep controls individually navigable and panes free of scroll areas.
+
+Keep the native File menu Close command available in Settings, the Library, editor windows and tabs. Add document actions after the standard save group.
+
+## About and Support
+
+Use the app menu for About ghostWriter Markdown and Support ghostWriter. About reads the app icon, version, build and copyright from the running app. Its Support button opens the same window as the app menu. Each window starts its text content with a semantic heading and uses the shared information window style.

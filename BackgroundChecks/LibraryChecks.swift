@@ -83,6 +83,8 @@ import Foundation
         print("Local creation, validation, autosave, duplication, moves, trash and restore passed")
         try await EditorSessionChecks.run(storage: storage, defaults: defaults)
         try EditorPositionChecks.run(storage: storage, defaults: defaults)
+        try await DocumentMigrationChecks.run(root: root, defaults: defaults)
+        try await SupportStoreChecks.run(defaults: defaults)
     }
 }
 

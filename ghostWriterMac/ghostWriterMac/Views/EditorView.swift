@@ -8,6 +8,7 @@ struct EditorView: View {
 
     var body: some View {
         MarkdownTextView(session: session, scroll: scroll, zoom: settings.zoom)
+            .disabled(session.cloudDisconnected)
             .sheet(item: $session.sheet, onDismiss: { store.sheetDismissed(from: session) }) { sheet in
                 Group {
                     switch sheet {

@@ -7,9 +7,17 @@ enum LibrarySheet: Identifiable {
 }
 
 @MainActor @Observable final class DocumentStore {
-    let storage: DocumentStorage
-    private let metadata: DocumentLibraryMetadataStore
-    private let positions: EditorPositionStore
+    private(set) var storage: DocumentStorage
+    private var metadata: DocumentLibraryMetadataStore
+    private var positions: EditorPositionStore
+    private let local: DocumentStorage
+    private let defaults: UserDefaults
+    private let monitor = ICloudDocumentMonitor()
+    private var restored = false
+    private(set) var working = false
+    private(set) var disconnected = false
+    private(set) var remoteOnly = Set<URL>()
+    var storageStatus: String?
     private(set) var sessions: [EditorSession] = []
     @ObservationIgnored var presentEditor: ((EditorSession, DocumentOpeningPreference?) -> Void)?
     @ObservationIgnored var dismissEditor: ((EditorSession) -> Void)?
@@ -47,6 +55,8 @@ enum LibrarySheet: Identifiable {
     convenience init() { self.init(storage: .local) }
 
     init(storage: DocumentStorage, defaults: UserDefaults = .standard) {
+        local = storage
+        self.defaults = defaults
         self.storage = storage
         metadata = DocumentLibraryMetadataStore(root: storage.root, defaults: defaults)
         positions = EditorPositionStore(defaults: defaults)
@@ -63,11 +73,20 @@ enum LibrarySheet: Identifiable {
     private func reload() throws {
         var urls: [URL] = []
         let tree = try storage.scan(root, documents: &urls)
-        let trash = try storage.items(in: storage.trash)
+        var trash = try storage.items(in: storage.trash)
+        for url in remoteOnly {
+            if url.deletingLastPathComponent().path == storage.trash.path {
+                if !trash.contains(url) { trash.append(url) }
+            } else if !url.pathComponents.starts(with: storage.trash.pathComponents), !urls.contains(url) {
+                urls.append(url)
+            }
+        }
         folders = tree
         documents = urls.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
         deleted = trash
         if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
+        if storage.cloud, let selected, !urls.contains(selected) { select(nil) }
+        if case .folder(let folder) = location, !directories.contains(folder) { location = .all }
     }
 
     private func perform(from owner: EditorSession? = nil, _ action: () throws -> Void) {
@@ -86,6 +105,7 @@ enum LibrarySheet: Identifiable {
     @discardableResult
     func open(_ url: URL, in mode: DocumentOpeningPreference? = nil,
               from owner: EditorSession? = nil) -> EditorSession? {
+        guard !working, !disconnected else { return nil }
         if let existing = session(for: url) {
             presentEditor?(existing, mode)
             return existing
@@ -95,12 +115,16 @@ enum LibrarySheet: Identifiable {
             return nil
         }
         do {
+            if remoteOnly.contains(document) {
+                try FileManager.default.startDownloadingUbiquitousItem(at: document)
+                throw DocumentAvailability.downloading(document.lastPathComponent)
+            }
             let session = try EditorSession(url: document, positions: positions)
             sessions.append(session)
             presentEditor?(session, mode)
             return session
         } catch {
-            let message = "Could not open \(url.libraryTitle). \(error.localizedDescription) Check the file's permissions and UTF-8 encoding."
+            let message = error is DocumentAvailability ? error.localizedDescription : "Could not open \(url.libraryTitle). \(error.localizedDescription) Check the file's permissions and UTF-8 encoding."
             if let owner { owner.failure = message } else { failure = message }
             return nil
         }
@@ -148,6 +172,17 @@ enum LibrarySheet: Identifiable {
         let buffer = session.buffer
         guard !session.closed, buffer.dirty else { return }
         perform(from: session) {
+            if session.cloudDisconnected {
+                let url = try local.destination(session.url.libraryTitle + " copy", in: local.root,
+                                                folder: false, unique: true)
+                try buffer.writeCopy(to: url)
+                let localPositions = EditorPositionStore(defaults: defaults)
+                localPositions.useLibraryRoot(local.root)
+                localPositions.save(position: buffer.position, for: url)
+                finish(session)
+                dismissEditor?(session)
+                return
+            }
             let copy = try storage.destination(session.url.libraryTitle + " copy", in: root,
                                                folder: false, unique: true)
             try buffer.writeCopy(to: copy)
@@ -184,6 +219,7 @@ enum LibrarySheet: Identifiable {
     }
 
     func create(_ name: String, parent: URL, folder: Bool, from owner: EditorSession? = nil) {
+        guard !disconnected, !working else { return }
         perform(from: owner) {
             let url = try storage.create(name, in: parent, folder: folder)
             try reload()
@@ -200,17 +236,24 @@ enum LibrarySheet: Identifiable {
     }
 
     func duplicate(_ url: URL, from owner: EditorSession? = nil) {
+        guard !disconnected, !working else { return }
         guard flush(url) else { return }
         perform(from: owner) {
             let target = try storage.destination(url.libraryTitle + " copy", in: url.deletingLastPathComponent(),
                                                  folder: url.hasDirectoryPath, unique: true)
-            try FileManager.default.copyItem(at: url, to: target)
+            if url.hasDirectoryPath {
+                try FileManager.default.copyItem(at: url, to: target)
+            } else {
+                let contents = try CoordinatedFileAccess.read(url)
+                try CoordinatedFileAccess.write(target) { try contents.write(to: $0, options: .withoutOverwriting) }
+            }
             try reload()
             if let owner { open(target, from: owner) } else { reveal(target) }
         }
     }
 
     func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil) {
+        guard !disconnected, !working else { return }
         guard flush(url) else { return }
         perform(from: owner) {
             let target = try storage.relocate(url, to: parent, name: name)
@@ -234,6 +277,7 @@ enum LibrarySheet: Identifiable {
     }
 
     func discard(_ url: URL) {
+        guard !disconnected, !working else { return }
         guard flush(url) else { return }
         perform {
             let target = try storage.discard(url)
@@ -249,6 +293,7 @@ enum LibrarySheet: Identifiable {
     }
 
     func restore(_ url: URL) {
+        guard !disconnected, !working else { return }
         guard deleted.contains(url) else { return }
         perform {
             let target = try storage.restore(url, folders: directories)
@@ -259,11 +304,120 @@ enum LibrarySheet: Identifiable {
     }
 
     func purge(_ url: URL) {
+        guard !disconnected, !working else { return }
         guard deleted.contains(url) else { return }
         perform {
             try storage.purge(url)
             positions.relocateTree(url, to: nil)
             try reload()
         }
+    }
+}
+
+extension DocumentStore {
+    func restorePreferredLibrary() async {
+        guard !restored else { return }
+        restored = true
+        guard defaults.bool(forKey: "useICloudLibrary") else { return }
+        await switchLibrary(cloud: true, copy: false, startup: true)
+        if !storage.cloud {
+            failure = "Could not open the iCloud Library. \(storageStatus ?? "") Select iCloud Drive in Settings to reconnect. The active Library is On My Mac."
+        }
+    }
+
+    func switchLibrary(cloud: Bool, copy: Bool, startup: Bool = false) async {
+        guard !working, cloud != storage.cloud else { return }
+        working = true
+        storageStatus = nil
+        defer { working = false }
+        do {
+            let destination: DocumentStorage
+            if cloud {
+                let url = try await Task.detached { try DocumentStorage.cloudRoot() }.value
+                destination = DocumentStorage(root: url, cloud: true)
+            } else {
+                destination = local
+            }
+            try await changeRoot(to: destination, copy: copy, startup: startup)
+            defaults.set(cloud, forKey: "useICloudLibrary")
+            if cloud { startMonitor() }
+        } catch {
+            storageStatus = error.localizedDescription
+        }
+    }
+
+    // Resolve the destination before ending any editing sessions. Only the
+    // Settings confirmation can request a copy or close existing editors.
+    func changeRoot(to destination: DocumentStorage, copy: Bool, startup: Bool = false) async throws {
+        guard sheet == nil, !sessions.contains(where: { $0.sheet != nil }),
+              !startup || sessions.isEmpty else { throw DocumentAvailability.busy }
+        if copy && disconnected { throw DocumentAvailability.signedOut }
+        if copy && !remoteOnly.isEmpty {
+            for file in remoteOnly { try FileManager.default.startDownloadingUbiquitousItem(at: file) }
+            throw DocumentAvailability.downloading("The Library")
+        }
+        try destination.prepare()
+        guard saveAll() else { throw DocumentAvailability.saveFailed }
+        let previous = storage
+        let oldPositions = positions
+        let openEditors = sessions
+        for session in openEditors {
+            finish(session)
+            dismissEditor?(session)
+        }
+        var transfer: DocumentMigration.Transfer?
+        if copy {
+            let request = DocumentMigration(source: root, destination: destination.root,
+                                            folderName: storage.cloud ? "From iCloud Drive" : "From My Mac")
+            transfer = try await Task.detached { try request.copy() }.value
+        }
+        let offline = remoteOnly
+        remoteOnly = []
+        storage = destination
+        do { try reload() }
+        catch {
+            storage = previous
+            remoteOnly = offline
+            throw error
+        }
+        monitor.stop()
+        disconnected = false
+        metadata = DocumentLibraryMetadataStore(root: root, defaults: defaults,
+            lastKey: storage.cloud ? "lastCloudDocument" : "lastLocalDocument")
+        positions = EditorPositionStore(defaults: defaults,
+            storageKey: storage.cloud ? "cloudEditingPositions" : "documentEditingPositions")
+        positions.useLibraryRoot(root)
+        selected = nil
+        location = .all
+        search = ""
+        trashSelection = nil
+        permanentDeletion = nil
+        if let transfer {
+            positions.copyPositions(from: oldPositions, paths: transfer.paths, into: transfer.folder)
+            storageStatus = "Copied \(transfer.paths.count) documents to \(transfer.folder.lastPathComponent)."
+        }
+        if let last = metadata.lastDocument, let url = documents.first(where: { $0.path == last.path }) {
+            select(url)
+        }
+    }
+
+    private func startMonitor() {
+        monitor.onChange = { [weak self] items in
+            guard let self, storage.cloud else { return }
+            remoteOnly = Set(items.compactMap { $0.value ? $0.key : nil })
+            perform { try self.reload() }
+            for session in sessions where !remoteOnly.contains(session.url) {
+                session.checkForExternalChanges()
+            }
+        }
+        monitor.onIdentityChange = { [weak self] in
+            guard let self, storage.cloud else { return }
+            monitor.stop()
+            disconnected = true
+            defaults.set(false, forKey: "useICloudLibrary")
+            for session in sessions { session.cloudDisconnected = true }
+            failure = "The iCloud Library is unavailable. Switch to On My Mac in Library Settings and check your Apple Account."
+        }
+        monitor.start(at: root)
     }
 }

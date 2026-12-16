@@ -3,7 +3,7 @@ import Foundation
 struct DocumentLibraryMetadataStore {
     let root: URL
     let defaults: UserDefaults
-    private let lastKey = "lastLocalDocument"
+    var lastKey = "lastLocalDocument"
 
     var lastDocument: URL? {
         get {

@@ -1,23 +1,25 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @Environment(AppSettings.self) private var settings
+    @Environment(\.controlActiveState) private var state
+    let store: DocumentStore
 
     var body: some View {
-        @Bindable var settings = settings
         TabView {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
             AppearanceSettingsView()
                 .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
-            Picker("Text Zoom", selection: $settings.zoom) {
-                ForEach(TextZoom.levels, id: \.self) { value in
-                    Text("\(value)%").tag(value)
-                }
-            }
-            .ghostSettingsPane()
-            .tabItem { Label("Editor", systemImage: "textformat.size") }
+            EditorSettingsView()
+                .tabItem { Label("Editor", systemImage: "textformat.size") }
+            LibrarySettingsView(store: store)
+                .tabItem { Label("Library", systemImage: "books.vertical") }
         }
+        .accessibilityLabel("Settings")
         .fixedSize()
+        .onChange(of: state, initial: true) { _, current in
+            guard current == .key else { return }
+            NSApp.keyWindow?.labelNativeToolbar("Settings")
+        }
     }
 }

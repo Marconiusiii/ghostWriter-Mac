@@ -1,0 +1,38 @@
+import SwiftUI
+
+struct SupportView: View {
+    let store: SupportStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: GhostSpace.row) {
+            Text("Support ghostWriter").ghostHeading()
+            ForEach(SupportStore.supportOptions) { option in
+                let name = store.displayName(for: option)
+                let price = store.displayPrice(for: option)
+                Button(price.map { "\(name), \($0)" } ?? name) {
+                    Task { await store.purchase(option) }
+                }
+                .ghostSecondary()
+                .disabled(!store.isAvailable(option) || store.isPurchasing || store.status == .loading)
+            }
+            switch store.status {
+            case .idle, .success:
+                if let thanks = store.latestThankYou {
+                    Text("Thank you for supporting ghostWriter with \(thanks.supportName) on \(thanks.date.formatted(date: .abbreviated, time: .omitted)).")
+                }
+            case .loading: ProgressView("Loading prices")
+            case .purchasing(let name): ProgressView("Purchasing \(name)")
+            case .pending: Text("Purchase pending approval.")
+            case .productLoadFailed:
+                Text("Some prices could not load. Check your App Store connection.")
+                Button("Reload Prices") { Task { await store.loadProducts() } }.ghostSecondary()
+            case .verificationFailed, .unexpected:
+                Text("Could not verify the purchase. Check your App Store purchase history.")
+            case .purchaseFailed:
+                Text("Purchase failed. Check your Apple Account payment settings.")
+            }
+        }
+        .ghostInfoWindow(alignment: .leading)
+        .task { if store.products.isEmpty { await store.loadProducts() } }
+    }
+}

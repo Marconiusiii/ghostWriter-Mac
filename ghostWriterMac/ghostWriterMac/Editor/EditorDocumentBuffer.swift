@@ -13,7 +13,7 @@ import Observation
 
     init(url: URL, position: Int) throws {
         self.url = url
-        let data = try Data(contentsOf: url)
+        let data = try CoordinatedFileAccess.read(url)
         guard let source = String(data: data, encoding: .utf8) else {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }
@@ -32,12 +32,14 @@ import Observation
     func writeCopy(to destination: URL) throws {
         let current = readText?() ?? text
         let data = Data(current.utf8)
-        try data.write(to: destination, options: .withoutOverwriting)
+        try CoordinatedFileAccess.write(destination) { try data.write(to: $0, options: .withoutOverwriting) }
         text = current
         saved = data
         url = destination
         dirty = false
     }
+
+    func differsFromSaved(_ data: Data) -> Bool { data != saved }
 
     func save() throws {
         guard dirty else { return }
