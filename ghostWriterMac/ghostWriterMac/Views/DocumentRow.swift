@@ -1,9 +1,11 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct DocumentRow: View {
     @Environment(AppSettings.self) private var settings
     let store: DocumentStore
     let url: URL
+    @State private var height: CGFloat = 0
 
     var body: some View {
         let actions = store.metadata.details(for: url)
@@ -17,10 +19,23 @@ struct DocumentRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .ghostRow()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .onDrag { store.dragProvider(for: url) }
+            .onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, row: url, height: height))
+            .overlay(alignment: .top) { insertionMark(below: false) }
+            .overlay(alignment: .bottom) { insertionMark(below: true) }
+            .accessibilityDragPoint(.center, description: Text("Drag \(url.libraryTitle)"))
+            .documentDropPoints(url: url, enabled: store.canReorder)
             .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
             .accessibilityAction { store.open(url) }
             .accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
             .accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
+    }
+
+    @ViewBuilder private func insertionMark(below: Bool) -> some View {
+        if store.documentDrag.indicator == .row(url, below: below) {
+            Rectangle().fill(GhostPalette.accent).frame(height: 3)
+        }
     }
 
     private func label(for row: DocumentRowPresentation) -> AttributedString {
@@ -34,4 +49,78 @@ struct DocumentRow: View {
         }
         return label
     }
+}
+
+extension View {
+    @ViewBuilder
+    func documentDropPoints(url: URL, enabled: Bool) -> some View {
+        if enabled {
+            self.accessibilityDropPoint(UnitPoint(x: 0.5, y: 0.25), description: Text("Above \(url.libraryTitle)"))
+                .accessibilityDropPoint(UnitPoint(x: 0.5, y: 0.75), description: Text("Below \(url.libraryTitle)"))
+        } else {
+            self
+        }
+    }
+
+    func folderDestination(store: DocumentStore, url: URL, name: String) -> some View {
+        self.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, folder: url))
+            .accessibilityDropPoint(.center, description: Text("Into \(name)"))
+            .overlay {
+                if store.documentDrag.indicator == .folder(url) {
+                    RoundedRectangle(cornerRadius: 5).strokeBorder(GhostPalette.accent, lineWidth: 2)
+                }
+            }
+    }
+}
+
+// The provider lives for the native drag. On older systems releasing it is
+// also the cancellation signal when the pointer ends outside every target.
+nonisolated private final class MovementLifetime: Sendable {
+    let finish: @MainActor @Sendable () -> Void
+    init(finish: @escaping @MainActor @Sendable () -> Void) { self.finish = finish }
+    deinit {
+        let callback: @MainActor @Sendable () -> Void = finish
+        Task { @MainActor in callback() }
+    }
+}
+
+extension DocumentStore {
+    func dragProvider(for url: URL) -> NSItemProvider {
+        let token = documentDrag.begin(url, in: self)
+        let lifetime = MovementLifetime { [weak documentDrag] in
+            if documentDrag?.id == token { documentDrag?.cancel() }
+        }
+        // Neither a file URL nor document contents leave the application.
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(for: .utf8PlainText, visibility: .ownProcess) { @Sendable [lifetime] completion in
+            withExtendedLifetime(lifetime) { completion(Data(token.uuidString.utf8), nil) }
+            return nil
+        }
+        return provider
+    }
+}
+
+struct LibraryDrop: DropDelegate {
+    let drag: DocumentDrag
+    var row: URL?
+    var height: CGFloat = 0
+    var folder: URL?
+
+    private func target(_ info: DropInfo) -> MovementTarget {
+        if let folder { return .folder(folder) }
+        if let row { return .row(row, below: info.location.y >= height / 2) }
+        return .unavailable
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { drag.source != nil }
+
+    func dropEntered(info: DropInfo) { drag.hover(target(info)) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: drag.hover(target(info)) ? .move : .forbidden)
+    }
+
+    func dropExited(info: DropInfo) { drag.exit(row ?? folder) }
+
+    func performDrop(info: DropInfo) -> Bool { drag.drop(target(info)) }
 }

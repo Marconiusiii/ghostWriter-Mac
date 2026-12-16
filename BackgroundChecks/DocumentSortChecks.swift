@@ -27,10 +27,10 @@ enum DocumentSortChecks {
         store.sort.field = .lastOpened
         try verify(store.visible == [last, first])
         store.sort.field = .manual
-        store.moveManually(last, by: -1)
+        store.move(last, step: .up)
         try verify(store.visible == [last, first])
         store.metadata.togglePin(first)
-        store.moveManually(first, by: 1)
+        store.move(first, step: .down)
         try verify(store.visible == [first, last])
         store.metadata.togglePin(first)
         store.relocate(drafts, parent: storage.root, name: "Book")

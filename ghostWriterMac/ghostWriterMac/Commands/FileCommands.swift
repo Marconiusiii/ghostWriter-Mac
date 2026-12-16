@@ -19,6 +19,7 @@ struct FileCommands: Commands {
         return session
     }
     @FocusedValue(\.library) private var library
+    @FocusedValue(\.movingDocument) private var movingDocument
 
     private var store: DocumentStore? {
         guard editors.active == nil, let library, !library.working, !library.disconnected, library.sheet == nil else { return nil }
@@ -65,7 +66,11 @@ struct FileCommands: Commands {
                 if let url = store.selected {
                     Button("Rename...") { store.sheet = .rename(url) }
                     Button("Duplicate") { store.duplicate(url) }
+                    if movingDocument == url {
+                        DocumentMovementActions(store: store, url: url, files: store.visible, shortcuts: true)
+                    }
                     Button("Move To...") { store.sheet = .move(url) }
+                        .keyboardShortcut(movingDocument == url ? KeyboardShortcut("m", modifiers: [.command, .shift]) : nil)
                     Button("Move to Trash", role: .destructive) { store.discard(url) }
                 }
                 if store.directory != store.root {

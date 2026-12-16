@@ -112,14 +112,8 @@ enum LibrarySheet: Identifiable {
         return query.isEmpty || searchResults.contains(url) || (searching && url.libraryTitle.localizedStandardContains(query))
     }
 
-    func moveManually(_ file: URL, by delta: Int) {
-        guard sort.field == .manual, query.isEmpty, delta == 1 || delta == -1 else { return }
-        var files = visible
-        guard let index = files.firstIndex(of: file), files.indices.contains(index + delta),
-              metadata.details(for: file).pinned == metadata.details(for: files[index + delta]).pinned else { return }
-        files.swapAt(index, index + delta)
-        sort.manualOrder = files.map(metadata.key)
-    }
+    let documentDrag = DocumentDrag()
+    @ObservationIgnored var announceMovement: (String) -> Void = { _ in }
 
     func document(for url: URL) -> Document {
         fileDetails[url] ?? Document(url: url)
@@ -353,9 +347,10 @@ enum LibrarySheet: Identifiable {
         }
     }
 
-    func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil) {
-        guard !disconnected, !working else { return }
-        guard flush(url) else { return }
+    @discardableResult
+    func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil) -> URL? {
+        guard !disconnected, !working, flush(url) else { return nil }
+        var moved: URL?
         perform(from: owner) {
             let target = try storage.relocate(url, to: parent, name: name)
             positions.relocateTree(url, to: target)
@@ -375,7 +370,9 @@ enum LibrarySheet: Identifiable {
             } else {
                 select(next.flatMap { visible.contains($0) ? $0 : nil })
             }
+            moved = target
         }
+        return moved
     }
 
     func discard(_ url: URL) {

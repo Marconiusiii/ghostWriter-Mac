@@ -33,6 +33,7 @@ struct LibraryView: View {
             .frame(minWidth: GhostSize.list)
         }
         .navigationSplitViewStyle(.balanced)
+        .trackDocumentDrag(store.documentDrag)
         .onChange(of: state, initial: true) { _, value in
             guard value == .key else { return }
             if let window = NSApp.keyWindow {
@@ -44,9 +45,29 @@ struct LibraryView: View {
             }
             store.refreshOpenDocuments()
         }
-        .onDisappear { initializedFocus = false }
+        .onAppear {
+            store.announceMovement = { message in
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
+        .onDisappear {
+            initializedFocus = false
+            store.documentDrag.cancel()
+        }
         .toolbar { LibraryToolbar(store: store) }
         .ghostToolbar()
         .frame(minHeight: GhostSize.windowHeight)
+    }
+}
+
+private extension View {
+    @ViewBuilder func trackDocumentDrag(_ drag: DocumentDrag) -> some View {
+        if #available(macOS 26, *) {
+            onDragSessionUpdated { session in
+                if case .ended = session.phase { drag.cancel() }
+            }
+        } else {
+            self
+        }
     }
 }

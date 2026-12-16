@@ -1,0 +1,266 @@
+import Foundation
+import Observation
+
+enum DocumentStep: String, CaseIterable {
+    case up = "Move Up"
+    case down = "Move Down"
+    case top = "Move to Top"
+    case bottom = "Move to Bottom"
+}
+
+enum DocumentPlacement: Equatable {
+    case above(URL), below(URL), top, bottom, folder(URL)
+
+    func message(root: URL, library: String) -> String {
+        switch self {
+        case .above(let file): "Moved above \(file.libraryTitle)."
+        case .below(let file): "Moved below \(file.libraryTitle)."
+        case .top: "Moved to Top."
+        case .bottom: "Moved to Bottom."
+        case .folder(let folder): "Moved into \(folder.path == root.path ? library : folder.lastPathComponent)."
+        }
+    }
+}
+
+// Positions are relative to the pinned or unpinned documents, never a mixture.
+struct ManualOrder {
+    let files: [URL]
+    let group: [URL]
+    let source: URL
+    let current: Int?
+    let others: [URL]
+    var count: Int { others.count + 1 }
+
+    init(_ files: [URL], source: URL, metadata: DocumentLibraryMetadataStore) {
+        self.files = files
+        self.source = source
+        let pinned = metadata.details(for: source).pinned
+        group = files.filter { metadata.details(for: $0).pinned == pinned }
+        current = group.firstIndex(of: source)
+        others = group.filter { $0 != source }
+    }
+
+    func placement(for step: DocumentStep) -> DocumentPlacement? {
+        guard let current else { return nil }
+        switch step {
+        case .up: return current > 0 ? .above(group[current - 1]) : nil
+        case .down: return current + 1 < count ? .below(group[current + 1]) : nil
+        case .top: return current > 0 ? .top : nil
+        case .bottom: return current + 1 < count ? .bottom : nil
+        }
+    }
+
+    func placement(at offset: Int, from previous: Int? = nil) -> DocumentPlacement? {
+        guard let origin = previous ?? current, offset != origin, (0..<count).contains(offset) else { return nil }
+        if offset == 0 { return .top }
+        if offset == count - 1 { return .bottom }
+        return offset < origin ? .above(others[offset]) : .below(others[offset - 1])
+    }
+
+    func offset(for placement: DocumentPlacement) -> Int? {
+        switch placement {
+        case .top: 0
+        case .bottom: others.count
+        case .above(let url): others.firstIndex(of: url)
+        case .below(let url): others.firstIndex(of: url).map { $0 + 1 }
+        case .folder: nil
+        }
+    }
+
+    func orderedFiles(inserting file: URL, at offset: Int) -> [URL] {
+        var reordered = others
+        reordered.insert(file, at: offset)
+        let members = Set(group)
+        let remainder = files.filter { !members.contains($0) }
+        // The sort keeps pin groups separate. Preserve the other group's order.
+        return reordered + remainder
+    }
+}
+
+extension DocumentStore {
+    var canReorder: Bool {
+        sort.field == .manual && query.isEmpty && location != .deleted && !working && !disconnected
+    }
+
+    func currentOrder(for url: URL) -> ManualOrder? {
+        guard canReorder else { return nil }
+        let order = ManualOrder(visible, source: url, metadata: metadata)
+        return order.current == nil ? nil : order
+    }
+
+    func order(for url: URL, destination: URL) -> ManualOrder? {
+        guard !url.hasDirectoryPath else { return nil }
+        if url.deletingLastPathComponent().path == destination.path {
+            return currentOrder(for: url)
+        }
+        let ordering = metadata.sort(for: destination)
+        guard ordering.field == .manual else { return nil }
+        let files = documents.filter { $0.deletingLastPathComponent().path == destination.path }
+        return ManualOrder(ordering.sorted(files.map(document(for:)), metadata: metadata),
+                           source: url, metadata: metadata)
+    }
+
+    func move(_ url: URL, step: DocumentStep) {
+        guard let order = currentOrder(for: url), let placement = order.placement(for: step) else { return }
+        commit(order, placement: placement)
+    }
+
+    @discardableResult
+    func commit(_ order: ManualOrder, placement: DocumentPlacement) -> Bool {
+        guard canReorder, let current = order.current,
+              let offset = order.offset(for: placement), current != offset else { return false }
+        sort.manualOrder = order.orderedFiles(inserting: order.source, at: offset).map(metadata.key)
+        select(order.source)
+        if case .move = sheet { sheet = nil }
+        announceMovement(placement.message(root: root, library: storage.name))
+        return true
+    }
+
+    @discardableResult
+    func moveItem(_ url: URL, into folder: URL, position: Int? = nil) -> Bool {
+        guard !working, !disconnected, directories.contains(folder),
+              url.hasDirectoryPath ? directories.contains(url) : documents.contains(url) else { return false }
+        let order = order(for: url, destination: folder)
+        if let position {
+            guard let order, (1...order.count).contains(position) else { return false }
+        }
+        if url.deletingLastPathComponent().path == folder.path {
+            guard let position, let order, let placement = order.placement(at: position - 1) else { return false }
+            return commit(order, placement: placement)
+        }
+        guard let target = relocate(url, parent: folder, name: url.libraryTitle) else { return false }
+        if let order {
+            var ordering = metadata.sort(for: folder)
+            ordering.manualOrder = order.orderedFiles(inserting: target, at: (position ?? order.count) - 1)
+                .map(metadata.key)
+            metadata.setSort(ordering, for: folder)
+        }
+        announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name))
+        return true
+    }
+}
+
+enum MovementTarget: Equatable {
+    case row(URL, below: Bool)
+    case folder(URL)
+    case unavailable
+
+    var url: URL? {
+        switch self {
+        case .row(let url, _), .folder(let url): url
+        case .unavailable: nil
+        }
+    }
+}
+
+@Observable final class DocumentDrag {
+    private(set) var source: URL?
+    private(set) var indicator: MovementTarget?
+    private var last: DocumentPlacement?
+    private var rejected = false
+    private var initialOrder: ManualOrder?
+    private weak var store: DocumentStore?
+    private(set) var id: UUID?
+
+    func begin(_ url: URL, in store: DocumentStore) -> UUID {
+        let token = UUID()
+        id = token
+        source = url
+        self.store = store
+        initialOrder = store.currentOrder(for: url)
+        indicator = nil
+        rejected = false
+        last = nil
+        store.announceMovement("Moving \(url.libraryTitle).")
+        return token
+    }
+
+    private func placement(_ target: MovementTarget) -> DocumentPlacement? {
+        guard let source, let store, !store.working, !store.disconnected, store.sheet == nil else { return nil }
+        switch target {
+        case .row(let url, let below):
+            guard store.canReorder, let order = initialOrder, let current = order.current else { return nil }
+            // Compare with the last preview, not just the start. Reversing
+            // direction must name the neighbor just crossed, even on the way back.
+            let offset: Int
+            if url == source {
+                offset = current
+            } else if let index = order.others.firstIndex(of: url) {
+                offset = index + (below ? 1 : 0)
+            } else {
+                return nil
+            }
+            let previous = last.flatMap(order.offset(for:))
+            if previous == offset { return last }
+            return order.placement(at: offset, from: previous)
+        case .folder(let folder):
+            guard source.deletingLastPathComponent().path != folder.path,
+                  store.directories.contains(folder) else { return nil }
+            return .folder(folder)
+        case .unavailable: return nil
+        }
+    }
+
+    @discardableResult
+    func hover(_ target: MovementTarget) -> Bool {
+        guard let store, let source else { return false }
+        if indicator == target { return true }
+        guard let placement = placement(target) else {
+            indicator = nil
+            last = nil
+            // Crossing the source or its original gap is not a failed move.
+            let original = target.url == source || target.url.map { initialOrder?.others.contains($0) == true } == true
+            if !original && !rejected { store.announceMovement("Can't move here.") }
+            rejected = !original
+            return false
+        }
+        let original = initialOrder.map { $0.offset(for: placement) == $0.current } ?? false
+        indicator = original ? nil : target
+        rejected = false
+        if last != placement {
+            last = placement
+            store.announceMovement(placement.message(root: store.root, library: store.storage.name))
+        }
+        return !original
+    }
+
+    func exit(_ target: URL?) {
+        if indicator?.url == target { indicator = nil }
+    }
+
+    func drop(_ target: MovementTarget) -> Bool {
+        guard let store, let source, let placement = placement(target) else {
+            cancel()
+            return false
+        }
+        let initial = initialOrder
+        reset()
+        if case .folder(let folder) = placement {
+            return store.moveItem(source, into: folder)
+        }
+        guard let order = store.currentOrder(for: source), order.group == initial?.group else {
+            store.announceMovement("Move canceled.")
+            return false
+        }
+        guard store.commit(order, placement: placement) else {
+            store.announceMovement("Move canceled.")
+            return false
+        }
+        return true
+    }
+
+    func cancel() {
+        guard source != nil else { return }
+        reset()
+        store?.announceMovement("Move canceled.")
+    }
+
+    private func reset() {
+        id = nil
+        source = nil
+        indicator = nil
+        initialOrder = nil
+        last = nil
+        rejected = false
+    }
+}

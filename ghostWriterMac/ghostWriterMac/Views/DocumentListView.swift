@@ -101,13 +101,16 @@ struct DocumentListView: View {
     private func documentList(_ files: [URL]) -> some View {
         List(files, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
             DocumentRow(store: store, url: url)
-                .accessibilityActions { reorderActions(url, in: files) }
+                .accessibilityActions {
+                    DocumentMovementActions(store: store, url: url, files: files)
+                    Button("Move To...") { store.sheet = .move(url) }
+                }
         }
         .focused($focus, equals: .documents)
+        .focusedValue(\.movingDocument, store.selected)
         .contextMenu(forSelectionType: URL.self) { urls in
             if let url = urls.first {
-                DocumentContextMenu(store: store, url: url)
-                reorderActions(url, in: files)
+                DocumentContextMenu(store: store, url: url, files: files)
             }
         } primaryAction: { urls in
             if let url = urls.first { store.open(url) }
@@ -123,18 +126,6 @@ struct DocumentListView: View {
         .ghostList("Documents")
     }
 
-    @ViewBuilder
-    private func reorderActions(_ url: URL, in files: [URL]) -> some View {
-        if store.sort.field == .manual, store.query.isEmpty, let index = files.firstIndex(of: url) {
-            let pinned = store.metadata.details(for: url).pinned
-            if index > 0, store.metadata.details(for: files[index - 1]).pinned == pinned {
-                Button("Move Up") { store.moveManually(url, by: -1) }
-            }
-            if index + 1 < files.count, store.metadata.details(for: files[index + 1]).pinned == pinned {
-                Button("Move Down") { store.moveManually(url, by: 1) }
-            }
-        }
-    }
 }
 
 extension DocumentStore {

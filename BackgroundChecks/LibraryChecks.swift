@@ -87,6 +87,7 @@ import Foundation
         try DocumentMetadataChecks.run(root: root)
         try await DocumentSearchChecks.run(root: root)
         try DocumentSortChecks.run(root: root)
+        try DocumentMovementChecks.run(root: root)
         try await SupportStoreChecks.run(defaults: defaults)
     }
 }

@@ -12,7 +12,7 @@ struct LibraryActions: View {
         }
         Button("Rename...") { store.sheet = .rename(url) }
         Button("Duplicate") { store.duplicate(url) }
-        Button("Move To...") { store.sheet = .move(url) }
+        if url.hasDirectoryPath { Button("Move To...") { store.sheet = .move(url) } }
         if !url.hasDirectoryPath {
             Button("Export...") { store.sheet = .export(url) }
         }
@@ -39,5 +39,41 @@ struct DocumentMetadataActions: View {
         let details = store.metadata.details(for: url)
         Button(details.pinAction) { store.metadata.togglePin(url) }
         Button(details.compilationAction) { store.metadata.toggleInclusion(url) }
+    }
+}
+
+private struct MovingDocumentKey: FocusedValueKey {
+    typealias Value = URL
+}
+
+extension FocusedValues {
+    var movingDocument: URL? {
+        get { self[MovingDocumentKey.self] }
+        set { self[MovingDocumentKey.self] = newValue }
+    }
+}
+
+struct DocumentMovementActions: View {
+    let store: DocumentStore
+    let url: URL
+    let files: [URL]
+    var shortcuts = false
+
+    @ViewBuilder var body: some View {
+        if store.canReorder, let index = files.firstIndex(of: url) {
+            let pinned = store.metadata.details(for: url).pinned
+            let up = index > 0 && store.metadata.details(for: files[index - 1]).pinned == pinned
+            let down = index + 1 < files.count && store.metadata.details(for: files[index + 1]).pinned == pinned
+            if up { action(.up, .upArrow) }
+            if down { action(.down, .downArrow) }
+            if up { action(.top, .upArrow, end: true) }
+            if down { action(.bottom, .downArrow, end: true) }
+        }
+    }
+
+    private func action(_ step: DocumentStep, _ key: KeyEquivalent, end: Bool = false) -> some View {
+        let modifiers: EventModifiers = end ? [.command, .control, .shift] : [.command, .control]
+        return Button(step.rawValue) { store.move(url, step: step) }
+            .keyboardShortcut(shortcuts ? KeyboardShortcut(key, modifiers: modifiers) : nil)
     }
 }
