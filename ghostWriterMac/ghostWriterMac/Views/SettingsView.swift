@@ -15,7 +15,7 @@ struct SettingsView: View {
             LibrarySettingsView(store: store)
                 .tabItem { Label("Library", systemImage: "books.vertical") }
         }
-        .accessibilityLabel("Settings")
+        .navigationTitle("Settings")
         .fixedSize()
         .onChange(of: state, initial: true) { _, current in
             guard current == .key else { return }
