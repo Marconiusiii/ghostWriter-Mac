@@ -5,6 +5,8 @@ struct DocumentRow: View {
     @Environment(AppSettings.self) private var settings
     let store: DocumentStore
     let url: URL
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @GestureState private var pressing = false
     @State private var height: CGFloat = 0
 
     var body: some View {
@@ -21,6 +23,10 @@ struct DocumentRow: View {
             .ghostRow()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .onDrag { store.dragProvider(for: url) }
+            .simultaneousGesture(voiceOver && store.canReorder ? heldRow : nil)
+            .onChange(of: pressing) { _, pressed in
+                if !pressed { store.documentDrag.endHold(url) }
+            }
             .onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, row: url, height: height))
             .overlay(alignment: .top) { insertionMark(below: false) }
             .overlay(alignment: .bottom) { insertionMark(below: true) }
@@ -30,6 +36,15 @@ struct DocumentRow: View {
             .accessibilityAction { store.open(url) }
             .accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
             .accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
+    }
+
+    // Observe the press alongside the native list, without recognizing VO keys
+    // or starting a drag for a normal click.
+    private var heldRow: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($pressing) { _, active, _ in active = true }
+            .onChanged { _ in store.documentDrag.hold(url) }
+            .onEnded { _ in store.documentDrag.release(url) }
     }
 
     @ViewBuilder private func insertionMark(below: Bool) -> some View {
@@ -108,7 +123,7 @@ struct LibraryDrop: DropDelegate {
 
     private func target(_ info: DropInfo) -> MovementTarget {
         if let folder { return .folder(folder) }
-        if let row { return .row(row, below: info.location.y >= height / 2) }
+        if let row { return drag.rowTarget(row, y: info.location.y, height: height) }
         return .unavailable
     }
 

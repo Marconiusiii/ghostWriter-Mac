@@ -22,6 +22,27 @@ enum DocumentMovementChecks {
         store.sort.field = .manual
         store.select(last)
         let drag = store.documentDrag
+        try checkHeldNavigation(store, files: files)
+        messages = []
+        drag.hold(fourth)
+        for file in [third, second, third] {
+            store.select(file)
+            drag.navigate(to: file, in: store)
+            // Cursor tracking can report the same row as the selection.
+            drag.navigate(to: file, in: store)
+            try verify(store.visible == files)
+        }
+        drag.release(fourth)
+        try verify(messages == ["Moved above Chapter 3.", "Moved above Chapter 2.", "Moved below Chapter 2."])
+        try verify(store.visible == [first, second, fourth, third, last] && store.selected == fourth)
+        messages = []
+        store.move(fourth, step: .down)
+        store.move(fourth, step: .up)
+        store.move(fourth, step: .down)
+        try verify(messages == ["Moved below Chapter 3.", "Moved above Chapter 3.", "Moved below Chapter 3."])
+        try verify(store.visible == files)
+        messages = []
+        store.select(last)
         _ = drag.begin(last, in: store)
         for file in [fourth, third, second, first] {
             try verify(drag.hover(.row(file, below: false)))
@@ -90,5 +111,38 @@ enum DocumentMovementChecks {
         try verify(try Data(contentsOf: existing).isEmpty)
         store.finish(session)
         print("Continuous placement feedback, cancellation, pin boundaries, positions, folders and collision handling passed")
+    }
+
+    @MainActor private static func checkHeldNavigation(_ store: DocumentStore, files: [URL]) throws {
+        let drag = store.documentDrag
+        let source = files[3], previous = files[2]
+        drag.navigate(to: previous, in: store)
+        drag.hold(source)
+        drag.release(source)
+        try verify(drag.source == nil && store.visible == files)
+        drag.hold(source)
+        drag.navigate(to: previous, in: store)
+        drag.endHold(source)
+        drag.release(source)
+        try verify(drag.source == nil && store.visible == files)
+
+        // A native drag can start only after the first row change. The
+        // original source and preview must survive that transition.
+        drag.hold(source)
+        drag.navigate(to: previous, in: store)
+        _ = drag.begin(source, in: store)
+        drag.release(source)
+        try verify(store.visible == files && drag.indicator == .row(previous, below: false))
+        try verify(drag.drop(drag.rowTarget(source, y: 20, height: 40)))
+        try verify(store.visible[2] == source && store.selected == source)
+        _ = drag.begin(source, in: store)
+        try verify(drag.drop(drag.rowTarget(previous, y: 20, height: 40)))
+        try verify(store.visible == files)
+        _ = drag.begin(source, in: store)
+        try verify(drag.hover(drag.rowTarget(previous, y: 20, height: 40)))
+        try verify(drag.drop(drag.rowTarget(previous, y: 20, height: 40)))
+        try verify(store.visible[2] == source)
+        store.move(source, step: .down)
+        try verify(store.visible == files)
     }
 }

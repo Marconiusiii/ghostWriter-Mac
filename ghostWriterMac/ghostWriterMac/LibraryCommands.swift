@@ -72,8 +72,9 @@ struct DocumentMovementActions: View {
     }
 
     private func action(_ step: DocumentStep, _ key: KeyEquivalent, end: Bool = false) -> some View {
-        let modifiers: EventModifiers = end ? [.command, .control, .shift] : [.command, .control]
-        return Button(step.rawValue) { store.move(url, step: step) }
-            .keyboardShortcut(shortcuts ? KeyboardShortcut(key, modifiers: modifiers) : nil)
+        // The list handles single steps directly to avoid speaking a menu
+        // command name before the neighboring document's name.
+        Button(step.rawValue) { store.move(url, step: step) }
+            .keyboardShortcut(shortcuts && end ? KeyboardShortcut(key, modifiers: [.command, .control, .shift]) : nil)
     }
 }

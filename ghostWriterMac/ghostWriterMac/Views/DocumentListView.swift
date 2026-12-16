@@ -5,6 +5,8 @@ private enum LibraryFocus: Hashable { case documents, search }
 struct DocumentListView: View {
     @Bindable var store: DocumentStore
     @Binding var initializedFocus: Bool
+    @AccessibilityFocusState(for: .voiceOver) private var voiceOverRow: URL?
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @FocusState private var focus: LibraryFocus?
     @Environment(\.controlActiveState) private var state
     @State private var announcement: Task<Void, Never>?
@@ -101,12 +103,19 @@ struct DocumentListView: View {
     private func documentList(_ files: [URL]) -> some View {
         List(files, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
             DocumentRow(store: store, url: url)
+                .accessibilityFocused($voiceOverRow, equals: url)
                 .accessibilityActions {
                     DocumentMovementActions(store: store, url: url, files: files)
                     Button("Move To...") { store.sheet = .move(url) }
                 }
         }
         .focused($focus, equals: .documents)
+        .onChange(of: voiceOverRow) { _, row in
+            if let row { store.documentDrag.navigate(to: row, in: store) }
+        }
+        .onChange(of: store.selected) { _, row in
+            if voiceOver, let row { store.documentDrag.navigate(to: row, in: store) }
+        }
         .focusedValue(\.movingDocument, store.selected)
         .contextMenu(forSelectionType: URL.self) { urls in
             if let url = urls.first {
@@ -115,10 +124,14 @@ struct DocumentListView: View {
         } primaryAction: { urls in
             if let url = urls.first { store.open(url) }
         }
-        .onKeyPress(keys: [.downArrow], phases: .down) { press in
-            guard press.modifiers.contains(.command),
-                  press.modifiers.intersection([.option, .control, .shift]).isEmpty,
-                  let url = store.selected else { return .ignored }
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            guard let url = store.selected, store.sheet == nil else { return .ignored }
+            let modifiers = press.modifiers.intersection([.command, .option, .control, .shift])
+            if modifiers == [.command, .control], store.canReorder, store.documentDrag.source == nil {
+                store.move(url, step: press.key == .upArrow ? .up : .down)
+                return .handled
+            }
+            guard press.phase == .down, modifiers == .command, press.key == .downArrow else { return .ignored }
             store.open(url)
             return .handled
         }

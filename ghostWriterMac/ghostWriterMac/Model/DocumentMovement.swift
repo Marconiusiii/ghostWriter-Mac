@@ -50,10 +50,10 @@ struct ManualOrder {
         }
     }
 
-    func placement(at offset: Int, from previous: Int? = nil) -> DocumentPlacement? {
+    func placement(at offset: Int, from previous: Int? = nil, nameNeighbor: Bool = false) -> DocumentPlacement? {
         guard let origin = previous ?? current, offset != origin, (0..<count).contains(offset) else { return nil }
-        if offset == 0 { return .top }
-        if offset == count - 1 { return .bottom }
+        if !nameNeighbor && offset == 0 { return .top }
+        if !nameNeighbor && offset == count - 1 { return .bottom }
         return offset < origin ? .above(others[offset]) : .below(others[offset - 1])
     }
 
@@ -106,13 +106,13 @@ extension DocumentStore {
     }
 
     @discardableResult
-    func commit(_ order: ManualOrder, placement: DocumentPlacement) -> Bool {
+    func commit(_ order: ManualOrder, placement: DocumentPlacement, announced: Bool = false) -> Bool {
         guard canReorder, let current = order.current,
               let offset = order.offset(for: placement), current != offset else { return false }
         sort.manualOrder = order.orderedFiles(inserting: order.source, at: offset).map(metadata.key)
         select(order.source)
         if case .move = sheet { sheet = nil }
-        announceMovement(placement.message(root: root, library: storage.name))
+        if !announced { announceMovement(placement.message(root: root, library: storage.name)) }
         return true
     }
 
@@ -142,12 +142,13 @@ extension DocumentStore {
 
 enum MovementTarget: Equatable {
     case row(URL, below: Bool)
+    case centered(URL)
     case folder(URL)
     case unavailable
 
     var url: URL? {
         switch self {
-        case .row(let url, _), .folder(let url): url
+        case .row(let url, _), .centered(let url), .folder(let url): url
         case .unavailable: nil
         }
     }
@@ -162,22 +163,77 @@ enum MovementTarget: Equatable {
     private weak var store: DocumentStore?
     private(set) var id: UUID?
 
+    // A mouse hold can precede a system drag, or end without pointer travel.
+    // Keep it separate so a click or ordinary row navigation never starts a move.
+    private var held: URL?
+    private var navigated: URL?
+
+    func hold(_ url: URL) {
+        guard held == nil, source == nil else { return }
+        held = url
+    }
+
+    func navigate(to url: URL, in store: DocumentStore) {
+        guard let file = source ?? held, store.canReorder, store.sheet == nil else { return }
+        if source == nil {
+            guard file != url else { return }
+            prepare(file, in: store)
+        }
+        navigated = url
+        hover(.centered(url))
+    }
+
+    func release(_ url: URL) {
+        guard held == url else { return }
+        held = nil
+        // Once AppKit has a drag session its drop delegate owns completion.
+        guard id == nil else { return }
+        if let navigated { _ = drop(.centered(navigated)) }
+    }
+
+    func endHold(_ url: URL) {
+        guard held == url else { return }
+        held = nil
+        if id == nil { cancel() }
+    }
+
     func begin(_ url: URL, in store: DocumentStore) -> UUID {
         let token = UUID()
+        if source != url {
+            prepare(url, in: store)
+            store.announceMovement("Moving \(url.libraryTitle).")
+        }
         id = token
+        return token
+    }
+
+    private func prepare(_ url: URL, in store: DocumentStore) {
         source = url
         self.store = store
+        navigated = nil
         initialOrder = store.currentOrder(for: url)
         indicator = nil
         rejected = false
         last = nil
-        store.announceMovement("Moving \(url.libraryTitle).")
-        return token
+    }
+
+    func rowTarget(_ url: URL, y: CGFloat, height: CGFloat) -> MovementTarget {
+        // A row's center is the normal destination for cursor navigation.
+        // Keep the explicit upper and lower accessibility drop points at 25/75%.
+        if let navigated, url == source || url == navigated { return .centered(navigated) }
+        if height <= 0 || (height / 3 ... height * 2 / 3).contains(y) { return .centered(url) }
+        return .row(url, below: y > height / 2)
     }
 
     private func placement(_ target: MovementTarget) -> DocumentPlacement? {
         guard let source, let store, !store.working, !store.disconnected, store.sheet == nil else { return nil }
         switch target {
+        case .centered(let url):
+            guard store.canReorder, let order = initialOrder,
+                  let index = order.group.firstIndex(of: url) else { return nil }
+            let previous = last.flatMap(order.offset(for:))
+            if previous == index { return last }
+            return order.placement(at: index, from: previous, nameNeighbor: true)
         case .row(let url, let below):
             guard store.canReorder, let order = initialOrder, let current = order.current else { return nil }
             // Compare with the last preview, not just the start. Reversing
@@ -215,7 +271,12 @@ enum MovementTarget: Equatable {
             return false
         }
         let original = initialOrder.map { $0.offset(for: placement) == $0.current } ?? false
-        indicator = original ? nil : target
+        if case .centered(let url) = target, let order = initialOrder,
+           let index = order.group.firstIndex(of: url), let current = order.current {
+            indicator = original ? nil : .row(url, below: index > current)
+        } else {
+            indicator = original ? nil : target
+        }
         rejected = false
         if last != placement {
             last = placement
@@ -234,6 +295,7 @@ enum MovementTarget: Equatable {
             return false
         }
         let initial = initialOrder
+        let announced = placement == last
         reset()
         if case .folder(let folder) = placement {
             return store.moveItem(source, into: folder)
@@ -242,7 +304,7 @@ enum MovementTarget: Equatable {
             store.announceMovement("Move canceled.")
             return false
         }
-        guard store.commit(order, placement: placement) else {
+        guard store.commit(order, placement: placement, announced: announced) else {
             store.announceMovement("Move canceled.")
             return false
         }
@@ -250,13 +312,15 @@ enum MovementTarget: Equatable {
     }
 
     func cancel() {
-        guard source != nil else { return }
+        let moving = source != nil
         reset()
-        store?.announceMovement("Move canceled.")
+        if moving { store?.announceMovement("Move canceled.") }
     }
 
     private func reset() {
         id = nil
+        held = nil
+        navigated = nil
         source = nil
         indicator = nil
         initialOrder = nil
