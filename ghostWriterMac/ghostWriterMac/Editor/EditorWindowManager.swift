@@ -7,6 +7,7 @@ import Observation
     private(set) var active: EditorSession?
     private(set) var renderActive = false
     @ObservationIgnored private var controllers: [EditorWindowController] = []
+    @ObservationIgnored private var previews: [RenderWindowController] = []
     @ObservationIgnored private var nextOrigin: NSPoint?
 
     init(store: DocumentStore, settings: AppSettings) {
@@ -50,6 +51,42 @@ import Observation
         window.tabbingMode = .automatic
     }
 
+    func showPreview(for editor: EditorWindowController) {
+        guard let window = editor.window, !editor.session.closed else { return }
+        if settings.liveRendering, let selected = window.tabGroup?.selectedWindow, selected !== window {
+            editor.session.render.suspendPreview()
+            return
+        }
+        let preview: RenderWindowController
+        if let existing = previews.first(where: { $0.belongs(to: window) }) {
+            preview = existing
+            preview.display(editor, explicit: true)
+        } else {
+            preview = RenderWindowController(editor: editor, manager: self)
+            previews.append(preview)
+            let frame = window.frame
+            preview.window?.cascadeTopLeft(from: NSPoint(x: frame.minX + GhostSpace.margin,
+                                                         y: frame.maxY - GhostSpace.margin))
+        }
+        guard let target = preview.window else { return }
+        if target.isMiniaturized { target.deminiaturize(nil) }
+        target.makeKeyAndOrderFront(nil)
+    }
+
+    func updatePreviewTitle(for session: EditorSession) {
+        previews.first { $0.session === session }?.updateTitle()
+    }
+
+    func transferPreview(of session: EditorSession, to destination: RenderWindowController) {
+        for preview in previews where preview !== destination {
+            preview.releaseDocument(session)
+        }
+    }
+
+    func closedPreview(_ preview: RenderWindowController) {
+        previews.removeAll { $0 === preview }
+    }
+
     func showEditor() {
         guard renderActive, let active, active.sheet == nil else { return }
         controller(for: active)?.showEditor()
@@ -60,6 +97,9 @@ import Observation
         controllers.insert(controller, at: 0)
         renderActive = false
         active = controller.session
+        if let window = controller.window {
+            previews.first { $0.belongs(to: window) }?.followSelection()
+        }
     }
 
     func activatedRender(_ session: EditorSession) {
@@ -75,6 +115,7 @@ import Observation
 
     func closed(_ controller: EditorWindowController) {
         resigned(controller.session)
+        for preview in previews { preview.editorClosed(controller) }
         controllers.removeAll { $0 === controller }
         if !controller.session.closed { store.finish(controller.session) }
     }

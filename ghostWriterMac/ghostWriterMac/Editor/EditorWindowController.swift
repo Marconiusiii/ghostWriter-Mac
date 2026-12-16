@@ -34,7 +34,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private weak var manager: EditorWindowManager?
     private let tools: EditorToolbar
     private let scroll = NSTextView.scrollableTextView()
-    private var preview: RenderWindowController?
 
     init(session: EditorSession, manager: EditorWindowManager) {
         self.session = session
@@ -59,7 +58,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         host.view.layoutSubtreeIfNeeded()
         window.initialFirstResponder = scroll.documentView
         window.delegate = self
-        session.render.presentWindow = { [weak self] in self?.showPreview() }
+        session.render.presentWindow = { [weak self] in
+            guard let self else { return }
+            self.manager?.showPreview(for: self)
+        }
         updateTitle()
     }
 
@@ -69,7 +71,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     func updateTitle() {
         window?.representedURL = session.url
         window?.title = "\(session.url.libraryTitle) Editor"
-        preview?.updateTitle()
+        manager?.updatePreviewTitle(for: session)
     }
 
     func showEditor() {
@@ -86,22 +88,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
            let text = scroll.documentView, text.acceptsFirstResponder, window.firstResponder !== text {
             window.makeFirstResponder(text)
         }
-    }
-
-    private func showPreview() {
-        guard let manager, !session.closed else { return }
-        if preview == nil {
-            let controller = RenderWindowController(session: session, manager: manager)
-            controller.onClose = { [weak self] in self?.preview = nil }
-            preview = controller
-            if let frame = window?.frame {
-                preview?.window?.cascadeTopLeft(from: NSPoint(x: frame.minX + GhostSpace.margin,
-                                                               y: frame.maxY - GhostSpace.margin))
-            }
-        }
-        guard let target = preview?.window else { return }
-        if target.isMiniaturized { target.deminiaturize(nil) }
-        target.makeKeyAndOrderFront(nil)
     }
 
     override func newWindowForTab(_ sender: Any?) {
@@ -122,7 +108,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         session.render.presentWindow = nil
-        preview?.close()
         manager?.closed(self)
     }
 }

@@ -116,6 +116,26 @@ enum EditorSessionChecks {
         try verify(first.render.page?.live == true && second.render.page?.live == true)
         try verify(first.buffer.selection == selection && presentations == 2)
 
+        let cached = second.render.page?.id
+        second.render.suspendPreview()
+        try verify(!second.render.isShowing)
+        second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+        try verify(second.render.isShowing && second.render.page?.id == cached)
+        edit(second, "Edited just before leaving")
+        second.render.suspendPreview()
+        try await Task.sleep(for: .milliseconds(450))
+        try verify(second.render.page?.id == cached)
+        second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+        try await waitForPage(second, containing: "Edited just before leaving")
+        second.render.closePreview()
+        second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+        second.render.suspendPreview()
+        try await Task.sleep(for: .milliseconds(100))
+        try verify(second.render.page == nil)
+        second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+        try await waitForPage(second, containing: "Edited just before leaving")
+        try verify(presentations == 2 && first.buffer.selection == selection)
+
         edit(first, "Manual refresh")
         open(first)
         try await waitForPage(first, containing: "Manual refresh")
@@ -129,8 +149,9 @@ enum EditorSessionChecks {
         try verify(!second.render.isShowing && presentations == 3)
         edit(first, "Pending disable")
         settings.liveRendering = false
+        second.render.followTab(second, store: store, settings: settings, fontSize: 16)
         try await Task.sleep(for: .milliseconds(550))
-        try verify(first.render.page?.id == manual)
+        try verify(first.render.page?.id == manual && !second.render.isShowing)
         for (session, originalText) in originals {
             session.render.closePreview()
             session.render.presentWindow = nil

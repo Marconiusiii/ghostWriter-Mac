@@ -70,10 +70,12 @@ struct RenderedDocumentView: NSViewRepresentable {
         """
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            // Each transition into Render creates one web view. Refreshes reuse it.
-            guard enteringRender, navigation === self.navigation else { return }
+            // A cached tab may have loaded while its editor was still key.
+            guard navigation === self.navigation else { return }
             enteringRender = false
-            guard let window = webView.window, window.isKeyWindow, window.attachedSheet == nil,
+            guard let window = webView.window else { return }
+            window.initialFirstResponder = webView
+            guard window.isKeyWindow, window.firstResponder === window, window.attachedSheet == nil,
                   webView.acceptsFirstResponder else { return }
             window.makeFirstResponder(webView)
         }

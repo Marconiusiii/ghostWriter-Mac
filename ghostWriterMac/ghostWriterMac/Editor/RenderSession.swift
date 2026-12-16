@@ -9,13 +9,17 @@ import Observation
     }
 
     private(set) var page: Page?
-    var isShowing: Bool { page != nil }
+    private(set) var attached = false
+    var isShowing: Bool { attached && page != nil }
     var error: String?
     @ObservationIgnored var presentWindow: (() -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     @ObservationIgnored private var update: Task<Void, Never>?
     @ObservationIgnored private var lastSource: String?
+    @ObservationIgnored private var lastFile: URL?
+    @ObservationIgnored private var lastStyle: DocumentStyle?
+    @ObservationIgnored private var lastLanguage: String?
     @ObservationIgnored private weak var settings: AppSettings?
     @ObservationIgnored private weak var store: DocumentStore?
     @ObservationIgnored private var fontSize: CGFloat = 0
@@ -26,7 +30,7 @@ import Observation
     }
 
     func scheduleUpdate(_ session: EditorSession) {
-        guard settings?.liveRendering == true, isShowing || task != nil else { return }
+        guard attached, settings?.liveRendering == true, isShowing || task != nil else { return }
         cancelUpdate()
         update = Task { [weak self, weak session] in
             do { try await Task.sleep(for: .milliseconds(400)) }
@@ -44,13 +48,35 @@ import Observation
         }
     }
 
-    func closePreview() {
+    // Keep the page and its reading position while another tab uses the window.
+    func suspendPreview() {
+        attached = false
         cancelUpdate()
-        lastSource = nil
-        settings = nil
-        store = nil
         task?.cancel()
         task = nil
+    }
+
+    func followTab(_ session: EditorSession, store: DocumentStore, settings: AppSettings,
+                   fontSize: CGFloat) {
+        guard settings.liveRendering, !session.closed else { return }
+        attached = true
+        let details = store.metadata.details(for: session.url)
+        let style = details.style ?? settings.defaultStyle
+        let text = session.buffer.readText?() ?? session.buffer.text
+        if page != nil, lastFile == session.url, lastSource == text,
+           lastLanguage == DocumentLanguage.resolvedTag(details.language),
+           lastStyle == style, style.choice != .custom, self.fontSize == fontSize { return }
+        render(session, store: store, settings: settings, fontSize: fontSize, explicit: false)
+    }
+
+    func closePreview() {
+        suspendPreview()
+        lastSource = nil
+        lastFile = nil
+        lastStyle = nil
+        lastLanguage = nil
+        settings = nil
+        store = nil
         page = nil
         error = nil
     }
@@ -58,6 +84,7 @@ import Observation
     func render(_ session: EditorSession, store: DocumentStore, settings: AppSettings,
                 fontSize: CGFloat, explicit: Bool = true) {
         guard !session.closed, session.sheet == nil else { return }
+        attached = true
         cancelUpdate()
         task?.cancel()
         self.settings = settings
@@ -112,7 +139,10 @@ import Observation
                 }
             }
             lastSource = text
-            page = Page(html: html, live: live)
+            lastFile = file
+            lastStyle = renewed
+            lastLanguage = language
+            page = Page(html: html, live: live || (!explicit && page != nil))
             if explicit { presentWindow?() }
             if explicit && settings.renderSound { await RenderSound.shared.play() }
         } catch {
