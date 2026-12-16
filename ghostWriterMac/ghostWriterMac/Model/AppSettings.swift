@@ -37,6 +37,9 @@ enum FileListField: String, CaseIterable {
             }
         }
     }
+    var liveRendering: Bool {
+        didSet { defaults.set(liveRendering, forKey: "liveRendering") }
+    }
     var renderSound: Bool {
         didSet { defaults.set(renderSound, forKey: "renderSound") }
     }
@@ -53,6 +56,7 @@ enum FileListField: String, CaseIterable {
         defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
             try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
         } ?? .ghostWriter
+        liveRendering = defaults.bool(forKey: "liveRendering")
         renderSound = defaults.object(forKey: "renderSound") as? Bool ?? true
         let renderSize = defaults.integer(forKey: "renderZoom")
         renderZoom = TextZoom.levels.contains(renderSize) ? renderSize : TextZoom.standard

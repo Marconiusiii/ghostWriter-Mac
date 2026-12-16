@@ -47,6 +47,7 @@ enum EditorSheet: Identifiable {
     func changed() {
         guard !closed else { return }
         autosave.schedule { [weak self] in self?.save() }
+        if buffer.dirty { render.scheduleUpdate(self) }
     }
 
     @discardableResult

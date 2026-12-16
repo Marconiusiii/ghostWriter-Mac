@@ -22,15 +22,52 @@ struct RenderedDocumentView: NSViewRepresentable {
     func updateNSView(_ web: WKWebView, context: Context) {
         let scale = CGFloat(zoom) / 100
         if web.pageZoom != scale { web.pageZoom = scale }
-        guard context.coordinator.pageID != page.id else { return }
-        context.coordinator.pageID = page.id
-        context.coordinator.navigation = web.loadHTMLString(page.html, baseURL: nil)
+        context.coordinator.display(page, in: web)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var pageID: UUID?
         var navigation: WKNavigation?
         private var enteringRender = true
+
+        func display(_ page: RenderSession.Page, in web: WKWebView) {
+            guard pageID != page.id else { return }
+            pageID = page.id
+            guard page.live, !enteringRender, !web.isLoading else {
+                navigation = web.loadHTMLString(page.html, baseURL: nil)
+                return
+            }
+            // Keep the document and unchanged WebKit accessibility nodes in place.
+            // Only this fixed script runs in the app's isolated world. Page scripts stay disabled.
+            web.callAsyncJavaScript(Self.updateDocument, arguments: ["html": page.html],
+                                    in: nil, in: .defaultClient) { [weak self, weak web] result in
+                guard case .failure = result, let self, let web, pageID == page.id else { return }
+                navigation = web.loadHTMLString(page.html, baseURL: nil)
+            }
+        }
+
+        private static let updateDocument = """
+        const next = new DOMParser().parseFromString(html, "text/html");
+        const x = window.scrollX, y = window.scrollY;
+        function updateChildren(current, replacement) {
+            const before = Array.from(current.childNodes);
+            const after = Array.from(replacement.childNodes);
+            let start = 0, end = before.length, limit = after.length;
+            while (start < end && start < limit && before[start].isEqualNode(after[start])) start++;
+            while (end > start && limit > start && before[end-1].isEqualNode(after[limit-1])) {
+                end--;
+                limit--;
+            }
+            for (let i = start; i < end; i++) before[i].remove();
+            const fragment = document.createDocumentFragment();
+            for (let i = start; i < limit; i++) fragment.appendChild(after[i]);
+            current.insertBefore(fragment, before[end] || null);
+        }
+        document.documentElement.lang = next.documentElement.lang;
+        updateChildren(document.head, next.head);
+        updateChildren(document.querySelector("main"), next.querySelector("main"));
+        window.scrollTo({left: x, top: y, behavior: "instant"});
+        """
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             // Each transition into Render creates one web view. Refreshes reuse it.

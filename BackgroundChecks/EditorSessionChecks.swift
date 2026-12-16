@@ -44,6 +44,7 @@ enum EditorSessionChecks {
         let savedFirst = try String(contentsOf: first, encoding: .utf8)
         let savedSecond = try String(contentsOf: chapter.url, encoding: .utf8)
         try verify(savedFirst == preface.buffer.text && savedSecond == chapter.buffer.text)
+        try await checkRendering(preface, chapter, store: store, settings: settings, defaults: defaults)
         store.relocate(parent, parent: storage.root, name: "Draft")
         try verify(preface.url.deletingLastPathComponent().lastPathComponent == "Draft")
         try verify(chapter.url.deletingLastPathComponent().lastPathComponent == "Draft")
@@ -68,5 +69,77 @@ enum EditorSessionChecks {
         store.discard(draft)
         try verify(reopened.closed && !preface.closed && store.sessions.count == 1)
         print("Independent sessions, duplicate opens, tab requests, folder changes and quit protection passed")
+    }
+
+    @MainActor private static func checkRendering(_ first: EditorSession, _ second: EditorSession,
+                                                  store: DocumentStore, settings: AppSettings,
+                                                  defaults: UserDefaults) async throws {
+        try verify(!settings.liveRendering)
+        settings.renderSound = false
+        let selection = first.buffer.selection
+        let originals = [(first, first.buffer.text), (second, second.buffer.text)]
+        var presentations = 0
+        first.render.presentWindow = { presentations += 1 }
+        second.render.presentWindow = { presentations += 1 }
+        func open(_ session: EditorSession) {
+            session.render.render(session, store: store, settings: settings, fontSize: 16)
+        }
+        func edit(_ session: EditorSession, _ source: String) {
+            session.buffer.readText = { source }
+            session.buffer.dirty = true
+            session.changed()
+        }
+        func waitForPage(_ session: EditorSession, containing text: String) async throws {
+            for _ in 0..<200 {
+                if session.render.page?.html.contains(text) == true { return }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            throw CheckFailure()
+        }
+
+        open(first)
+        try await waitForPage(first, containing: first.buffer.text)
+        let original = first.render.page?.id
+        edit(first, "Manual only")
+        try await Task.sleep(for: .milliseconds(550))
+        try verify(first.render.page?.id == original)
+        settings.liveRendering = true
+        try verify(AppSettings(defaults: defaults).liveRendering)
+        open(second)
+        edit(second, "Chapter update")
+        for index in 0..<30 { edit(first, "Revision \(index)") }
+        try await Task.sleep(for: .milliseconds(150))
+        try verify(first.render.page?.id == original)
+        edit(first, "# Latest revision")
+        try await waitForPage(first, containing: "<h1>Latest revision</h1>")
+        try await waitForPage(second, containing: "Chapter update")
+        try verify(first.render.page?.live == true && second.render.page?.live == true)
+        try verify(first.buffer.selection == selection && presentations == 2)
+
+        edit(first, "Manual refresh")
+        open(first)
+        try await waitForPage(first, containing: "Manual refresh")
+        let manual = first.render.page?.id
+        first.changed()
+        edit(second, "Pending close")
+        second.render.closePreview()
+        edit(second, "Closed preview")
+        try await Task.sleep(for: .milliseconds(600))
+        try verify(first.render.page?.id == manual && first.render.page?.live == false)
+        try verify(!second.render.isShowing && presentations == 3)
+        edit(first, "Pending disable")
+        settings.liveRendering = false
+        try await Task.sleep(for: .milliseconds(550))
+        try verify(first.render.page?.id == manual)
+        for (session, originalText) in originals {
+            session.render.closePreview()
+            session.render.presentWindow = nil
+            session.buffer.readText = nil
+            session.buffer.text = originalText
+            session.buffer.dirty = true
+            try verify(session.save())
+        }
+        settings.renderSound = true
+        print("Manual and live rendering, rapid edits, independent previews, cancellation and selection passed")
     }
 }

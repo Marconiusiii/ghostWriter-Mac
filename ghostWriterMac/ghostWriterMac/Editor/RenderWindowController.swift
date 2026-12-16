@@ -60,6 +60,13 @@ private struct RenderWindowContent: View {
         if let page = session.render.page {
             RenderedDocumentView(page: page, zoom: settings.renderZoom)
                 .documentPresentation(session, store: store, inRender: true)
+                .onChange(of: settings.liveRendering) { _, enabled in
+                    if enabled { session.render.scheduleUpdate(session) }
+                    else { session.render.cancelUpdate() }
+                }
+                .onChange(of: session.sheet == nil) { _, dismissed in
+                    if dismissed { session.render.scheduleUpdate(session) }
+                }
                 .onChange(of: style) { _, _ in
                     session.renderDocument(store: store, settings: settings, explicit: false)
                 }

@@ -13,6 +13,8 @@ struct RenderingSettingsView: View {
             )) { failure = $0 }
             .pickerStyle(.menu)
             .tint(GhostPalette.accent)
+            Toggle("Live Rendering", isOn: $settings.liveRendering)
+                .toggleStyle(.checkbox)
             Toggle("Render Sound", isOn: $settings.renderSound)
                 .toggleStyle(.checkbox)
             Picker("Render Text Zoom", selection: $settings.renderZoom) {
