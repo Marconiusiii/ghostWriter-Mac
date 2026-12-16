@@ -6,6 +6,8 @@ struct SupportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: GhostSpace.row) {
             Text("Support ghostWriter").ghostHeading()
+            Text("ghostWriter has no ads or subscriptions. If it helps you write, you can support future updates with one of these optional friendly hauntings. Every option offers the same heartfelt thank-you.")
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(SupportStore.supportOptions) { option in
                 let name = store.displayName(for: option)
                 let price = store.displayPrice(for: option)
