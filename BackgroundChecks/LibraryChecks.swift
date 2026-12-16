@@ -17,6 +17,7 @@ import Foundation
             defaults.removePersistentDomain(forName: name)
             try? FileManager.default.removeItem(at: root)
         }
+        try MarkdownRendererChecks.run(root: root.appendingPathComponent(".renderer", isDirectory: true))
         let settings = AppSettings(defaults: defaults)
         try verify(settings.appearance == .system && settings.zoom == 100)
         settings.zoom = 200
