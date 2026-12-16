@@ -1,0 +1,46 @@
+import AppKit
+
+final class EditorToolbar: NSObject, NSToolbarDelegate {
+    private let session: EditorSession
+    private let newDocument = NSToolbarItem.Identifier("editor.new")
+    private let save = NSToolbarItem.Identifier("editor.save")
+    private let export = NSToolbarItem.Identifier("editor.export")
+
+    init(session: EditorSession) { self.session = session }
+
+    func makeToolbar() -> NSToolbar {
+        let toolbar = NSToolbar(identifier: "Editor Toolbar")
+        toolbar.delegate = self
+        toolbar.allowsUserCustomization = true
+        toolbar.autosavesConfiguration = true
+        return toolbar
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [newDocument, save, export, .flexibleSpace, .space]
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [newDocument, .flexibleSpace, save, export]
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: id)
+        item.target = self
+        switch id {
+        case newDocument:
+            item.ghostAction("New Document", symbol: "square.and.pencil", action: #selector(create))
+        case save:
+            item.ghostAction("Save", symbol: "square.and.arrow.down", action: #selector(saveDocument))
+        case export:
+            item.ghostAction("Export", symbol: "square.and.arrow.up", action: #selector(exportDocument))
+        default: return nil
+        }
+        return item
+    }
+
+    @objc private func create() { session.sheet = .document }
+    @objc private func saveDocument() { session.save() }
+    @objc private func exportDocument() { session.sheet = .export }
+}

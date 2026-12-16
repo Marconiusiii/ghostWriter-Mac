@@ -36,14 +36,17 @@ import Foundation
         let travel = store.directory
         store.create("Kyoto", parent: travel, folder: false)
         let document = store.selected!
+        try verify(store.sessions.isEmpty)
+        store.sheetDismissed()
+        let session = store.session(for: document)!
         let source = "# Kyoto\n\nThe bell at dusk echoes through the garden."
         var snapshots = 0
-        store.buffer!.readText = {
+        session.buffer.readText = {
             snapshots += 1
             return source
         }
-        store.buffer!.dirty = true
-        for _ in 0..<50 { store.changed() }
+        session.buffer.dirty = true
+        for _ in 0..<50 { session.changed() }
         try await Task.sleep(for: .milliseconds(850))
         let saved = try String(contentsOf: document, encoding: .utf8)
         try verify(saved == source && snapshots == 1)
@@ -60,7 +63,7 @@ import Foundation
         try verify(store.failure != nil)
         store.failure = nil
         store.duplicate(document)
-        try verify(store.documents.count == 2 && store.buffer?.text == source)
+        try verify(store.documents.count == 2 && store.open(store.selected!)?.buffer.text == source)
         let copy = store.selected!
         store.relocate(copy, parent: root, name: "Travelogue")
         try verify(store.selected?.libraryTitle == "Travelogue")
@@ -68,7 +71,7 @@ import Foundation
         try verify(store.deleted.count == 1 && store.documents.count == 1)
         store.create("Kyoto", parent: travel, folder: false)
         store.restore(store.deleted[0])
-        try verify(store.selected?.libraryTitle == "Kyoto 2" && store.buffer?.text == source)
+        try verify(store.selected?.libraryTitle == "Kyoto 2" && store.open(store.selected!)?.buffer.text == source)
         store.discard(essays)
         try verify(store.documents.count == 1 && store.deleted.count == 1)
         store.restore(store.deleted[0])
@@ -78,6 +81,7 @@ import Foundation
         try verify(store.deleted.isEmpty && store.documents.count == 2)
         try verify(store.failure == nil, store.failure ?? "")
         print("Local creation, validation, autosave, duplication, moves, trash and restore passed")
+        try await EditorSessionChecks.run(storage: storage, defaults: defaults)
         try EditorPositionChecks.run(storage: storage, defaults: defaults)
     }
 }

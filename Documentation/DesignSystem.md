@@ -40,3 +40,13 @@ Use the four catalog variants for light, dark and their increased contrast count
 Run BackgroundChecks/run-checks.sh from the repository root. It checks authored color pairs in the asset catalog, local document operations and cursor persistence. Ordinary text requires at least 4.5:1. Meaningful boundaries and large text require at least 3:1.
 
 The debug ComponentGallery preview is for authorized visual review. Check enabled, disabled, selected and keyboard focus states, icon legibility, clipping, zoom, increased contrast and reduced transparency. Check all windows and sheets with Same as System, Light Mode and Dark Mode. Catalog checks cannot establish rendered contrast or assistive technology behavior.
+
+## Library and editor windows
+
+Keep the Library as an independent two-column window. Single selection browses the list. The native list primary action and Open commands request an editor. Keep the system Window menu entry for the Library available when the window is closed.
+
+Use one AppKit window and one editing session for each open document. Only editor windows share the editor tabbing identifier. New windows is the default under General. Tabs uses the most recently active editor. Opening a document that is already in an editor brings that editor forward.
+
+Use the shared theme and native toolbar action styles in each editor. The native Markdown Editor text area is the window's initial first responder. Preserve the AppKit text view across tab changes, renames, moves, zoom and appearance updates. Keep sheets and actions tied to the originating window.
+
+During authorized review, check the Library and multiple editors together, including inactive selection, tab and standalone window toolbars, title truncation, long filenames and Settings. Verify that the active editor owns Save, Find, Export and Undo and that closing a tab leaves the other documents open.

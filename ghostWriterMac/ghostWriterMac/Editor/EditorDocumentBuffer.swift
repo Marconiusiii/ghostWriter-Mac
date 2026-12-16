@@ -29,6 +29,16 @@ import Observation
         return text[..<offset].count
     }
 
+    func writeCopy(to destination: URL) throws {
+        let current = readText?() ?? text
+        let data = Data(current.utf8)
+        try data.write(to: destination, options: .withoutOverwriting)
+        text = current
+        saved = data
+        url = destination
+        dirty = false
+    }
+
     func save() throws {
         guard dirty else { return }
         if let current = readText?() { text = current }

@@ -6,6 +6,8 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         TabView {
+            GeneralSettingsView()
+                .tabItem { Label("General", systemImage: "gearshape") }
             AppearanceSettingsView()
                 .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
             Picker("Text Zoom", selection: $settings.zoom) {

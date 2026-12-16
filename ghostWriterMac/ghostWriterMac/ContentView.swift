@@ -2,15 +2,11 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var store: DocumentStore
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         LibraryView(store: store)
             .focusedSceneValue(\.library, store)
-            .onChange(of: phase) { _, next in
-                if next != .active { store.save() }
-            }
-            .sheet(item: $store.sheet) { sheet in
+            .sheet(item: $store.sheet, onDismiss: { store.sheetDismissed() }) { sheet in
                 Group {
                     switch sheet {
                     case .document(let parent): NewDocumentView(store: store, parent: parent)
@@ -45,12 +41,7 @@ private extension View {
             get: { store.failure != nil && (store.sheet != nil) == inSheet },
             set: { if !$0 { store.failure = nil } }
         )) {
-            if store.canSaveCopy {
-                Button("Save a Copy") { store.saveCopy() }
-                Button("Cancel", role: .cancel) { store.failure = nil }
-            } else {
-                Button("OK") { store.failure = nil }
-            }
+            Button("OK") { store.failure = nil }
         } message: {
             Text(store.failure ?? "")
         }

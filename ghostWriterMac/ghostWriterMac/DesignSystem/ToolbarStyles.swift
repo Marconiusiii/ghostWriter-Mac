@@ -10,3 +10,13 @@ extension View {
             .toolbarBackground(.visible, for: .windowToolbar)
     }
 }
+
+extension NSToolbarItem {
+    func ghostAction(_ title: String, symbol: String, action: Selector) {
+        label = title
+        paletteLabel = title
+        image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
+            .withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: .medium))
+        self.action = action
+    }
+}

@@ -3,9 +3,10 @@ import SwiftUI
 struct NewDocumentView: View {
     let store: DocumentStore
     let parent: URL
+    var owner: EditorSession? = nil
     var body: some View {
         NameSheet(title: "New Document", label: "Document Name", action: "Create") {
-            store.create($0, parent: parent, folder: false)
+            store.create($0, parent: parent, folder: false, from: owner)
         }
     }
 }

@@ -5,7 +5,9 @@ struct DocumentContextMenu: View {
     let url: URL
 
     var body: some View {
-        Button("Open") { store.select(url) }
+        Button("Open") { store.open(url) }
+        Button("Open in New Window") { store.open(url, in: .windows) }
+        Button("Open in New Tab") { store.open(url, in: .tabs) }
         Divider()
         LibraryActions(store: store, url: url)
     }

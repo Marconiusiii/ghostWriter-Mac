@@ -14,7 +14,18 @@ struct DocumentListView: View {
                 }
             }
             .ghostRow()
-            .contextMenu { DocumentContextMenu(store: store, url: url) }
+        }
+        .contextMenu(forSelectionType: URL.self) { urls in
+            if let url = urls.first { DocumentContextMenu(store: store, url: url) }
+        } primaryAction: { urls in
+            if let url = urls.first { store.open(url) }
+        }
+        .onKeyPress(keys: [.downArrow], phases: .down) { press in
+            guard press.modifiers.contains(.command),
+                  press.modifiers.intersection([.option, .control, .shift]).isEmpty,
+                  let url = store.selected else { return .ignored }
+            store.open(url)
+            return .handled
         }
         .listStyle(.inset)
         .ghostList("Documents")
@@ -24,7 +35,8 @@ struct DocumentListView: View {
                 .padding(GhostSpace.row)
                 .background(GhostPalette.panel)
         }
-        .navigationTitle(store.location == .all ? "All Documents" : store.folderName(store.directory))
+        .navigationTitle("Library")
+        .navigationSubtitle(store.location == .all ? "All Documents" : store.folderName(store.directory))
     }
 }
 

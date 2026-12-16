@@ -13,28 +13,37 @@ extension FocusedValues {
 }
 
 struct FileCommands: Commands {
+    let editors: EditorWindowManager
+    private var active: EditorSession? {
+        guard let session = editors.active, session.sheet == nil else { return nil }
+        return session
+    }
     @FocusedValue(\.library) private var library
 
     private var store: DocumentStore? {
-        guard let library, library.sheet == nil else { return nil }
+        guard editors.active == nil, let library, library.sheet == nil else { return nil }
         return library
     }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Document...") {
-                if let store { store.sheet = .document(store.directory) }
+                if let active { active.sheet = .document }
+                else if let store { store.sheet = .document(store.directory) }
             }
-            .keyboardShortcut("n").disabled(store == nil)
+            .keyboardShortcut("n").disabled(store == nil && active == nil)
             Button("New Folder...") {
                 if let store { store.sheet = .folder(store.directory) }
             }
             .keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Save") { store?.save() }
-                .keyboardShortcut("s").disabled(store?.selected == nil)
-            if let store {
+            Button("Save") { active?.save() }
+                .keyboardShortcut("s").disabled(active == nil)
+            if let active {
+                Button("Rename...") { active.sheet = .rename }
+                Button("Duplicate") { editors.store.duplicate(active.url, from: active) }
+            } else if let store {
                 if let url = store.selected {
                     Button("Rename...") { store.sheet = .rename(url) }
                     Button("Duplicate") { store.duplicate(url) }
@@ -50,9 +59,10 @@ struct FileCommands: Commands {
             }
             Divider()
             Button("Export...") {
-                if let store, let url = store.selected { store.sheet = .export(url) }
+                if let active { active.sheet = .export }
+                else if let store, let url = store.selected { store.sheet = .export(url) }
             }
-            .keyboardShortcut("e").disabled(store?.selected == nil)
+            .keyboardShortcut("e").disabled(active == nil && store?.selected == nil)
         }
     }
 }
@@ -61,6 +71,8 @@ struct FileCommands: Commands {
 struct ExportSheet: View {
     let store: DocumentStore
     let url: URL
+    var owner: EditorSession? = nil
+    @Environment(\.dismiss) private var dismiss
     @State private var format = "Markdown"
 
     var body: some View {
@@ -74,7 +86,11 @@ struct ExportSheet: View {
     }
 
     private func export() {
-        guard store.save(), let window = NSApp.keyWindow else { return }
+        guard let window = NSApp.keyWindow else { return }
+        if !store.flush(url) {
+            if owner == nil { dismiss() }
+            return
+        }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = url.lastPathComponent
         panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
@@ -82,9 +98,10 @@ struct ExportSheet: View {
             guard result == .OK, let target = panel.url else { return }
             do {
                 try Data(contentsOf: url).write(to: target, options: .atomic)
-                store.sheet = nil
+                dismiss()
             } catch {
-                store.failure = "Could not export \(url.libraryTitle). Choose another destination. \(error.localizedDescription)"
+                let message = "Could not export \(url.libraryTitle). Choose another destination. \(error.localizedDescription)"
+                if let owner { owner.failure = message } else { store.failure = message }
             }
         }
     }

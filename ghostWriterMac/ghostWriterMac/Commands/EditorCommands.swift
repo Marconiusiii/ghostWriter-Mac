@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct EditorCommands: Commands {
+    let editors: EditorWindowManager
+
     var body: some Commands {
         CommandGroup(after: .textEditing) {
             Menu("Find") {
@@ -13,6 +15,7 @@ struct EditorCommands: Commands {
                 Button("Use Selection for Find") { find(.setSearchString) }
                     .keyboardShortcut("e", modifiers: [.command, .control])
             }
+            .disabled(editors.active == nil || editors.active?.sheet != nil)
         }
     }
 

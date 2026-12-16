@@ -2,20 +2,21 @@ import SwiftUI
 
 struct ViewCommands: Commands {
     @Bindable var settings: AppSettings
-    @FocusedValue(\.library) private var library
+    let editors: EditorWindowManager
+    private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
 
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Divider()
             Button("Zoom In") { settings.zoom = TextZoom.step(settings.zoom, by: 1) }
                 .keyboardShortcut("+", modifiers: .command)
-                .disabled(library == nil || settings.zoom == TextZoom.levels.last)
+                .disabled(unavailable || settings.zoom == TextZoom.levels.last)
             Button("Zoom Out") { settings.zoom = TextZoom.step(settings.zoom, by: -1) }
                 .keyboardShortcut("-", modifiers: .command)
-                .disabled(library == nil || settings.zoom == TextZoom.levels.first)
+                .disabled(unavailable || settings.zoom == TextZoom.levels.first)
             Button("Actual Size") { settings.zoom = TextZoom.standard }
                 .keyboardShortcut("0", modifiers: .command)
-                .disabled(library == nil)
+                .disabled(unavailable)
             Menu("Text Zoom") {
                 Button("Increase Text Size") { settings.zoom = TextZoom.step(settings.zoom, by: 1) }
                     .keyboardShortcut("=", modifiers: .command)
@@ -28,7 +29,7 @@ struct ViewCommands: Commands {
                 }
                 .pickerStyle(.inline)
             }
-            .disabled(library == nil)
+            .disabled(unavailable)
         }
     }
 }

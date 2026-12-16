@@ -2,30 +2,33 @@ import SwiftUI
 
 @main struct GhostWriterMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var settings = AppSettings()
 
     var body: some Scene {
-        Window("ghostWriter Markdown", id: "library") {
-            ContentView(store: delegate.store)
-                .ghostTheme(settings)
+        Window("Library", id: "library") {
+            ContentView(store: delegate.editors.store)
+                .ghostTheme(delegate.editors.settings)
         }
+        .defaultSize(width: GhostSize.libraryWidth, height: GhostSize.defaultHeight)
         .commands {
-            FileCommands()
-            EditorCommands()
+            FileCommands(editors: delegate.editors)
+            WindowCommands()
+            EditorCommands(editors: delegate.editors)
             SidebarCommands()
-            ViewCommands(settings: settings)
+            ViewCommands(settings: delegate.editors.settings, editors: delegate.editors)
         }
 
         Settings {
-            SettingsView().ghostTheme(settings)
+            SettingsView().ghostTheme(delegate.editors.settings)
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    lazy var store = DocumentStore()
+    lazy var editors = EditorWindowManager(store: DocumentStore(), settings: AppSettings())
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        store.save() ? .terminateNow : .terminateCancel
+        editors.store.saveAll() ? .terminateNow : .terminateCancel
     }
 }

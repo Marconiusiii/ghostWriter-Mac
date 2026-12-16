@@ -1,17 +1,17 @@
 import SwiftUI
 
 struct MarkdownTextView: NSViewRepresentable {
-    let buffer: EditorDocumentBuffer
-    let store: DocumentStore
+    let session: EditorSession
+    let scroll: NSScrollView
+    private var buffer: EditorDocumentBuffer { session.buffer }
     let zoom: Int
 
-    func makeCoordinator() -> Coordinator { Coordinator(buffer: buffer, store: store) }
+    func makeCoordinator() -> Coordinator { Coordinator(session: session) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
         guard let text = scroll.documentView as? NSTextView else { return scroll }
-        scroll.setAccessibilityLabel("Markdown Editor")
-        text.setAccessibilityLabel("Markdown Source")
+        scroll.setAccessibilityLabel("Document Content")
+        text.setAccessibilityLabel("Markdown Editor")
         text.isRichText = false
         text.importsGraphics = false
         text.allowsUndo = true
@@ -32,16 +32,13 @@ struct MarkdownTextView: NSViewRepresentable {
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let text = scroll.documentView as? NSTextView else { return }
         text.delegate = nil
-        let buffer = coordinator.buffer
-        if coordinator.store.buffer === buffer {
-            if buffer.dirty { buffer.text = text.string }
-            buffer.readText = nil
-            coordinator.store.save()
+        if !coordinator.session.closed {
+            coordinator.session.save()
+            coordinator.session.buffer.readText = nil
         }
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        // SwiftUI recreates this view only when switching document buffers.
         // Leave AppKit in charge of selection, marked text and undo.
         guard let text = scroll.documentView as? NSTextView else { return }
         applyTheme(to: text, in: scroll)
@@ -57,26 +54,23 @@ struct MarkdownTextView: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
-        let buffer: EditorDocumentBuffer
-        let store: DocumentStore
+        let session: EditorSession
+        var buffer: EditorDocumentBuffer { session.buffer }
 
-        init(buffer: EditorDocumentBuffer, store: DocumentStore) {
-            self.buffer = buffer
-            self.store = store
-        }
+        init(session: EditorSession) { self.session = session }
 
         func textDidChange(_ notification: Notification) {
-            guard let text = notification.object as? NSTextView, store.buffer === buffer else { return }
+            guard let text = notification.object as? NSTextView, !session.closed else { return }
             buffer.dirty = true
             buffer.selection = text.selectedRange()
-            store.changed()
+            session.changed()
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            guard let text = notification.object as? NSTextView, store.buffer === buffer,
+            guard let text = notification.object as? NSTextView, !session.closed,
                   !text.hasMarkedText() else { return }
             buffer.selection = text.selectedRange()
-            store.changed()
+            session.changed()
         }
     }
 }

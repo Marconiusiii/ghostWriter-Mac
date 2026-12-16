@@ -6,25 +6,29 @@ struct LibraryView: View {
     var body: some View {
         NavigationSplitView {
             LibrarySidebar(store: store)
-        } content: {
+        } detail: {
             Group {
                 if store.location == .deleted {
                     RecentlyDeletedView(store: store)
+                        .safeAreaInset(edge: .bottom) {
+                            if let url = store.trashSelection {
+                                HStack(spacing: GhostSpace.row) {
+                                    Button("Restore") { store.restore(url) }.ghostPrimary()
+                                    Button("Delete Permanently...", role: .destructive) {
+                                        store.permanentDeletion = url
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                                .padding(GhostSpace.row)
+                                .frame(maxWidth: .infinity)
+                                .background(GhostPalette.panel)
+                            }
+                        }
                 } else {
                     DocumentListView(store: store)
                 }
             }
-            .navigationSplitViewColumnWidth(ideal: GhostSize.list)
-        } detail: {
-            Group {
-                if store.location == .deleted {
-                    DeletedItemDetail(store: store)
-                } else {
-                    EditorView(store: store)
-                }
-            }
-            .frame(minWidth: GhostSize.editor)
-            .navigationTitle(store.selected?.libraryTitle ?? "ghostWriter Markdown")
+            .frame(minWidth: GhostSize.list)
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar { LibraryToolbar(store: store) }
