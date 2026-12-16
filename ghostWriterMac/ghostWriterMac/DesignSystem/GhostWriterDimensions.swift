@@ -1,0 +1,11 @@
+import Foundation
+
+enum GhostSize {
+    static let sidebar: CGFloat = 210
+    static let list: CGFloat = 250
+    static let editor: CGFloat = 320
+    static let windowHeight: CGFloat = 420
+    static let settings: CGFloat = 400
+    static let icon: CGFloat = 28
+    static let inset = NSSize(width: GhostSpace.section, height: GhostSpace.section)
+}

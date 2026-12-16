@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+sourceRoot=ghostWriterMac/ghostWriterMac
+mkdir -p build/Checks
+xcrun swiftc -parse-as-library -default-isolation MainActor -module-cache-path "$PWD/build/Checks/Modules" \
+    "$sourceRoot"/Model/*.swift "$sourceRoot"/Editor/Editor{DocumentBuffer,SaveController}.swift \
+    "$sourceRoot"/DesignSystem/GhostWriterAppearance.swift BackgroundChecks/*.swift \
+    -o build/Checks/LibraryChecks
+build/Checks/LibraryChecks "$sourceRoot/Assets.xcassets"

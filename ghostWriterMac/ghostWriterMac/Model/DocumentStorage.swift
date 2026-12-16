@@ -1,0 +1,148 @@
+import Foundation
+nonisolated enum DocumentStorageKey {
+    static func key(for url: URL, relativeTo root: URL) -> String {
+        let standardizedURL = url.standardizedFileURL
+        let standardizedRoot = root.standardizedFileURL
+        let rootComponents = standardizedRoot.pathComponents
+        let urlComponents = standardizedURL.pathComponents
+        guard urlComponents.starts(with: rootComponents),
+              urlComponents.count > rootComponents.count else {
+            return key(for: url)
+        }
+        return urlComponents.dropFirst(rootComponents.count)
+            .joined(separator: "/")
+    }
+
+    static func key(for url: URL) -> String {
+        let components = url.standardizedFileURL.pathComponents
+
+        if let deletedIndex = components.lastIndex(of: "Recently Deleted"),
+           deletedIndex + 1 < components.count {
+            return components[deletedIndex...].joined(separator: "/")
+        }
+
+        return url.lastPathComponent
+    }
+}
+
+enum LibraryError: LocalizedError {
+    case invalidName, exists, invalidLocation, changed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidName: "Choose a name without slashes, colons, or a leading period."
+        case .exists: "That name is in use. Choose a different name."
+        case .invalidLocation: "Choose another folder in the Library."
+        case .changed: "The file changed on disk. Choose Save a Copy to keep your edits in a new document on this Mac."
+        }
+    }
+}
+
+struct DocumentStorage {
+    let root: URL
+
+    init(root: URL) {
+        // Directory enumeration resolves aliases such as /var and /private/var.
+        self.root = root.standardizedFileURL
+    }
+
+    private let files = FileManager.default
+    var trash: URL { root.appendingPathComponent("Recently Deleted", isDirectory: true) }
+    static var local: DocumentStorage {
+        DocumentStorage(root: URL.documentsDirectory.appendingPathComponent("ghostWriter", isDirectory: true))
+    }
+
+    func prepare() throws {
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        try files.createDirectory(at: trash, withIntermediateDirectories: true)
+    }
+
+    func items(in folder: URL) throws -> [URL] {
+        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey]
+        let entries = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
+                                                    options: [.skipsHiddenFiles])
+        return try entries.map(\.standardizedFileURL).filter { url in
+            let values = try url.resourceValues(forKeys: keys)
+            guard values.isSymbolicLink != true, url.path != trash.path else { return false }
+            return values.isDirectory == true ||
+                (values.isRegularFile == true && ["md", "markdown"].contains(url.pathExtension.lowercased()))
+        }.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
+    }
+
+    func scan(_ folder: URL, documents: inout [URL]) throws -> [LibraryFolder] {
+        var result: [LibraryFolder] = []
+        for url in try items(in: folder) {
+            if url.hasDirectoryPath {
+                let nested = try scan(url, documents: &documents)
+                result.append(LibraryFolder(id: url, children: nested.isEmpty ? nil : nested))
+            } else {
+                documents.append(url)
+            }
+        }
+        return result
+    }
+
+    func destination(_ name: String, in parent: URL, folder: Bool, unique: Bool = false) throws -> URL {
+        var stem = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !folder && stem.lowercased().hasSuffix(".md") { stem.removeLast(3) }
+        guard !stem.isEmpty, !stem.hasPrefix("."), !stem.contains("/"), !stem.contains(":"),
+              stem.rangeOfCharacter(from: .controlCharacters) == nil else { throw LibraryError.invalidName }
+        let resolved = parent.resolvingSymlinksInPath().standardizedFileURL
+        guard resolved.pathComponents.starts(with: root.resolvingSymlinksInPath().standardizedFileURL.pathComponents)
+        else { throw LibraryError.invalidLocation }
+        var number = 1
+        while true {
+            let suffix = number == 1 ? "" : " \(number)"
+            let url = parent.appendingPathComponent(stem + suffix + (folder ? "" : ".md"), isDirectory: folder)
+            if !files.fileExists(atPath: url.path) { return url }
+            guard unique else { throw LibraryError.exists }
+            number += 1
+        }
+    }
+
+    func create(_ name: String, in parent: URL, folder: Bool) throws -> URL {
+        let url = try destination(name, in: parent, folder: folder)
+        if folder {
+            try files.createDirectory(at: url, withIntermediateDirectories: false)
+        } else {
+            try Data().write(to: url, options: .withoutOverwriting)
+        }
+        return url
+    }
+
+    func relocate(_ url: URL, to parent: URL, name: String, unique: Bool = false) throws -> URL {
+        guard !parent.pathComponents.starts(with: url.pathComponents) else { throw LibraryError.invalidLocation }
+        let target = try destination(name, in: parent, folder: url.hasDirectoryPath, unique: unique)
+        try files.moveItem(at: url, to: target)
+        return target
+    }
+
+    func discard(_ url: URL) throws -> URL {
+        let target = try destination(url.libraryTitle, in: trash, folder: url.hasDirectoryPath, unique: true)
+        let record = DeletedItemRecord(originalRelativePath: DocumentStorageKey.key(for: url, relativeTo: root))
+        let sidecar = DeletedItemRecord.file(for: target)
+        try JSONEncoder().encode(record).write(to: sidecar, options: .atomic)
+        do { try files.moveItem(at: url, to: target) }
+        catch {
+            try? files.removeItem(at: sidecar)
+            throw error
+        }
+        return target
+    }
+
+    func restore(_ url: URL, folders: [URL]) throws -> URL {
+        let sidecar = DeletedItemRecord.file(for: url)
+        let record = try? JSONDecoder().decode(DeletedItemRecord.self, from: Data(contentsOf: sidecar))
+        let original = record.map { root.appendingPathComponent($0.originalRelativePath, isDirectory: url.hasDirectoryPath) }
+        let parent = folders.first { $0.path == original?.deletingLastPathComponent().path } ?? root
+        let target = try relocate(url, to: parent, name: original?.libraryTitle ?? url.libraryTitle, unique: true)
+        try? files.removeItem(at: sidecar)
+        return target
+    }
+
+    func purge(_ url: URL) throws {
+        guard url.deletingLastPathComponent().path == trash.path else { throw LibraryError.invalidLocation }
+        try files.removeItem(at: url)
+        try? files.removeItem(at: DeletedItemRecord.file(for: url))
+    }
+}
