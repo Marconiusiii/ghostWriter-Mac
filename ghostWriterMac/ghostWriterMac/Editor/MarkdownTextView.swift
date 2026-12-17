@@ -86,6 +86,7 @@ struct MarkdownTextView: NSViewRepresentable {
             session.headings.invalidate()
             buffer.dirty = true
             buffer.selection = text.selectedRange()
+            session.status.textChanged()
             session.changed()
         }
 
@@ -93,6 +94,7 @@ struct MarkdownTextView: NSViewRepresentable {
             guard let text = notification.object as? NSTextView, !session.closed,
                   !text.hasMarkedText() else { return }
             buffer.selection = text.selectedRange()
+            session.status.selectionChanged()
             session.changed()
         }
     }

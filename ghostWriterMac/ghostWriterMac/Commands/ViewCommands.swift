@@ -16,6 +16,23 @@ struct ViewCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Divider()
+            Button(settings.statusBarEnabled ? "Hide Status Bar" : "Show Status Bar") {
+                settings.statusBarEnabled.toggle()
+            }
+            .keyboardShortcut("/")
+            .disabled(unavailable || editors.renderActive)
+            Button("Read Status Bar") {
+                guard let session = editors.active else { return }
+                session.status.configure(visible: settings.statusBarEnabled, options: settings.statusOptions)
+                session.status.read { [weak session, weak manager = editors] message in
+                    guard let session, manager?.active === session, session.sheet == nil,
+                          !session.closed, manager?.renderActive == false else { return }
+                    EditorAnnouncements.status(message)
+                }
+            }
+            .keyboardShortcut("/", modifiers: [.command, .option])
+            .disabled(unavailable || editors.renderActive)
+            Divider()
             Button("Document Outline") { editors.insertion?.showOutline() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(editors.insertion == nil)

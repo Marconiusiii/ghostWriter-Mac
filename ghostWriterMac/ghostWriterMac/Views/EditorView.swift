@@ -7,9 +7,20 @@ struct EditorView: View {
     let scroll: NSScrollView
 
     var body: some View {
-        MarkdownTextView(session: session, scroll: scroll, zoom: settings.zoom)
-            .disabled(session.cloudDisconnected)
-            .documentPresentation(session, store: store, inRender: false)
+        VStack(spacing: 0) {
+            MarkdownTextView(session: session, scroll: scroll, zoom: settings.zoom)
+                .disabled(session.cloudDisconnected)
+            if settings.statusBarEnabled {
+                EditorStatusBar(status: session.status)
+            }
+        }
+        .onChange(of: settings.statusBarEnabled, initial: true) {
+            session.status.configure(visible: settings.statusBarEnabled, options: settings.statusOptions)
+        }
+        .onChange(of: settings.statusOptions) {
+            session.status.configure(visible: settings.statusBarEnabled, options: settings.statusOptions)
+        }
+        .documentPresentation(session, store: store, inRender: false)
     }
 }
 
@@ -50,6 +61,8 @@ extension View {
                     TableInsertionView(insert: session.insert)
                 case .footnote:
                     FootnoteInsertionView(insert: session.insert)
+                case .wordCount:
+                    DocumentCountView(store: store, url: session.url)
                 case .export:
                     ExportSheet(store: store, url: session.url, owner: session)
                 }

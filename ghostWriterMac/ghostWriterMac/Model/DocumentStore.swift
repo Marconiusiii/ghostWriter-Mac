@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum LibrarySheet: Identifiable {
-    case document(URL), folder(URL), rename(URL), move(URL), export(URL)
+    case document(URL), folder(URL), rename(URL), move(URL), export(URL), wordCount(URL)
     var id: String { String(describing: self) }
 }
 

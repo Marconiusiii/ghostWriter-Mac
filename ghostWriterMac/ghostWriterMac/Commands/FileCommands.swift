@@ -81,6 +81,11 @@ struct FileCommands: Commands {
                 }
             }
             Divider()
+            Button("Word Count") {
+                if let active { active.present(.wordCount, inRender: editors.renderActive) }
+                else if let store, let url = store.selected { store.sheet = .wordCount(url) }
+            }
+            .disabled(active == nil && store?.selected == nil)
             Button("Export...") {
                 if let active { active.present(.export, inRender: editors.renderActive) }
                 else if let store, let url = store.selected { store.sheet = .export(url) }

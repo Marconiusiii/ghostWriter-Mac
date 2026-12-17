@@ -10,6 +10,7 @@ struct DocumentContextMenu: View {
         Button("Open in New Window") { store.open(url, in: .windows) }
         Button("Open in New Tab") { store.open(url, in: .tabs) }
         Divider()
+        Button("Word Count") { store.sheet = .wordCount(url) }
         DocumentMetadataActions(store: store, url: url)
         Divider()
         DocumentMovementActions(store: store, url: url, files: files)

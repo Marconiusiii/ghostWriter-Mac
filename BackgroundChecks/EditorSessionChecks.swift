@@ -17,6 +17,7 @@ enum EditorSessionChecks {
         let first = store.selected!
         store.sheetDismissed()
         let preface = store.session(for: first)!
+        try await DocumentStatusChecks.run(defaults: defaults, buffer: preface.buffer)
         var requested: DocumentOpeningPreference?
         store.presentEditor = { _, mode in requested = mode }
         preface.sheet = .newTab

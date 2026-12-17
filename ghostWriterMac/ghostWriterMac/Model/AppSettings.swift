@@ -56,6 +56,16 @@ enum RenderLocation: String {
         defaults.set(fileListFields.map(\.rawValue), forKey: "fileListFields")
     }
 
+    var statusBarEnabled: Bool {
+        didSet { defaults.set(statusBarEnabled, forKey: "statusBarEnabled") }
+    }
+    var statusOptions: DocumentStatusOptions {
+        didSet {
+            if let data = try? PropertyListEncoder().encode(statusOptions) {
+                defaults.set(data, forKey: "statusOptions")
+            }
+        }
+    }
     var editorVerbosity: EditorVerbosity {
         didSet { defaults.set(editorVerbosity.rawValue, forKey: "editorVerbosity") }
     }
@@ -100,6 +110,10 @@ enum RenderLocation: String {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        statusBarEnabled = defaults.object(forKey: "statusBarEnabled") as? Bool ?? true
+        statusOptions = defaults.data(forKey: "statusOptions").flatMap {
+            try? PropertyListDecoder().decode(DocumentStatusOptions.self, from: $0)
+        } ?? DocumentStatusOptions()
         editorVerbosity = defaults.string(forKey: "editorVerbosity").flatMap(EditorVerbosity.init(rawValue:)) ?? .light
         automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
         indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces

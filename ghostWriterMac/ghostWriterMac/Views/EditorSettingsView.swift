@@ -14,6 +14,24 @@ struct EditorSettingsView: View {
                 }
             }
             .tint(GhostPalette.accent)
+            VStack(alignment: .leading, spacing: GhostSpace.row) {
+                Text("Editor Status").ghostHeading()
+                Toggle("Show Status Bar", isOn: $settings.statusBarEnabled)
+                DisclosureGroup("Customize Status Bar") {
+                    VStack(alignment: .leading, spacing: GhostSpace.row) {
+                        Toggle("Current Line and Column", isOn: $settings.statusOptions.lineAndColumn)
+                        Toggle("Line Count", isOn: $settings.statusOptions.lineCount)
+                        Toggle("Word Count", isOn: $settings.statusOptions.wordCount)
+                        Toggle("Sentence Count", isOn: $settings.statusOptions.sentenceCount)
+                        Toggle("Character Count", isOn: $settings.statusOptions.characterCount)
+                        Toggle("Heading Level", isOn: $settings.statusOptions.headingLevel)
+                        Toggle("Selected Word Count", isOn: $settings.statusOptions.selectedWordCount)
+                        Toggle("Selected Character Count", isOn: $settings.statusOptions.selectedCharacterCount)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .toggleStyle(.checkbox)
         }
         .ghostSettingsPane("Editor")
     }

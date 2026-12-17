@@ -2,6 +2,12 @@ import SwiftUI
 
 @MainActor
 final class EditorAnnouncements {
+    static func status(_ message: String) {
+        var speech = AttributedString(message)
+        speech.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(speech).post()
+    }
+
     static func heading(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
     }

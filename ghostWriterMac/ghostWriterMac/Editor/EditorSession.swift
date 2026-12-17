@@ -4,7 +4,7 @@ import Observation
 // Resolve the current URL at the time of the action. An open file or one
 // of its parent folders may be moved while an editor sheet is visible.
 enum EditorSheet: Identifiable {
-    case document, newTab, rename, export, link, table, footnote, outline
+    case document, newTab, rename, export, link, table, footnote, outline, wordCount
     var id: Self { self }
 }
 
@@ -12,6 +12,7 @@ enum EditorSheet: Identifiable {
     let id = UUID()
     let headings = EditorHeadingNavigation()
     let render = RenderSession()
+    let status: EditorStatusController
     let buffer: EditorDocumentBuffer
     private let positions: EditorPositionStore
     private let autosave = EditorSaveController()
@@ -56,6 +57,7 @@ enum EditorSheet: Identifiable {
     init(url: URL, positions: EditorPositionStore) throws {
         self.positions = positions
         buffer = try EditorDocumentBuffer(url: url, position: positions.position(for: url) ?? 0)
+        status = EditorStatusController(buffer: buffer)
     }
 
     func renderDocument(store: DocumentStore, settings: AppSettings, explicit: Bool = true) {
@@ -92,6 +94,7 @@ enum EditorSheet: Identifiable {
     func finish() {
         autosave.cancel()
         refresh?.cancel()
+        status.stop()
         headings.detach()
         render.closePreview()
         closed = true
