@@ -37,27 +37,63 @@ enum DocumentStatusChecks {
 
         let status = EditorStatusController(buffer: buffer)
         let original = buffer.readText
-        defer { status.stop(); buffer.readText = original }
+        let originalSelection = buffer.selection
+        defer {
+            status.stop()
+            buffer.readText = original
+            buffer.selection = originalSelection
+        }
+        var announcements: [String] = []
+        let first = "Line 1, Column 1, 1 line, 2 words, 7 characters"
+        let second = "Line 1, Column 2, 1 line, 2 words, 7 characters"
         var snapshots = 0
         buffer.readText = { snapshots += 1; return "one two" }
         status.configure(visible: true, options: standard)
+        // First command precedes the initial bar update. Selection callbacks
+        // arrive in the same run loop while the document is opening.
+        status.read { announcements.append($0) }
+        buffer.selection = NSRange(location: 1, length: 0)
+        status.selectionChanged()
+        status.selectionChanged()
+        try await Task.sleep(for: .milliseconds(400))
+        try verify(announcements == [first] && status.value == second && snapshots == 1)
+
+        // An up-to-date reading returns synchronously without another snapshot.
+        status.read { announcements.append($0) }
+        try verify(announcements == [first, second] && snapshots == 1)
+        buffer.selection = NSRange(location: 0, length: 0)
+        status.selectionChanged()
+        status.read { announcements.append($0) }
+        status.read { announcements.append($0) }
+        status.selectionChanged()
+        try await Task.sleep(for: .milliseconds(150))
+        try verify(announcements == [first, second, first, first] && snapshots == 1)
+
+        // A subsequent edit must not discard a pending request or leave the old
+        // visual result eligible for the next read.
+        announcements.removeAll()
+        status.textChanged()
+        status.read { announcements.append($0) }
+        buffer.readText = { snapshots += 1; return "new" }
         status.textChanged()
         try await Task.sleep(for: .milliseconds(400))
-        try verify(status.value == "Line 1, Column 1, 1 line, 2 words, 7 characters")
-        status.selectionChanged()
-        try await Task.sleep(for: .milliseconds(100))
-        try verify(snapshots == 1)
+        let updated = "Line 1, Column 1, 1 line, 1 word, 3 characters"
+        try verify(announcements == [first] && status.value == updated && snapshots == 3)
         status.configure(visible: false, options: standard)
-        buffer.readText = { snapshots += 1; return "new" }
         status.textChanged()
         status.selectionChanged()
         try await Task.sleep(for: .milliseconds(250))
-        try verify(status.value.isEmpty && snapshots == 1)
-        var announcements: [String] = []
+        try verify(status.value.isEmpty && snapshots == 3)
+        announcements.removeAll()
         status.read { announcements.append($0) }
+        status.selectionChanged()
         try await Task.sleep(for: .milliseconds(200))
-        try verify(announcements == ["Line 1, Column 1, 1 line, 1 word, 3 characters"])
-        try verify(status.value.isEmpty && snapshots == 2)
+        try verify(announcements == [updated] && status.value.isEmpty && snapshots == 4)
+        status.read { announcements.append($0) }
+        status.stop()
+        try await Task.sleep(for: .milliseconds(100))
+        try verify(announcements == [updated])
+        print("First status read, repeated requests, selection changes, edits and cancellation passed")
         print("Status preferences, UTF-16 selections, large documents, cache reuse and hidden status reads passed")
     }
 }

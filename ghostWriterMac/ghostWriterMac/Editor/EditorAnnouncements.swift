@@ -2,10 +2,11 @@ import SwiftUI
 
 @MainActor
 final class EditorAnnouncements {
-    static func status(_ message: String) {
-        var speech = AttributedString(message)
-        speech.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(speech).post()
+    static func status(_ message: String, in window: NSWindow) {
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+            .announcement: message,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
     }
 
     static func heading(_ message: String) {
