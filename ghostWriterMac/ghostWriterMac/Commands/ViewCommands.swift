@@ -6,7 +6,7 @@ struct ViewCommands: Commands {
     private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
 
     private var zoomBinding: Binding<Int> {
-        editors.renderActive ? $settings.renderZoom : $settings.zoom
+        editors.renderFocused ? $settings.renderZoom : $settings.zoom
     }
     private var zoom: Int {
         get { zoomBinding.wrappedValue }
@@ -16,9 +16,18 @@ struct ViewCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Divider()
-            Button("Show Editor") { editors.showEditor() }
+            Button(editors.splitActive ? "Hide Split View" : "Show Split View") {
+                editors.toggleSplit()
+            }
+            .keyboardShortcut("r", modifiers: [.command, .option])
+            .disabled(unavailable)
+            if editors.splitActive {
+                Button("Move Focus to Render View") { editors.focusRender() }
+                    .disabled(unavailable || editors.renderFocused || editors.active?.render.page == nil)
+            }
+            Button(editors.splitActive ? "Move Focus to Markdown Editor" : "Show Editor") { editors.showEditor() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-                .disabled(unavailable || !editors.renderActive)
+                .disabled(unavailable || !editors.renderFocused)
             Button("Render") {
                 editors.active?.renderDocument(store: editors.store, settings: settings)
             }

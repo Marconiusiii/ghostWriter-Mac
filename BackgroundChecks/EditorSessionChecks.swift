@@ -75,6 +75,11 @@ enum EditorSessionChecks {
                                                   store: DocumentStore, settings: AppSettings,
                                                   defaults: UserDefaults) async throws {
         try verify(!settings.liveRendering)
+        try verify(settings.renderLocation == .window)
+        settings.renderLocation = .split
+        try verify(AppSettings(defaults: defaults).renderLocation == .split)
+        settings.renderLocation = .window
+        try verify(AppSettings(defaults: defaults).renderLocation == .window)
         settings.renderSound = false
         let selection = first.buffer.selection
         let originals = [(first, first.buffer.text), (second, second.buffer.text)]
@@ -152,6 +157,19 @@ enum EditorSessionChecks {
         second.render.followTab(second, store: store, settings: settings, fontSize: 16)
         try await Task.sleep(for: .milliseconds(550))
         try verify(first.render.page?.id == manual && !second.render.isShowing)
+        first.render.suspendPreview()
+        first.render.openSplit(first, store: store, settings: settings, fontSize: 16)
+        try verify(first.render.isShowing && first.render.page?.id == manual)
+        second.render.openSplit(second, store: store, settings: settings, fontSize: 16)
+        try await waitForPage(second, containing: "Closed preview")
+        try verify(second.render.isShowing && presentations == 3)
+        first.render.suspendPreview()
+        settings.liveRendering = true
+        first.render.openSplit(first, store: store, settings: settings, fontSize: 16)
+        try await waitForPage(first, containing: "Pending disable")
+        try verify(first.render.page?.id != manual && presentations == 3)
+        try verify(first.buffer.selection == selection)
+        settings.liveRendering = false
         for (session, originalText) in originals {
             session.render.closePreview()
             session.render.presentWindow = nil

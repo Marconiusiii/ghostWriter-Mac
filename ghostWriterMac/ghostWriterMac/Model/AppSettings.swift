@@ -12,6 +12,10 @@ enum FileListField: String, CaseIterable {
     case opened = "Last Opened"
 }
 
+enum RenderLocation: String {
+    case window, split
+}
+
 @Observable final class AppSettings {
     private(set) var fileListFields: Set<FileListField>
 
@@ -37,6 +41,9 @@ enum FileListField: String, CaseIterable {
             }
         }
     }
+    var renderLocation: RenderLocation {
+        didSet { defaults.set(renderLocation.rawValue, forKey: "renderLocation") }
+    }
     var liveRendering: Bool {
         didSet { defaults.set(liveRendering, forKey: "liveRendering") }
     }
@@ -56,6 +63,7 @@ enum FileListField: String, CaseIterable {
         defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
             try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
         } ?? .ghostWriter
+        renderLocation = RenderLocation(rawValue: defaults.string(forKey: "renderLocation") ?? "") ?? .window
         liveRendering = defaults.bool(forKey: "liveRendering")
         renderSound = defaults.object(forKey: "renderSound") as? Bool ?? true
         let renderSize = defaults.integer(forKey: "renderZoom")

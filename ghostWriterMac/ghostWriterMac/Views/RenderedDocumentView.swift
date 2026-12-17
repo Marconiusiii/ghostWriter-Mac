@@ -1,11 +1,25 @@
 import SwiftUI
 import WebKit
 
+final class RenderSurface {
+    weak var web: WKWebView?
+    var followSelection: (() -> Void)?
+    var focusOnLoad = false
+
+    func focus() {
+        guard let web, let window = web.window, window.isKeyWindow,
+              window.attachedSheet == nil, web.acceptsFirstResponder else { return }
+        window.makeFirstResponder(web)
+    }
+}
+
 struct RenderedDocumentView: NSViewRepresentable {
     let page: RenderSession.Page
     let zoom: Int
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    let surface: RenderSurface
+
+    func makeCoordinator() -> Coordinator { Coordinator(surface: surface) }
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -14,6 +28,7 @@ struct RenderedDocumentView: NSViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: configuration)
         // WebKit exposes the document through its own native web area.
         web.setAccessibilityElement(false)
+        surface.web = web
         web.navigationDelegate = context.coordinator
         web.underPageBackgroundColor = GhostPalette.editor
         return web
@@ -26,6 +41,9 @@ struct RenderedDocumentView: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        let surface: RenderSurface
+        init(surface: RenderSurface) { self.surface = surface }
+
         var pageID: UUID?
         var navigation: WKNavigation?
         private var enteringRender = true
@@ -74,6 +92,13 @@ struct RenderedDocumentView: NSViewRepresentable {
             guard navigation === self.navigation else { return }
             enteringRender = false
             guard let window = webView.window else { return }
+            if window.windowController is EditorWindowController {
+                if surface.focusOnLoad {
+                    surface.focusOnLoad = false
+                    surface.focus()
+                }
+                return
+            }
             window.initialFirstResponder = webView
             guard window.isKeyWindow, window.firstResponder === window, window.attachedSheet == nil,
                   webView.acceptsFirstResponder else { return }

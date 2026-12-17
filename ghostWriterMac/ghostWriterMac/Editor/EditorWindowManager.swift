@@ -6,6 +6,8 @@ import Observation
     let settings: AppSettings
     private(set) var active: EditorSession?
     private(set) var renderActive = false
+    private(set) var splitActive = false
+    private(set) var renderFocused = false
     @ObservationIgnored private var controllers: [EditorWindowController] = []
     @ObservationIgnored private var previews: [RenderWindowController] = []
     @ObservationIgnored private var nextOrigin: NSPoint?
@@ -57,8 +59,15 @@ import Observation
             editor.session.render.suspendPreview()
             return
         }
+        let existing = previews.first { $0.belongs(to: window) }
+        if editor.wantsSplit || settings.renderLocation == .split {
+            if editor.splitDocument == nil { enableSplit(editor) }
+            if !window.isKeyWindow { editor.showEditor() }
+            editor.focusRender()
+            return
+        }
         let preview: RenderWindowController
-        if let existing = previews.first(where: { $0.belongs(to: window) }) {
+        if let existing {
             preview = existing
             preview.display(editor, explicit: true)
         } else {
@@ -71,6 +80,47 @@ import Observation
         guard let target = preview.window else { return }
         if target.isMiniaturized { target.deminiaturize(nil) }
         target.makeKeyAndOrderFront(nil)
+    }
+
+    private func tabs(of editor: EditorWindowController) -> [EditorWindowController] {
+        guard let group = editor.window?.tabGroup else { return [editor] }
+        return group.windows.compactMap { $0.windowController as? EditorWindowController }
+    }
+
+    func toggleSplit() {
+        guard let active, active.sheet == nil, let editor = controller(for: active) else { return }
+        if editor.wantsSplit {
+            for tab in tabs(of: editor) { tab.hideSplit() }
+            splitActive = false
+            renderFocused = false
+        } else {
+            enableSplit(editor)
+            editor.showEditor()
+        }
+    }
+
+    private func enableSplit(_ editor: EditorWindowController) {
+        guard let window = editor.window else { return }
+        let preview = previews.first { $0.belongs(to: window) }
+        let documents = preview?.takeDocuments() ?? [:]
+        // Create other panes on first selection, unless they already have a web view.
+        for tab in tabs(of: editor) {
+            tab.wantsSplit = true
+            if tab === editor || documents[tab.session.id] != nil {
+                tab.showSplit(transferring: documents[tab.session.id])
+            }
+        }
+        splitActive = true
+    }
+
+    func paneChanged(_ editor: EditorWindowController) {
+        guard active === editor.session, !renderActive else { return }
+        renderFocused = editor.renderFocused
+    }
+
+    func focusRender() {
+        guard let active, active.sheet == nil else { return }
+        controller(for: active)?.focusRender()
     }
 
     func updatePreviewTitle(for session: EditorSession) {
@@ -88,7 +138,7 @@ import Observation
     }
 
     func showEditor() {
-        guard renderActive, let active, active.sheet == nil else { return }
+        guard renderFocused, let active, active.sheet == nil else { return }
         controller(for: active)?.showEditor()
     }
 
@@ -97,6 +147,11 @@ import Observation
         controllers.insert(controller, at: 0)
         renderActive = false
         active = controller.session
+        if tabs(of: controller).contains(where: { $0.wantsSplit }) {
+            controller.showSplit()
+        }
+        splitActive = controller.wantsSplit
+        renderFocused = controller.renderFocused
         if let window = controller.window {
             previews.first { $0.belongs(to: window) }?.followSelection()
         }
@@ -104,6 +159,8 @@ import Observation
 
     func activatedRender(_ session: EditorSession) {
         renderActive = true
+        renderFocused = true
+        splitActive = false
         active = session
     }
 
@@ -111,6 +168,8 @@ import Observation
         guard active === session, renderActive == render else { return }
         active = nil
         renderActive = false
+        renderFocused = false
+        splitActive = false
     }
 
     func closed(_ controller: EditorWindowController) {

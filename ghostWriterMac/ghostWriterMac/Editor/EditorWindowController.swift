@@ -2,6 +2,14 @@ import Carbon.HIToolbox
 import SwiftUI
 
 private final class EditorWindow: NSWindow {
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        if accepted, isKeyWindow {
+            (windowController as? EditorWindowController)?.responderChanged()
+        }
+        return accepted
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // Give document tabs precedence over AppKit's next-key-view behavior
         // only for the two tab shortcuts in a multi-document editor window.
@@ -34,11 +42,28 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private weak var manager: EditorWindowManager?
     private let tools: EditorToolbar
     private let scroll = NSTextView.scrollableTextView()
+    private let layout: EditorSplitViewController
+    var wantsSplit = false
+    var sharedDivider: CGFloat?
+    var splitDocument: RenderDocument? { layout.document }
+    var renderFocused: Bool {
+        guard let view = window?.firstResponder as? NSView, let host = splitDocument?.host.view else { return false }
+        return view.isDescendant(of: host)
+    }
+
+    func responderChanged() {
+        manager?.paneChanged(self)
+    }
 
     init(session: EditorSession, manager: EditorWindowManager) {
         self.session = session
         self.manager = manager
         tools = EditorToolbar(session: session, store: manager.store, settings: manager.settings)
+        let editor = EditorView(session: session, store: manager.store, scroll: scroll)
+            .ghostTheme(manager.settings)
+        let host = NSHostingController(rootView: editor)
+        host.sizingOptions = []
+        layout = EditorSplitViewController(editor: host)
         let window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: GhostSize.editorWidth,
                                                    height: GhostSize.defaultHeight),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -48,11 +73,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         window.isRestorable = false
         window.tabbingIdentifier = "ghostWriter.editors"
         window.contentMinSize = NSSize(width: GhostSize.editor, height: GhostSize.windowHeight)
-        let editor = EditorView(session: session, store: manager.store, scroll: scroll)
-            .ghostTheme(manager.settings)
-        let host = NSHostingController(rootView: editor)
-        host.sizingOptions = []
-        window.contentViewController = host
+        window.contentViewController = layout
         window.toolbar = tools.makeToolbar()
         window.setContentSize(NSSize(width: GhostSize.editorWidth, height: GhostSize.defaultHeight))
         host.view.layoutSubtreeIfNeeded()
@@ -82,11 +103,39 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         focusEditor()
     }
 
-    fileprivate func focusEditor() {
+    func focusEditor() {
         if let window, window.isKeyWindow, window.attachedSheet == nil,
            !session.closed, !session.cloudDisconnected, session.sheet == nil,
            let text = scroll.documentView, text.acceptsFirstResponder, window.firstResponder !== text {
             window.makeFirstResponder(text)
+        }
+    }
+
+    func showSplit(transferring document: RenderDocument? = nil) {
+        guard let window, let manager, !session.closed, splitDocument == nil else { return }
+        wantsSplit = true
+        let content = document ?? RenderDocument(session: session, manager: manager)
+        layout.show(content, in: window)
+        session.render.openSplit(session, store: manager.store, settings: manager.settings,
+                                 fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize)
+        focusEditor()
+    }
+
+    func hideSplit() {
+        wantsSplit = false
+        sharedDivider = nil
+        guard let window, splitDocument != nil else { return }
+        layout.hide(in: window)
+        session.render.closePreview()
+        focusEditor()
+    }
+
+    func focusRender() {
+        guard let surface = splitDocument?.surface, window?.isKeyWindow == true else { return }
+        if surface.web?.window === window {
+            surface.focus()
+        } else {
+            surface.focusOnLoad = true
         }
     }
 
@@ -98,9 +147,21 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) {
         window?.labelNativeToolbar("Editor")
         manager?.activated(self)
+        if let sharedDivider {
+            layout.applyDividerFraction(sharedDivider)
+            self.sharedDivider = nil
+        }
         if manager?.store.storage.cloud == true { session.checkForExternalChanges() }
     }
-    func windowDidResignKey(_ notification: Notification) { manager?.resigned(session) }
+    func windowDidResignKey(_ notification: Notification) {
+        if let fraction = layout.dividerFraction, let group = window?.tabGroup {
+            for sibling in group.windows where sibling !== window {
+                (sibling.windowController as? EditorWindowController)?.sharedDivider = fraction
+            }
+        }
+        splitDocument?.surface.focusOnLoad = false
+        manager?.resigned(session)
+    }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         session.save()

@@ -7,6 +7,12 @@ struct RenderingSettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         VStack(alignment: .leading, spacing: GhostSpace.section) {
+            Picker("Render Location", selection: $settings.renderLocation) {
+                Text("Separate Window").tag(RenderLocation.window)
+                Text("Split View").tag(RenderLocation.split)
+            }
+            .pickerStyle(.menu)
+            .tint(GhostPalette.accent)
             DocumentStylePicker(title: "Default Document Style", style: Binding(
                 get: { settings.defaultStyle },
                 set: { if let style = $0 { settings.defaultStyle = style } }

@@ -69,6 +69,19 @@ import Observation
         render(session, store: store, settings: settings, fontSize: fontSize, explicit: false)
     }
 
+    // A manual split retains each tab's most recent snapshot until Command+R.
+    func openSplit(_ session: EditorSession, store: DocumentStore, settings: AppSettings,
+                   fontSize: CGFloat) {
+        guard !session.closed, !attached else { return }
+        if settings.liveRendering {
+            followTab(session, store: store, settings: settings, fontSize: fontSize)
+        } else if page != nil {
+            attached = true
+        } else {
+            render(session, store: store, settings: settings, fontSize: fontSize, explicit: false)
+        }
+    }
+
     func closePreview() {
         suspendPreview()
         lastSource = nil

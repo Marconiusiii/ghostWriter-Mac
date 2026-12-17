@@ -7,12 +7,7 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
     private weak var group: NSWindowTabGroup?
     private weak var editorWindow: NSWindow?
     private var selection: NSKeyValueObservation?
-    private struct Document {
-        let session: EditorSession
-        let host: NSViewController
-        weak var initialResponder: NSView?
-    }
-    private var documents: [UUID: Document] = [:]
+    private var documents: [UUID: RenderDocument] = [:]
     private weak var mountedView: NSView?
 
     init(editor: EditorWindowController, manager: EditorWindowManager) {
@@ -62,7 +57,6 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
         editorWindow = editor.window
         observeGroup(editorWindow?.tabGroup)
         if session !== editor.session {
-            documents[session.id]?.initialResponder = window.initialFirstResponder
             window.initialFirstResponder = nil
             session.render.suspendPreview()
             session = editor.session
@@ -72,12 +66,9 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
                                      fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize)
         }
         if documents[session.id] == nil {
-            let content = RenderWindowContent(session: session, store: manager.store) { [weak self] in
-                self?.followSelection()
-            }.ghostTheme(manager.settings)
-            let host = NSHostingController(rootView: content)
-            host.sizingOptions = []
-            documents[session.id] = Document(session: session, host: host)
+            let document = RenderDocument(session: session, manager: manager)
+            document.surface.followSelection = { [weak self] in self?.followSelection() }
+            documents[session.id] = document
         }
         if let host = documents[session.id]?.host, let content = window.contentView,
            mountedView !== host.view {
@@ -88,10 +79,23 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
             host.view.autoresizingMask = [.width, .height]
             content.addSubview(host.view)
             mountedView = host.view
-            window.initialFirstResponder = documents[session.id]?.initialResponder
+            window.initialFirstResponder = documents[session.id]?.surface.web
         }
         updateTitle()
         if window.isKeyWindow { manager.activatedRender(session) }
+    }
+
+    func takeDocuments() -> [UUID: RenderDocument] {
+        selection = nil
+        group = nil
+        mountedView?.removeFromSuperview()
+        let transferred = documents
+        documents.removeAll()
+        for document in transferred.values {
+            document.surface.followSelection = nil
+        }
+        close()
+        return transferred
     }
 
     // A detached tab can acquire its own preview. The old window must no
@@ -144,21 +148,37 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
+// The same hosting controller and WebKit document can move between presentations.
+final class RenderDocument {
+    let session: EditorSession
+    let host: NSViewController
+    let surface = RenderSurface()
+
+    init(session: EditorSession, manager: EditorWindowManager) {
+        self.session = session
+        let content = RenderWindowContent(session: session, store: manager.store, surface: surface)
+            .ghostTheme(manager.settings)
+        let host = NSHostingController(rootView: content)
+        host.sizingOptions = []
+        self.host = host
+    }
+}
+
 private struct RenderWindowContent: View {
     @Environment(AppSettings.self) private var settings
     let session: EditorSession
     let store: DocumentStore
-    let followSelection: () -> Void
+    let surface: RenderSurface
 
     var body: some View {
         let style = store.metadata.details(for: session.url).style ?? settings.defaultStyle
         if let page = session.render.page {
-            RenderedDocumentView(page: page, zoom: settings.renderZoom)
+            RenderedDocumentView(page: page, zoom: settings.renderZoom, surface: surface)
                 .documentPresentation(session, store: store, inRender: true)
                 .onChange(of: settings.liveRendering) { _, enabled in
                     guard session.render.attached else { return }
                     if enabled {
-                        followSelection()
+                        surface.followSelection?()
                         session.render.scheduleUpdate(session)
                     } else { session.render.cancelUpdate() }
                 }

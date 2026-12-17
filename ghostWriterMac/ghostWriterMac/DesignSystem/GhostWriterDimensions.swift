@@ -7,6 +7,7 @@ enum GhostSize {
     static let editorWidth: CGFloat = 820
     static let defaultHeight: CGFloat = 640
     static let editor: CGFloat = 320
+    static let splitDivider: CGFloat = 2
     static let windowHeight: CGFloat = 420
     static let settings: CGFloat = 400
     static let aboutIcon: CGFloat = 96
