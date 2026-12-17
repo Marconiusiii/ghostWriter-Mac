@@ -71,8 +71,16 @@ struct MarkdownTextView: NSViewRepresentable {
             return controller.insertion.continueList()
         }
 
+        func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange,
+                      replacementString: String?) -> Bool {
+            let controller = textView.window?.windowController as? EditorWindowController
+            controller?.insertion.willChange(range: range, replacement: replacementString)
+            return true
+        }
+
         func textDidChange(_ notification: Notification) {
             guard let text = notification.object as? NSTextView, !session.closed else { return }
+            (text.window?.windowController as? EditorWindowController)?.insertion.changed()
             buffer.dirty = true
             buffer.selection = text.selectedRange()
             session.changed()

@@ -11,6 +11,39 @@ enum MarkdownInsertionChecks {
         settings.automaticLists = true
         settings.indentUnit = .twoSpaces
 
+        let links: [(MarkdownLinkDestination, String, String?)] = [
+            (.website, "example.com/a?q=two#here", "https://example.com/a?q=two#here"),
+            (.website, "http://example.com", "http://example.com"),
+            (.website, "example.com:8080", "https://example.com:8080"),
+            (.website, "javascript:alert(1)", nil), (.website, "file:///tmp", nil),
+            (.email, "a@example.com", "mailto:a@example.com"),
+            (.email, "MAILTO:a@example.com?subject=Hi", "mailto:a@example.com?subject=Hi"),
+            (.phone, "tel:+1 (202) 555-0100", "tel:+12025550100"),
+            (.message, "+44 123?body=Hi", "sms:+44123?body=Hi"),
+            (.anchor, "#intro", "#intro"), (.anchor, "intro", "#intro"),
+            (.relative, "../a b.md#here", "../a b.md#here"), (.relative, "//example.com", nil),
+            (.relative, "data:text/html,test", nil), (.phone, "sms:123", nil)
+        ]
+        for (kind, value, expected) in links {
+            try verify(kind.destination(value) == expected, "Invalid link handling for \(value)")
+        }
+        for unit in IndentUnit.allCases {
+            let before = "👻\r\nB\r\nC" as NSString
+            let selection = NSRange(location: 0, length: 7)
+            let indent = MarkdownEdit(.indent, in: before, selected: selection, unit: unit)!
+            let again = MarkdownEdit(.indent, in: indent.replacement as NSString, selected: indent.selection, unit: unit)!
+            try verify(again.confirmation == "Indented to level 2.")
+            let back = MarkdownEdit(.outdent, in: again.replacement as NSString, selected: again.selection, unit: unit)!
+            try verify(back.selection == indent.selection && back.replacement == indent.replacement)
+            let all = NSRange(location: 0, length: back.replacement.utf16.count)
+            let out = MarkdownEdit(.outdent, in: back.replacement as NSString, selected: all, unit: unit)!
+            try verify(out.selection == selection && out.confirmation == "Outdented to level 0.")
+        }
+        try verify(ListContinuation.editorReturn(in: "- A", at: 3)?.announcement == "Bullet added")
+        try verify(ListContinuation.editorReturn(in: "9. A", at: 4)?.announcement == "Item 10 added")
+        try verify(ListContinuation.editorReturn(in: "    - [ ] A", at: 11, unit: .fourSpaces)?.announcement == "Task added, level 2")
+        try verify(ListContinuation.editorReturn(in: "- ", at: 2)?.announcement == "List ended")
+
         func apply(_ command: MarkdownInsertionCommand, _ source: String, _ expected: String,
                    range: NSRange? = nil, caret: Int? = nil, unit: IndentUnit = .twoSpaces) throws {
             let selection = range ?? NSRange(location: 0, length: source.utf16.count)

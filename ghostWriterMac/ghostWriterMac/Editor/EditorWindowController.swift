@@ -157,6 +157,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if manager?.store.storage.cloud == true { session.checkForExternalChanges() }
     }
     func windowDidResignKey(_ notification: Notification) {
+        insertion.resigned()
         if let fraction = layout.dividerFraction, let group = window?.tabGroup {
             for sibling in group.windows where sibling !== window {
                 (sibling.windowController as? EditorWindowController)?.sharedDivider = fraction

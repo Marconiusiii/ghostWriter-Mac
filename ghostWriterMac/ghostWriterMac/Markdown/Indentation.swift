@@ -41,6 +41,8 @@ enum Indentation {
 
         var deltaForFirstLine = 0
         var totalDelta = 0
+        var lastLineStart = blockStart
+        var deepestLevel = 0
 
         let updatedLines: [String] = lines.enumerated().map { index, line in
             let updated: String
@@ -52,6 +54,8 @@ enum Indentation {
 
             let delta = updated.count - line.count
             if index == 0 { deltaForFirstLine = delta }
+            if index < lines.count - 1 { lastLineStart += updated.count + 1 }
+            deepestLevel = max(deepestLevel, level(of: updated, unit: unit))
             totalDelta += delta
 
             return updated
@@ -64,11 +68,14 @@ enum Indentation {
         // Keep the selection over the same text. The caret shifts by the change
         // applied to its own line; the far end shifts by the total change.
         let newLocation = max(blockStart, clampedLocation + deltaForFirstLine)
-        let newLength = selection.isEmpty ? 0 : max(0, selection.length + totalDelta - deltaForFirstLine)
+        // An endpoint inside removed whitespace stops at its own line start.
+        let newEnd = max(lastLineStart, clampedEnd + totalDelta)
+        let newLength = selection.isEmpty ? 0 : max(0, newEnd - newLocation)
 
         return MarkdownInsertionResult(
             text: String(updatedCharacters),
-            selection: TextSelection(location: newLocation, length: min(newLength, updatedCharacters.count - newLocation))
+            selection: TextSelection(location: newLocation, length: min(newLength, updatedCharacters.count - newLocation)),
+            indentationLevel: deepestLevel
         )
     }
 
@@ -94,5 +101,17 @@ enum Indentation {
             removed += 1
         }
         return String(remaining)
+    }
+
+    /// The indent level of a line, in units.
+    static func level(of line: String, unit: IndentUnit) -> Int {
+        switch unit {
+        case .tab:
+            return line.prefix { $0 == "\t" }.count
+        case .twoSpaces:
+            return LineAnalyzer.indentColumns(of: line) / 2
+        case .fourSpaces:
+            return LineAnalyzer.indentColumns(of: line) / 4
+        }
     }
 }

@@ -12,6 +12,12 @@ struct EditorSettingsView: View {
                 }
             }
             .tint(GhostPalette.accent)
+            Picker("Editor Verbosity", selection: $settings.editorVerbosity) {
+                ForEach(EditorVerbosity.allCases, id: \.self) { level in
+                    Text(level.rawValue).tag(level)
+                }
+            }
+            .tint(GhostPalette.accent)
             Toggle("Automatic Lists", isOn: $settings.automaticLists)
                 .toggleStyle(.checkbox)
             Picker("Indentation", selection: $settings.indentUnit) {

@@ -53,8 +53,8 @@ struct InsertionSection: Identifiable {
             .init("Table...", .sheet(.table))
         ]),
         .init(title: "Indentation", choices: [
-            .init("Indent", .edit(.indent)),
-            .init("Outdent", .edit(.outdent))
+            .init("Indent", .edit(.indent), KeyboardShortcut("]")),
+            .init("Outdent", .edit(.outdent), KeyboardShortcut("["))
         ])
     ]
 }

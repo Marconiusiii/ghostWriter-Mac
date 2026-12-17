@@ -4,6 +4,7 @@ enum EditorSessionChecks {
     @MainActor static func run(storage: DocumentStorage, defaults: UserDefaults) async throws {
         let settings = AppSettings(defaults: defaults)
         try MarkdownInsertionChecks.run(defaults: defaults)
+        try await MarkdownTypingAnnouncementChecks.run(defaults: defaults)
         try verify(settings.documentOpening == .windows)
         settings.documentOpening = .tabs
         try verify(AppSettings(defaults: defaults).documentOpening == .tabs)

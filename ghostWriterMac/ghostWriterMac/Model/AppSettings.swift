@@ -12,6 +12,12 @@ enum FileListField: String, CaseIterable {
     case opened = "Last Opened"
 }
 
+enum EditorVerbosity: String, CaseIterable {
+    case off = "Off"
+    case light = "Light"
+    case full = "Full"
+}
+
 enum IndentUnit: String, CaseIterable, Identifiable {
     case tab
     case twoSpaces
@@ -50,6 +56,9 @@ enum RenderLocation: String {
         defaults.set(fileListFields.map(\.rawValue), forKey: "fileListFields")
     }
 
+    var editorVerbosity: EditorVerbosity {
+        didSet { defaults.set(editorVerbosity.rawValue, forKey: "editorVerbosity") }
+    }
     var automaticLists: Bool {
         didSet { defaults.set(automaticLists, forKey: "automaticLists") }
     }
@@ -91,6 +100,7 @@ enum RenderLocation: String {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        editorVerbosity = defaults.string(forKey: "editorVerbosity").flatMap(EditorVerbosity.init(rawValue:)) ?? .light
         automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
         indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces
         defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {

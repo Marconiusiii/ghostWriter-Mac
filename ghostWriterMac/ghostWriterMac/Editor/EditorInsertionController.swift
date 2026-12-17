@@ -5,6 +5,51 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
     private let session: EditorSession
     private let settings: AppSettings
 
+    private var applying = false
+    private var didApply = false
+    private var pendingInput: (end: Int, value: String)?
+    private lazy var announcements = EditorAnnouncements(settings: settings) { [weak self] in
+        self?.available == true
+    }
+
+    func resigned() {
+        pendingInput = nil
+        announcements.reset()
+    }
+
+    func willChange(range: NSRange, replacement: String?) {
+        pendingInput = nil
+        guard !applying, settings.editorVerbosity == .full, available,
+              let replacement, replacement.utf16.count <= 2, replacement.count == 1, let text,
+              text.undoManager?.isUndoing != true, text.undoManager?.isRedoing != true,
+              range == text.selectedRange() else { return }
+        pendingInput = (range.location + replacement.utf16.count, replacement)
+    }
+
+    func changed() {
+        defer { pendingInput = nil }
+        if applying {
+            didApply = true
+            return
+        }
+        guard let input = pendingInput, let text, !text.hasMarkedText(),
+              let source = text.textStorage?.mutableString, input.end <= source.length,
+              source.substring(with: NSRange(location: input.end - input.value.utf16.count,
+                                             length: input.value.utf16.count)) == input.value else {
+            announcements.clearCompletion()
+            return
+        }
+        announcements.typed(in: source, caret: input.end, committed: input.value)
+    }
+
+    private func replace(in text: NSTextView, range: NSRange, with value: String) -> Bool {
+        applying = true
+        didApply = false
+        defer { applying = false }
+        text.insertText(value, replacementRange: range)
+        return didApply
+    }
+
     init(text: NSTextView?, session: EditorSession, settings: AppSettings) {
         self.text = text
         self.session = session
@@ -32,21 +77,22 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         case .sheet(let sheet):
             session.linkText = sheet == .link ? (text.string as NSString).substring(with: selection) : ""
             session.finishInsertion = { [weak self] command in
-                self?.apply(command, selection: selection)
+                self?.apply(command, selection: selection, fromSheet: true)
             }
             session.present(sheet, inRender: false)
         }
     }
 
-    private func apply(_ command: MarkdownInsertionCommand, selection: NSRange) {
+    private func apply(_ command: MarkdownInsertionCommand, selection: NSRange, fromSheet: Bool = false) {
         guard let text, text.isEditable, !text.hasMarkedText(), !session.closed, !session.cloudDisconnected,
               let source = text.textStorage?.mutableString,
               let edit = MarkdownEdit(command, in: source, selected: selection,
                                       unit: settings.indentUnit) else { return }
         text.breakUndoCoalescing()
-        text.insertText(edit.replacement, replacementRange: edit.range)
+        guard replace(in: text, range: edit.range, with: edit.replacement) else { return }
         text.setSelectedRange(edit.selection)
         text.scrollRangeToVisible(edit.selection)
+        announcements.confirm(edit.confirmation, end: NSMaxRange(edit.selection), fromSheet: fromSheet)
         text.breakUndoCoalescing()
     }
 
@@ -54,8 +100,10 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         guard settings.automaticLists, available, let text else { return false }
         let selection = text.selectedRange()
         guard selection.length == 0, let source = text.textStorage?.mutableString,
-              let edit = ListContinuation.editorReturn(in: source, at: selection.location) else { return false }
-        text.insertText(edit.text, replacementRange: edit.range)
+              let edit = ListContinuation.editorReturn(in: source, at: selection.location, unit: settings.indentUnit) else { return false }
+        if replace(in: text, range: edit.range, with: edit.text) {
+            announcements.confirm(edit.announcement, end: NSMaxRange(text.selectedRange()))
+        }
         return true
     }
 

@@ -12,6 +12,7 @@ import Foundation
 struct MarkdownInsertionResult: Equatable {
     let text: String
     let selection: TextSelection
+    var indentationLevel = 0
 }
 
 enum MarkdownInsertionCommand: Equatable {
@@ -30,6 +31,42 @@ enum MarkdownInsertionCommand: Equatable {
     case blockQuote
     case horizontalRule
     case indent, outdent
+
+    func confirmation(level: Int) -> String {
+        switch self {
+        case .heading(let level):
+            return String(localized: "Heading level \(min(max(1, level), 6)) applied.")
+        case .footnote: return String(localized: "Footnote inserted.")
+        case .link:
+            return String(localized: "Link created.")
+        case .indent: return "Indented to level \(level)."
+        case .outdent: return "Outdented to level \(level)."
+        case .bold:
+            return String(localized: "Bold applied.")
+        case .italic:
+            return String(localized: "Italics applied.")
+        case .strikethrough:
+            return String(localized: "Strikethrough applied.")
+        case .inlineCode:
+            return String(localized: "Inline code applied.")
+        case .codeBlock:
+            return String(localized: "Code block created.")
+        case .bulletedList:
+            return String(localized: "Bulleted list created.")
+        case .numberedList:
+            return String(localized: "Numbered list created.")
+        case .taskList:
+            return String(localized: "Task list created.")
+        case .table(let columns, let rows):
+            let safeColumns = min(max(1, columns), 12)
+            let safeRows = min(max(2, rows), 20)
+            return String(localized: "Table created, \(safeColumns) columns and \(safeRows) rows.")
+        case .blockQuote:
+            return String(localized: "Block quote applied.")
+        case .horizontalRule:
+            return String(localized: "Horizontal rule inserted.")
+        }
+    }
 }
 
 enum MarkdownInsertion {
@@ -415,6 +452,7 @@ struct MarkdownEdit {
     let range: NSRange
     let replacement: String
     let selection: NSRange
+    let confirmation: String
 
     init?(_ command: MarkdownInsertionCommand, in source: NSString, selected: NSRange, unit: IndentUnit) {
         guard selected.location != NSNotFound, NSMaxRange(selected) <= source.length else { return nil }
@@ -449,5 +487,6 @@ struct MarkdownEdit {
         selection = NSRange(location: scope.location + destination.location, length: destination.length)
         range = scope
         replacement = output
+        confirmation = command.confirmation(level: result.indentationLevel)
     }
 }

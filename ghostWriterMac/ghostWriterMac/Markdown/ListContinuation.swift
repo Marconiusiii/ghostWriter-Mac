@@ -144,7 +144,8 @@ nonisolated struct DeferredListReturnEdit: Equatable, Sendable {
 enum ListContinuation {
     // Read only the current line from AppKit's text storage. Keep Return on
     // ordinary lines and inside the marker in the native text system.
-    static func editorReturn(in source: NSString, at caret: Int) -> (range: NSRange, text: String)? {
+    static func editorReturn(in source: NSString, at caret: Int, unit: IndentUnit = .twoSpaces)
+        -> (range: NSRange, text: String, announcement: String)? {
         guard caret >= 0, caret <= source.length else { return nil }
         let selection = NSRange(location: caret, length: 0)
         var start = 0, end = 0, contentsEnd = 0
@@ -153,12 +154,19 @@ enum ListContinuation {
         guard let marker = ListMarker(line: source.substring(with: range)),
               caret - start >= marker.currentPrefix.utf16.count else { return nil }
         if marker.content.trimmingCharacters(in: .whitespaces).isEmpty {
-            return (range, "")
+            return (range, "", "List ended")
         }
         let lineBreak = end > contentsEnd
             ? source.substring(with: NSRange(location: contentsEnd, length: end - contentsEnd))
             : (start >= 2 && source.character(at: start - 2) == 13 ? "\r\n" : "\n")
-        return (selection, lineBreak + marker.nextItemPrefix)
+        let depth = Indentation.level(of: marker.indent, unit: unit)
+        let base: String
+        switch marker.style {
+        case .unordered: base = marker.taskBox == nil ? "Bullet added" : "Task added"
+        case .ordered(let number): base = "Item \(number + 1) added"
+        }
+        let message = depth > 0 ? "\(base), level \(depth + 1)" : base
+        return (selection, lineBreak + marker.nextItemPrefix, message)
     }
 
     static func isReturn(_ replacementText: String) -> Bool {
