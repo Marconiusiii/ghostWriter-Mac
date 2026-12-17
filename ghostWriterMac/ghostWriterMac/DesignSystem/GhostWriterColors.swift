@@ -2,6 +2,7 @@ import SwiftUI
 
 // Named resources resolve luminosity and contrast at the point of display.
 enum GhostPalette {
+    static let code = Color(.codeBackground)
     static let page = Color(.pageBackground)
     static let panel = Color(.panelBackground)
     static let text = Color(.ghostText)

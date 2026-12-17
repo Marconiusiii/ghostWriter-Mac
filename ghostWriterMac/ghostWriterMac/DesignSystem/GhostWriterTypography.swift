@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum GhostType {
+    static var syntax: NSFont { editor(zoom: 100) }
     static let heading = Font.headline
     static let body = Font.body
     static let documentTitle = Font.body.weight(.semibold)

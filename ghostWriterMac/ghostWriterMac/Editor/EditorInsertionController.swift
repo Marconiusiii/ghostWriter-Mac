@@ -151,6 +151,10 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         session.headings.move(direction)
     }
 
+    @objc private func showReference() {
+        MarkdownReferenceWindow.show(settings: settings)
+    }
+
     func extend(_ context: NSMenu) {
         let insert = NSMenuItem(title: "Insert", action: nil, keyEquivalent: "")
         insert.submenu = menu()
@@ -162,6 +166,9 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         jump.target = self
         context.addItem(jump)
         context.addItem(insert)
+        let reference = NSMenuItem(title: "Markdown Reference", action: #selector(showReference), keyEquivalent: "")
+        reference.target = self
+        context.addItem(reference)
         if let text, text.selectedRange().length > 0 {
             for choice in InsertionSection.emphasis { context.addItem(item(choice)) }
         }

@@ -103,8 +103,17 @@ enum DocumentStatusChecks {
         announcements.removeAll()
         status.read { announcements.append($0) }
         try await Task.sleep(for: .milliseconds(200))
-        try verify(announcements == ["Line 3, Column 1, 3 lines, 3 words, 14 characters"])
-        try verify(status.value.isEmpty)
+        let statistics = "Line 3, Column 1, 3 lines, 3 words, 14 characters"
+        try verify(announcements == [statistics] && status.value.isEmpty)
+
+        // Showing the bar must not add its navigable name or the menu title
+        // to either an initial reading or one served from the displayed value.
+        status.configure(visible: true, options: standard)
+        status.read { announcements.append($0) }
+        try await Task.sleep(for: .milliseconds(400))
+        try verify(status.value == statistics)
+        status.read { announcements.append($0) }
+        try verify(announcements == [statistics, statistics, statistics])
         print("Jump to Line and statistics-only status readings passed")
         print("First status read, repeated requests, selection changes, edits and cancellation passed")
         print("Status preferences, UTF-16 selections, large documents, cache reuse and hidden status reads passed")

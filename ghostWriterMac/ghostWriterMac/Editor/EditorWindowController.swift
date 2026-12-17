@@ -11,9 +11,17 @@ private final class EditorWindow: NSWindow {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        // Handle the shortcut before the menu can announce its command name.
+        if event.type == .keyDown, modifiers == [.command, .option],
+           event.charactersIgnoringModifiers == "/",
+           let controller = windowController as? EditorWindowController,
+           controller.readStatusBar() {
+            return true
+        }
+
         // Give document tabs precedence over AppKit's next-key-view behavior
         // only for the two tab shortcuts in a multi-document editor window.
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
         guard event.type == .keyDown, event.keyCode == kVK_Tab,
               modifiers == .control || modifiers == [.control, .shift],
               isKeyWindow, attachedSheet == nil, NSApp.modalWindow == nil,
@@ -50,6 +58,24 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     var renderFocused: Bool {
         guard let view = window?.firstResponder as? NSView, let host = splitDocument?.host.view else { return false }
         return view.isDescendant(of: host)
+    }
+
+    @discardableResult
+    func readStatusBar() -> Bool {
+        guard let window, window.isKeyWindow, window.attachedSheet == nil,
+              NSApp.modalWindow == nil, let manager, manager.active === session,
+              session.sheet == nil, !session.closed, !manager.renderActive else { return false }
+        let settings = manager.settings
+        session.status.configure(visible: settings.statusBarEnabled, options: settings.statusOptions)
+        session.status.read { [weak session, weak window, weak manager] message in
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(120)) {
+                guard let session, let window, window.isKeyWindow,
+                      manager?.active === session, session.sheet == nil,
+                      !session.closed, manager?.renderActive == false else { return }
+                EditorAnnouncements.status(message, in: window)
+            }
+        }
+        return true
     }
 
     func responderChanged() {

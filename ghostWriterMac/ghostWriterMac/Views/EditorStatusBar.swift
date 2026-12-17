@@ -15,8 +15,14 @@ struct EditorStatusBar: View {
                 .padding(.vertical, GhostSpace.small)
         }
         .background(GhostPalette.panel)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Status Bar")
-        .accessibilityValue(Text(verbatim: status.value))
+        .accessibilityRepresentation {
+            // Static text is read by value on macOS. Keep the name here only,
+            // separate from the statistics requested by the keyboard command.
+            if status.value.isEmpty {
+                Text("Status Bar")
+            } else {
+                Text("Status Bar, \(status.value)")
+            }
+        }
     }
 }

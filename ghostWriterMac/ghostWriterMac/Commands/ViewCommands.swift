@@ -22,17 +22,7 @@ struct ViewCommands: Commands {
             .keyboardShortcut("/")
             .disabled(unavailable || editors.renderActive)
             Button("Read Status Bar") {
-                guard let session = editors.active, let window = NSApp.keyWindow else { return }
-                session.status.configure(visible: settings.statusBarEnabled, options: settings.statusOptions)
-                session.status.read { [weak session, weak window, weak manager = editors] message in
-                    // Let AppKit finish processing the menu command before posting speech.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(120)) {
-                        guard let session, let window, window.isKeyWindow,
-                              manager?.active === session, session.sheet == nil,
-                              !session.closed, manager?.renderActive == false else { return }
-                        EditorAnnouncements.status(message, in: window)
-                    }
-                }
+                (NSApp.keyWindow?.windowController as? EditorWindowController)?.readStatusBar()
             }
             .keyboardShortcut("/", modifiers: [.command, .option])
             .disabled(unavailable || editors.renderActive)
