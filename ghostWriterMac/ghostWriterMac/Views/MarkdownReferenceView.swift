@@ -20,29 +20,39 @@ struct MarkdownReferenceView: View {
     }
 
     private func content(_ topic: MarkdownReference) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: GhostSpace.section) {
-                Text(topic.rawValue).ghostHeading()
-                Text(topic.explanation)
-                    .font(GhostType.body)
-                    .foregroundStyle(GhostPalette.text)
-                ForEach(topic.examples, id: \.label) { example in
-                    ReferenceExample(example: example)
-                        .padding(GhostSpace.row)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(GhostPalette.code, in: RoundedRectangle(cornerRadius: GhostSpace.small))
-                }
+        ViewThatFits(in: .vertical) {
+            topicBody(topic)
+            ScrollView {
+                topicBody(topic)
             }
-            .padding(GhostSpace.margin)
+            .accessibilityLabel(topic.rawValue)
         }
-        .accessibilityLabel("Reference Content")
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ghostPage()
+        .accessibilityLabel(topic.rawValue)
         .id(topic)
+    }
+
+    private func topicBody(_ topic: MarkdownReference) -> some View {
+        VStack(alignment: .leading, spacing: GhostSpace.section) {
+            Text(topic.rawValue).ghostHeading()
+            Text(topic.explanation)
+                .font(GhostType.body)
+                .foregroundStyle(GhostPalette.text)
+            ForEach(topic.examples, id: \.label) { example in
+                ReferenceExample(example: example)
+                    .padding(GhostSpace.row)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GhostPalette.code, in: RoundedRectangle(cornerRadius: GhostSpace.small))
+            }
+        }
+        .padding(GhostSpace.margin)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 // A native selectable text view gives keyboard users a selection and the
-// standard Copy menu. Only the surrounding reading pane scrolls.
+// standard Copy menu. The pane handles any overflow.
 private struct ReferenceExample: NSViewRepresentable {
     let example: MarkdownReference.Example
 
