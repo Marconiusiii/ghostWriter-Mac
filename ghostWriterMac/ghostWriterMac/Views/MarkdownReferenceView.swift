@@ -26,8 +26,8 @@ struct MarkdownReferenceView: View {
                 Text(topic.explanation)
                     .font(GhostType.body)
                     .foregroundStyle(GhostPalette.text)
-                ForEach(topic.examples, id: \.self) { example in
-                    ReferenceExample(source: example)
+                ForEach(topic.examples, id: \.label) { example in
+                    ReferenceExample(example: example)
                         .padding(GhostSpace.row)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(GhostPalette.code, in: RoundedRectangle(cornerRadius: GhostSpace.small))
@@ -44,7 +44,7 @@ struct MarkdownReferenceView: View {
 // A native selectable text view gives keyboard users a selection and the
 // standard Copy menu. Only the surrounding reading pane scrolls.
 private struct ReferenceExample: NSViewRepresentable {
-    let source: String
+    let example: MarkdownReference.Example
 
     func makeNSView(context: Context) -> NSTextView {
         let view = NSTextView()
@@ -57,14 +57,18 @@ private struct ReferenceExample: NSViewRepresentable {
         view.textContainer?.widthTracksTextView = false
         view.isHorizontallyResizable = false
         view.isVerticallyResizable = false
-        view.string = source
+        view.string = example.source
+        view.setAccessibilityLabel(example.label)
         view.font = GhostType.syntax
         view.textColor = GhostPalette.ink
         return view
     }
 
     func updateNSView(_ view: NSTextView, context: Context) {
-        if view.string != source { view.string = source }
+        if view.string != example.source { view.string = example.source }
+        if view.accessibilityLabel() != example.label {
+            view.setAccessibilityLabel(example.label)
+        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {

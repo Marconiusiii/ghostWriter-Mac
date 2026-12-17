@@ -34,33 +34,60 @@ enum MarkdownReference: String, CaseIterable, Identifiable {
         }
     }
 
-    var examples: [String] {
+    struct Example {
+        let label: String
+        let source: String
+    }
+
+    var examples: [Example] {
         switch self {
         case .paragraphs:
-            ["This is the first paragraph.\n\nThis is the second paragraph."]
+            [Example(label: "Paragraph example", source: "This is the first paragraph.\n\nThis is the second paragraph.")]
         case .headings:
-            (1...6).map { String(repeating: "#", count: $0) + " Heading \($0)" }
+            [Example(label: "Heading levels example", source: """
+                # Heading 1
+                ## Heading 2
+                ### Heading 3
+                #### Heading 4
+                ##### Heading 5
+                ###### Heading 6
+                """)]
         case .footnotes:
-            ["A sentence with a note.[^source]\n\n[^source]: Publication details."]
+            [Example(label: "Footnote reference and definition example", source: "A sentence with a note.[^source]\n\n[^source]: Publication details.")]
         case .lists:
-            ["* First bullet\n* Second bullet\n  * Nested bullet",
-             "1. First item\n2. Second item",
-             "- [ ] Unchecked task\n- [x] Completed task"]
+            [
+                Example(label: "Nested bulleted list example", source: "* First bullet\n* Second bullet\n  * Nested bullet"),
+                Example(label: "Numbered list example", source: "1. First item\n2. Second item"),
+                Example(label: "Task list example", source: "- [ ] Unchecked task\n- [x] Completed task")
+            ]
         case .emphasis:
-            ["*italic*", "_italic_", "**bold**", "__bold__", "***bold and italic***",
-             "<u>underlined</u>", "~~strikethrough~~", "`inline code`"]
+            [
+                Example(label: "Italic using asterisks example", source: "*italic*"),
+                Example(label: "Italic using underscores example", source: "_italic_"),
+                Example(label: "Bold using asterisks example", source: "**bold**"),
+                Example(label: "Bold using underscores example", source: "__bold__"),
+                Example(label: "Bold and italic example", source: "***bold and italic***"),
+                Example(label: "Underline example", source: "<u>underlined</u>"),
+                Example(label: "Strikethrough example", source: "~~strikethrough~~"),
+                Example(label: "Inline code example", source: "`inline code`")
+            ]
         case .links:
-            ["[Marconius](https://marconius.com)",
-             "![Alt text](https://example.com/image.jpg)",
-             "![](decorative-divider.png)",
-             "![Tactile map](map.svg \"tactile\")",
-             "[Marconius][home]\n\n[home]: https://marconius.com"]
+            [
+                Example(label: "Hyperlink example", source: "[Marconius](https://marconius.com)"),
+                Example(label: "Image with alternative text example", source: "![Alt text](https://example.com/image.jpg)"),
+                Example(label: "Decorative image example", source: "![](decorative-divider.png)"),
+                Example(label: "Tactile graphic example", source: "![Tactile map](map.svg \"tactile\")"),
+                Example(label: "Reference-style link example", source: "[Marconius][home]\n\n[home]: https://marconius.com")
+            ]
         case .quotes:
-            ["> This is a quote\n>> Nested quote", "---"]
+            [
+                Example(label: "Nested blockquote example", source: "> This is a quote\n>> Nested quote"),
+                Example(label: "Horizontal rule example", source: "---")
+            ]
         case .code:
-            ["```swift\nlet note = \"ghostWriter\"\n```"]
+            [Example(label: "Fenced code block example", source: "```swift\nlet note = \"ghostWriter\"\n```")]
         case .tables:
-            ["| Feature | Syntax |\n| --- | --- |\n| Bold | **text** |\n| Italic | *text* |"]
+            [Example(label: "Markdown table example", source: "| Feature | Syntax |\n| --- | --- |\n| Bold | **text** |\n| Italic | *text* |")]
         }
     }
 }
