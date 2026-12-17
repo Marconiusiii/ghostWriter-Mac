@@ -59,6 +59,18 @@ struct MarkdownTextView: NSViewRepresentable {
 
         init(session: EditorSession) { self.session = session }
 
+        func textView(_ textView: NSTextView, menu: NSMenu, for event: NSEvent, at charIndex: Int) -> NSMenu? {
+            let controller = textView.window?.windowController as? EditorWindowController
+            controller?.insertion.extend(menu)
+            return menu
+        }
+
+        func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            guard commandSelector == #selector(NSResponder.insertNewline(_:)),
+                  let controller = textView.window?.windowController as? EditorWindowController else { return false }
+            return controller.insertion.continueList()
+        }
+
         func textDidChange(_ notification: Notification) {
             guard let text = notification.object as? NSTextView, !session.closed else { return }
             buffer.dirty = true

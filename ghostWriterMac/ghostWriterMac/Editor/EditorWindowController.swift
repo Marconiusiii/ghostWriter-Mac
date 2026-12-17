@@ -40,6 +40,7 @@ private final class EditorWindow: NSWindow {
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
     let session: EditorSession
     private weak var manager: EditorWindowManager?
+    let insertion: EditorInsertionController
     private let tools: EditorToolbar
     private let scroll = NSTextView.scrollableTextView()
     private let layout: EditorSplitViewController
@@ -58,7 +59,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     init(session: EditorSession, manager: EditorWindowManager) {
         self.session = session
         self.manager = manager
-        tools = EditorToolbar(session: session, store: manager.store, settings: manager.settings)
+        insertion = EditorInsertionController(text: scroll.documentView as? NSTextView, session: session,
+                                              settings: manager.settings)
+        tools = EditorToolbar(session: session, store: manager.store, settings: manager.settings, insertion: insertion)
         let editor = EditorView(session: session, store: manager.store, scroll: scroll)
             .ghostTheme(manager.settings)
         let host = NSHostingController(rootView: editor)

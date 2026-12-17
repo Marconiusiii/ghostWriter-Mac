@@ -12,6 +12,31 @@ enum FileListField: String, CaseIterable {
     case opened = "Last Opened"
 }
 
+enum IndentUnit: String, CaseIterable, Identifiable {
+    case tab
+    case twoSpaces
+    case fourSpaces
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .tab: return String(localized: "Tabs")
+        case .twoSpaces: return String(localized: "Two Spaces")
+        case .fourSpaces: return String(localized: "Four Spaces")
+        }
+    }
+
+    /// The literal text inserted for one level of indentation.
+    var string: String {
+        switch self {
+        case .tab: return "\t"
+        case .twoSpaces: return "  "
+        case .fourSpaces: return "    "
+        }
+    }
+}
+
 enum RenderLocation: String {
     case window, split
 }
@@ -25,6 +50,12 @@ enum RenderLocation: String {
         defaults.set(fileListFields.map(\.rawValue), forKey: "fileListFields")
     }
 
+    var automaticLists: Bool {
+        didSet { defaults.set(automaticLists, forKey: "automaticLists") }
+    }
+    var indentUnit: IndentUnit {
+        didSet { defaults.set(indentUnit.rawValue, forKey: "indentUnit") }
+    }
     var documentOpening: DocumentOpeningPreference {
         didSet { defaults.set(documentOpening.rawValue, forKey: "documentOpening") }
     }
@@ -60,6 +91,8 @@ enum RenderLocation: String {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
+        indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces
         defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
             try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
         } ?? .ghostWriter

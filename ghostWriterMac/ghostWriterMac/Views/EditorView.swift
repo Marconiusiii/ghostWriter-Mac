@@ -24,7 +24,10 @@ extension View {
             get: { render.isShowing == inRender && render.error != nil },
             set: { if !$0 && render.isShowing == inRender { render.error = nil } }
         )) { Button("OK") {} }
-        .sheet(item: sheet, onDismiss: { store.sheetDismissed(from: session) }) { sheet in
+        .sheet(item: sheet, onDismiss: {
+            session.finishInsertionSheet()
+            store.sheetDismissed(from: session)
+        }) { sheet in
             Group {
                 switch sheet {
                 case .document, .newTab:
@@ -35,6 +38,12 @@ extension View {
                         store.relocate(session.url, parent: session.url.deletingLastPathComponent(),
                                        name: name, from: session)
                     }
+                case .link:
+                    MarkdownInsertionView(label: session.linkText, insert: session.insert)
+                case .table:
+                    TableInsertionView(insert: session.insert)
+                case .footnote:
+                    FootnoteInsertionView(insert: session.insert)
                 case .export:
                     ExportSheet(store: store, url: session.url, owner: session)
                 }

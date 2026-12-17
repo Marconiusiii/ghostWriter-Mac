@@ -4,7 +4,7 @@ import Observation
 // Resolve the current URL at the time of the action. An open file or one
 // of its parent folders may be moved while an editor sheet is visible.
 enum EditorSheet: Identifiable {
-    case document, newTab, rename, export
+    case document, newTab, rename, export, link, table, footnote
     var id: Self { self }
 }
 
@@ -27,6 +27,24 @@ enum EditorSheet: Identifiable {
         guard sheet == nil else { return }
         sheetInRender = inRender
         sheet = item
+    }
+
+    var linkText = ""
+    @ObservationIgnored var finishInsertion: ((MarkdownInsertionCommand) -> Void)?
+    @ObservationIgnored private var pendingInsertion: MarkdownInsertionCommand?
+
+    func insert(_ command: MarkdownInsertionCommand) {
+        pendingInsertion = command
+        sheet = nil
+    }
+
+    func finishInsertionSheet() {
+        defer {
+            finishInsertion = nil
+            pendingInsertion = nil
+            linkText = ""
+        }
+        if let pendingInsertion { finishInsertion?(pendingInsertion) }
     }
 
     var failure: String?

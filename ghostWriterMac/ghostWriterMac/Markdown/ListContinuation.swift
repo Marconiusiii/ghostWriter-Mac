@@ -142,6 +142,25 @@ nonisolated struct DeferredListReturnEdit: Equatable, Sendable {
 }
 
 enum ListContinuation {
+    // Read only the current line from AppKit's text storage. Keep Return on
+    // ordinary lines and inside the marker in the native text system.
+    static func editorReturn(in source: NSString, at caret: Int) -> (range: NSRange, text: String)? {
+        guard caret >= 0, caret <= source.length else { return nil }
+        let selection = NSRange(location: caret, length: 0)
+        var start = 0, end = 0, contentsEnd = 0
+        source.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: selection)
+        let range = NSRange(location: start, length: contentsEnd - start)
+        guard let marker = ListMarker(line: source.substring(with: range)),
+              caret - start >= marker.currentPrefix.utf16.count else { return nil }
+        if marker.content.trimmingCharacters(in: .whitespaces).isEmpty {
+            return (range, "")
+        }
+        let lineBreak = end > contentsEnd
+            ? source.substring(with: NSRange(location: contentsEnd, length: end - contentsEnd))
+            : (start >= 2 && source.character(at: start - 2) == 13 ? "\r\n" : "\n")
+        return (selection, lineBreak + marker.nextItemPrefix)
+    }
+
     static func isReturn(_ replacementText: String) -> Bool {
         replacementText == "\n"
             || replacementText == "\r"

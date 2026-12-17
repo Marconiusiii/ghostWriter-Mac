@@ -13,11 +13,15 @@ extension View {
 
 extension NSToolbarItem {
     func ghostAction(_ title: String, symbol: String, action: Selector) {
+        ghostLabel(title, symbol: symbol)
+        self.action = action
+    }
+
+    func ghostLabel(_ title: String, symbol: String) {
         label = title
         paletteLabel = title
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
             .withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: .medium))
-        self.action = action
     }
 }
 

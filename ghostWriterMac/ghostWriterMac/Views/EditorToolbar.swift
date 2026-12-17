@@ -4,12 +4,15 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
     private let session: EditorSession
     private let store: DocumentStore
     private let settings: AppSettings
+    private let insertion: EditorInsertionController
+    private let insert = NSToolbarItem.Identifier("editor.insert")
     private let render = NSToolbarItem.Identifier("editor.render")
     private let newDocument = NSToolbarItem.Identifier("editor.new")
     private let save = NSToolbarItem.Identifier("editor.save")
     private let export = NSToolbarItem.Identifier("editor.export")
 
-    init(session: EditorSession, store: DocumentStore, settings: AppSettings) {
+    init(session: EditorSession, store: DocumentStore, settings: AppSettings, insertion: EditorInsertionController) {
+        self.insertion = insertion
         self.session = session
         self.store = store
         self.settings = settings
@@ -25,15 +28,21 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [newDocument, save, render, export, .flexibleSpace, .space]
+        [newDocument, save, insert, render, export, .flexibleSpace, .space]
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [newDocument, .flexibleSpace, save, render, export]
+        [newDocument, .flexibleSpace, save, insert, render, export]
     }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        if id == insert {
+            let item = NSMenuToolbarItem(itemIdentifier: id)
+            item.ghostLabel("Insert", symbol: "plus.circle")
+            item.menu = insertion.menu()
+            return item
+        }
         let item = NSToolbarItem(itemIdentifier: id)
         item.target = self
         switch id {

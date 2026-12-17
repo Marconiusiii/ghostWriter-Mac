@@ -5,10 +5,21 @@ struct EditorSettingsView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        Picker("Text Zoom", selection: $settings.zoom) {
-            ForEach(TextZoom.levels, id: \.self) { value in
-                Text("\(value)%").tag(value)
+        VStack(alignment: .leading, spacing: GhostSpace.section) {
+            Picker("Text Zoom", selection: $settings.zoom) {
+                ForEach(TextZoom.levels, id: \.self) { value in
+                    Text("\(value)%").tag(value)
+                }
             }
+            .tint(GhostPalette.accent)
+            Toggle("Automatic Lists", isOn: $settings.automaticLists)
+                .toggleStyle(.checkbox)
+            Picker("Indentation", selection: $settings.indentUnit) {
+                ForEach(IndentUnit.allCases) { unit in
+                    Text(unit.label).tag(unit)
+                }
+            }
+            .tint(GhostPalette.accent)
         }
         .ghostSettingsPane("Editor")
     }

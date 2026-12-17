@@ -5,6 +5,11 @@ import Observation
     let store: DocumentStore
     let settings: AppSettings
     private(set) var active: EditorSession?
+    private var focusedInsertion: EditorInsertionController?
+    var insertion: EditorInsertionController? {
+        guard let active, active.sheet == nil, !active.cloudDisconnected else { return nil }
+        return focusedInsertion
+    }
     private(set) var renderActive = false
     private(set) var splitActive = false
     private(set) var renderFocused = false
@@ -115,6 +120,7 @@ import Observation
 
     func paneChanged(_ editor: EditorWindowController) {
         guard active === editor.session, !renderActive else { return }
+        focusedInsertion = editor.insertion.editorFocused ? editor.insertion : nil
         renderFocused = editor.renderFocused
     }
 
@@ -151,13 +157,14 @@ import Observation
             controller.showSplit()
         }
         splitActive = controller.wantsSplit
-        renderFocused = controller.renderFocused
+        paneChanged(controller)
         if let window = controller.window {
             previews.first { $0.belongs(to: window) }?.followSelection()
         }
     }
 
     func activatedRender(_ session: EditorSession) {
+        focusedInsertion = nil
         renderActive = true
         renderFocused = true
         splitActive = false
@@ -166,6 +173,7 @@ import Observation
 
     func resigned(_ session: EditorSession, render: Bool = false) {
         guard active === session, renderActive == render else { return }
+        focusedInsertion = nil
         active = nil
         renderActive = false
         renderFocused = false
