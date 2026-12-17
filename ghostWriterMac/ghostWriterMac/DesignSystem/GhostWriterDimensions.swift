@@ -1,10 +1,10 @@
 import Foundation
 
 enum GhostSize {
-    static let referenceWidth: CGFloat = 800
-    static let referenceHeight: CGFloat = 540
-    static let referenceTopicMinimum: CGFloat = 172
-    static let referenceContentMinimum: CGFloat = 330
+    static let referenceWidth: CGFloat = 860
+    static let referenceHeight: CGFloat = 460
+    static let referenceTopicMinimum: CGFloat = 184
+    static let referenceContentMinimum: CGFloat = 640
     static let sidebar: CGFloat = 210
     static let list: CGFloat = 250
     static let libraryWidth: CGFloat = 700

@@ -16,12 +16,17 @@ struct InsertionChoice: Identifiable {
         self.action = action
         self.shortcut = shortcut
     }
+
+    static let indentation: [InsertionChoice] = [
+        .init("Indent", .edit(.indent), KeyboardShortcut("]")),
+        .init("Outdent", .edit(.outdent), KeyboardShortcut("["))
+    ]
 }
 
 struct InsertionSection: Identifiable {
     let title: String
     let choices: [InsertionChoice]
-    var id: String { title }
+    var id: String { title.isEmpty ? choices.first?.id ?? title : title }
 
     static let emphasis: [InsertionChoice] = [
         .init("Bold", .edit(.bold), KeyboardShortcut("b")),
@@ -34,8 +39,7 @@ struct InsertionSection: Identifiable {
                             KeyboardShortcut(KeyEquivalent(Character(String(level))), modifiers: [.command, .option]))
         }),
         .init(title: "", choices: [
-            .init("Link...", .sheet(.link), KeyboardShortcut("k")),
-            .init("Footnote...", .sheet(.footnote))
+            .init("Link...", .sheet(.link), KeyboardShortcut("k"))
         ]),
         .init(title: "Emphasis", choices: emphasis),
         .init(title: "Code", choices: [
@@ -52,9 +56,8 @@ struct InsertionSection: Identifiable {
             .init("Horizontal Rule", .edit(.horizontalRule)),
             .init("Table...", .sheet(.table))
         ]),
-        .init(title: "Indentation", choices: [
-            .init("Indent", .edit(.indent), KeyboardShortcut("]")),
-            .init("Outdent", .edit(.outdent), KeyboardShortcut("["))
+        .init(title: "", choices: [
+            .init("Footnote...", .sheet(.footnote))
         ])
     ]
 }

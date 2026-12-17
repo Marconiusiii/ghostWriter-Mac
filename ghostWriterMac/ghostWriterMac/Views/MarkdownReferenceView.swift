@@ -1,59 +1,71 @@
 import SwiftUI
 
 struct MarkdownReferenceView: View {
-    @State private var selection: MarkdownReference? = .paragraphs
+    @State private var topic = MarkdownReference.paragraphs
 
     var body: some View {
-        HSplitView {
-            List(MarkdownReference.allCases, selection: $selection) { topic in
-                Text(topic.rawValue).ghostRow()
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: GhostSpace.section) {
+                Text("Topics").ghostHeading()
+                Picker("Topics", selection: $topic) {
+                    ForEach(MarkdownReference.allCases) { item in
+                        Text(item.rawValue).tag(item)
+                    }
+                }
+                .pickerStyle(.radioGroup)
+                .labelsHidden()
+                .ghostControl()
             }
-            .listStyle(.sidebar)
-            .ghostList("Topics")
-            .frame(minWidth: GhostSize.referenceTopicMinimum, idealWidth: GhostSize.sidebar,
-                   maxWidth: GhostSize.list)
-            content(selection ?? .paragraphs)
-                .frame(minWidth: GhostSize.referenceContentMinimum)
+            .fixedSize()
+            .padding(GhostSpace.margin)
+            .frame(minWidth: GhostSize.referenceTopicMinimum, maxHeight: .infinity, alignment: .topLeading)
+            .background(GhostPalette.panel)
+            Divider()
+            VStack(alignment: .leading, spacing: GhostSpace.section) {
+                Text(topic.rawValue).ghostHeading()
+                let pages = topic.pages
+                if pages.count == 1, let page = pages.first {
+                    content(page)
+                } else {
+                    TabView {
+                        ForEach(pages) { page in
+                            content(page)
+                                .padding(GhostSpace.section)
+                                .tabItem { Text(page.title) }
+                        }
+                    }
+                    .accessibilityLabel(topic.rawValue)
+                    .id(topic)
+                }
+            }
+            .padding(GhostSpace.margin)
+            .frame(minWidth: GhostSize.referenceContentMinimum, maxWidth: .infinity,
+                   maxHeight: .infinity, alignment: .topLeading)
         }
-        .accessibilityLabel("Markdown Reference")
         .frame(minHeight: GhostSize.windowHeight)
-    }
-
-    private func content(_ topic: MarkdownReference) -> some View {
-        ViewThatFits(in: .vertical) {
-            topicBody(topic)
-            ScrollView {
-                topicBody(topic)
-            }
-            .accessibilityLabel(topic.rawValue)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(GhostPalette.text)
         .ghostPage()
-        .id(topic)
     }
 
-    private func topicBody(_ topic: MarkdownReference) -> some View {
+    private func content(_ page: MarkdownReference.Page) -> some View {
         VStack(alignment: .leading, spacing: GhostSpace.section) {
-            Text(topic.rawValue).ghostHeading()
-            ForEach(topic.paragraphs, id: \.self) { paragraph in
+            ForEach(page.paragraphs, id: \.self) { paragraph in
                 Text(verbatim: paragraph)
                     .font(GhostType.body)
-                    .foregroundStyle(GhostPalette.text)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(topic.examples, id: \.label) { example in
+            ForEach(page.examples, id: \.label) { example in
                 ReferenceExample(example: example)
                     .padding(GhostSpace.row)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(GhostPalette.code, in: RoundedRectangle(cornerRadius: GhostSpace.small))
             }
         }
-        .padding(GhostSpace.margin)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
-// A native selectable text view gives keyboard users a selection and the
-// standard Copy menu. The pane handles any overflow.
+// Keep native text selection and the standard Copy menu for each example.
 private struct ReferenceExample: NSViewRepresentable {
     let example: MarkdownReference.Example
 

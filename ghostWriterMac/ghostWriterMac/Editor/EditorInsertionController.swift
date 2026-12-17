@@ -171,6 +171,7 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         context.addItem(reference)
         if let text, text.selectedRange().length > 0 {
             for choice in InsertionSection.emphasis { context.addItem(item(choice)) }
+            for choice in InsertionChoice.indentation { context.addItem(item(choice)) }
         }
     }
 

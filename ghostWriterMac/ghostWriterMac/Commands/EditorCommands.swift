@@ -17,6 +17,12 @@ struct EditorCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .textEditing) {
+            ForEach(InsertionChoice.indentation) { choice in
+                Button(choice.title) { editors.insertion?.perform(choice) }
+                    .keyboardShortcut(choice.shortcut)
+                    .disabled(editors.insertion == nil)
+            }
+            Divider()
             if let searchLibrary, editors.active == nil {
                 Button("Search Documents", action: searchLibrary).keyboardShortcut("f")
             } else {
