@@ -29,16 +29,17 @@ struct MarkdownReferenceView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ghostPage()
-        .accessibilityLabel(topic.rawValue)
         .id(topic)
     }
 
     private func topicBody(_ topic: MarkdownReference) -> some View {
         VStack(alignment: .leading, spacing: GhostSpace.section) {
             Text(topic.rawValue).ghostHeading()
-            Text(topic.explanation)
-                .font(GhostType.body)
-                .foregroundStyle(GhostPalette.text)
+            ForEach(topic.paragraphs, id: \.self) { paragraph in
+                Text(verbatim: paragraph)
+                    .font(GhostType.body)
+                    .foregroundStyle(GhostPalette.text)
+            }
             ForEach(topic.examples, id: \.label) { example in
                 ReferenceExample(example: example)
                     .padding(GhostSpace.row)
