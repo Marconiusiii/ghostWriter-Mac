@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct LibrarySettingsView: View {
-    @Environment(AppSettings.self) private var settings
     @Bindable var store: DocumentStore
     @State private var choosingStorage = false
 
@@ -15,16 +14,6 @@ struct LibrarySettingsView: View {
                 Text("iCloud Drive").tag(true)
             }
             .pickerStyle(.radioGroup)
-            VStack(alignment: .leading, spacing: GhostSpace.row) {
-                Text("File List Verbosity").ghostHeading()
-                ForEach(FileListField.allCases, id: \.self) { field in
-                    Toggle(field.rawValue, isOn: Binding(
-                        get: { settings.fileListFields.contains(field) },
-                        set: { settings.setFileListField(field, visible: $0) }
-                    ))
-                    .toggleStyle(.checkbox)
-                }
-            }
             if store.working { ProgressView("Updating Library") }
             if let message = store.storageStatus {
                 Text(message).fixedSize(horizontal: false, vertical: true)

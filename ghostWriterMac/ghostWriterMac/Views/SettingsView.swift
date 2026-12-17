@@ -8,14 +8,16 @@ struct SettingsView: View {
         TabView {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
+            AccessibilitySettingsView()
+                .tabItem { Label("Accessibility", systemImage: "accessibility") }
             AppearanceSettingsView()
                 .tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
+            LibrarySettingsView(store: store)
+                .tabItem { Label("Library", systemImage: "books.vertical") }
             EditorSettingsView()
                 .tabItem { Label("Editor", systemImage: "textformat.size") }
             RenderingSettingsView()
                 .tabItem { Label("Rendering", systemImage: "doc.richtext") }
-            LibrarySettingsView(store: store)
-                .tabItem { Label("Library", systemImage: "books.vertical") }
         }
         .navigationTitle("Settings")
         .fixedSize()

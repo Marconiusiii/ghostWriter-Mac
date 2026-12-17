@@ -23,12 +23,6 @@ struct RenderingSettingsView: View {
                 .toggleStyle(.checkbox)
             Toggle("Render Sound", isOn: $settings.renderSound)
                 .toggleStyle(.checkbox)
-            Picker("Render Text Zoom", selection: $settings.renderZoom) {
-                ForEach(TextZoom.levels, id: \.self) { value in
-                    Text("\(value)%").tag(value)
-                }
-            }
-            .tint(GhostPalette.accent)
         }
         .ghostSettingsPane("Rendering")
         .alert(failure ?? "", isPresented: Binding(
