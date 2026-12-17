@@ -19,10 +19,9 @@ nonisolated struct OutlineEntry: Identifiable, Hashable {
     /// Zero-based line number, shown as context.
     let lineNumber: Int
 
-    /// Spoken as a heading at the right level, so VoiceOver's heading rotor
-    /// works inside the outline itself.
     var spokenLabel: String {
-        title.isEmpty ? "Empty heading, level \(level)" : title
+        let name = title.isEmpty ? "Empty heading" : title
+        return String(localized: "\(name), heading level \(level)")
     }
 }
 
@@ -35,72 +34,89 @@ nonisolated enum OutlineBuilder {
     /// Walks the text line by line, collecting headings. Lines inside fenced
     /// code blocks are skipped, since a "#" there is literal text rather than a
     /// heading.
-    static func build(from text: String) -> [OutlineEntry] {
+    static func build(from source: String) -> [OutlineEntry] {
+        // CRLF is one Swift Character, so normalization preserves character offsets.
+        let text = source.utf8.contains(13)
+            ? source.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            : source
         var entries: [OutlineEntry] = []
         var masked = text
         let htmlFragments = AuthoredHTML.fragments(in: text)
-        for item in htmlFragments.reversed() {
-            masked.replaceSubrange(item.range, with: item.fragment.source.map { $0 == "\n" ? "\n" : " " }.joined())
+        if !htmlFragments.isEmpty {
+            masked = ""
+            var start = text.startIndex
+            for item in htmlFragments {
+                masked += text[start..<item.range.lowerBound]
+                for character in item.fragment.source { masked.append(character == "\n" ? "\n" : " ") }
+                start = item.range.upperBound
+            }
+            masked += text[start...]
         }
         let headings = try! NSRegularExpression(pattern: "<h([1-6])(?:\\s[^>]*)?>.*?</h[1-6]\\s*>", options: [.caseInsensitive, .dotMatchesLineSeparators])
-        for item in htmlFragments where item.fragment.tag != "!--" && item.fragment.tag != "style" && item.fragment.tag != "pre" && item.fragment.tag != "code" && !AuthoredHTML.discarded.contains(item.fragment.tag) {
-            let source = item.fragment.source
-            for match in headings.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
-                guard let range = Range(match.range, in: source), let levelRange = Range(match.range(at: 1), in: source), let level = Int(source[levelRange]) else { continue }
-                let before = String(text[..<item.range.lowerBound]) + source[..<range.lowerBound]
-                entries.append(OutlineEntry(title: AuthoredHTML.nodes(String(source[range])).map(\.plainText).joined(), level: level, characterOffset: before.count, lineNumber: before.filter { $0 == "\n" }.count))
+        var last = text.startIndex
+        var characterOffset = 0
+        var lineNumber = 0
+        for item in htmlFragments {
+            let tag = item.fragment.tag
+            guard !["!--", "style", "pre", "code"].contains(tag), !AuthoredHTML.discarded.contains(tag) else { continue }
+            let html = item.fragment.source
+            for match in headings.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
+                guard let range = Range(match.range, in: html), let levelRange = Range(match.range(at: 1), in: html),
+                      let level = Int(html[levelRange]) else { continue }
+                let start = text.index(item.range.lowerBound, offsetBy: html[..<range.lowerBound].count)
+                let preceding = text[last..<start]
+                characterOffset += preceding.count
+                lineNumber += preceding.lazy.filter { $0 == "\n" }.count
+                last = start
+                let title = AuthoredHTML.nodes(String(html[range])).map(\.plainText).joined()
+                entries.append(OutlineEntry(title: title, level: level, characterOffset: characterOffset, lineNumber: lineNumber))
             }
         }
         var offset = 0
-        var insideCodeBlock = false
+        var fence: (marker: Character, length: Int)?
 
-        for (lineNumber, line) in masked.components(separatedBy: "\n").enumerated() {
+        let lines = masked.components(separatedBy: "\n")
+        var underline: Int?
+        for (lineNumber, line) in lines.enumerated() {
+            defer { offset += line.count + 1 }
+            if lineNumber == underline { continue }
             let trimmed = line.trimmingCharacters(in: .whitespaces)
 
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                insideCodeBlock.toggle()
-                offset += line.count + 1
-                continue
+            if let marker = trimmed.first, marker == "`" || marker == "~" {
+                let length = trimmed.prefix(while: { $0 == marker }).count
+                if let open = fence {
+                    if marker == open.marker, length >= open.length, trimmed.count == length { fence = nil }
+                } else if length >= 3 {
+                    fence = (marker, length)
+                }
+                if length >= 3 { continue }
             }
 
-            if !insideCodeBlock, let level = LineAnalyzer.headingLevel(trimmed) {
-                let title = String(trimmed.dropFirst(level))
+            guard fence == nil, !trimmed.isEmpty else { continue }
+            let level: Int
+            let title: String
+            if let hashes = LineAnalyzer.headingLevel(trimmed) {
+                level = hashes
+                title = String(trimmed.dropFirst(hashes))
+                    .replacingOccurrences(of: #"\s+#+$"#, with: "", options: .regularExpression)
                     .trimmingCharacters(in: .whitespaces)
-                    // Closing hashes are optional in markdown and are not part
-                    // of the title.
-                    .replacingOccurrences(of: "#+$", with: "", options: .regularExpression)
-                    .trimmingCharacters(in: .whitespaces)
-
-                entries.append(
-                    OutlineEntry(
-                        title: title,
-                        level: level,
-                        characterOffset: offset,
-                        lineNumber: lineNumber
-                    )
-                )
+            } else if trimmed.count <= 6 && trimmed.allSatisfy({ $0 == "#" }) {
+                level = trimmed.count
+                title = ""
+            } else {
+                // Match the renderer's underlined (Setext) headings.
+                guard lineNumber + 1 < lines.count else { continue }
+                let next = lines[lineNumber + 1].trimmingCharacters(in: .whitespaces)
+                guard let marker = next.first, marker == "=" || marker == "-",
+                      next.allSatisfy({ $0 == marker }), !LineAnalyzer.isHorizontalRule(trimmed),
+                      ListMarker(line: line) == nil else { continue }
+                level = marker == "=" ? 1 : 2
+                title = trimmed
+                underline = lineNumber + 1
             }
-
-            // +1 for the newline that `components(separatedBy:)` removed.
-            offset += line.count + 1
+            entries.append(OutlineEntry(title: title, level: level, characterOffset: offset, lineNumber: lineNumber))
         }
 
         return entries.sorted { $0.characterOffset < $1.characterOffset }
-    }
-
-    /// Finds the heading reached by moving from the insertion point. A heading
-    /// beginning exactly at the insertion point is the current destination, so
-    /// navigation advances past it in either direction.
-    static func destination(
-        in entries: [OutlineEntry],
-        from characterOffset: Int,
-        moving direction: HeadingNavigationDirection
-    ) -> OutlineEntry? {
-        switch direction {
-        case .next:
-            return entries.first { $0.characterOffset > characterOffset }
-        case .previous:
-            return entries.last { $0.characterOffset < characterOffset }
-        }
     }
 }

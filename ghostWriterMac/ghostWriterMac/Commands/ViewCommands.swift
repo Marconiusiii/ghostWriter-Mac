@@ -16,6 +16,16 @@ struct ViewCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Divider()
+            Button("Document Outline") { editors.insertion?.showOutline() }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+                .disabled(editors.insertion == nil)
+            Button("Next Heading") { editors.insertion?.moveHeading(.next) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                .disabled(editors.insertion == nil)
+            Button("Previous Heading") { editors.insertion?.moveHeading(.previous) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                .disabled(editors.insertion == nil)
+            Divider()
             Button(editors.splitActive ? "Hide Split View" : "Show Split View") {
                 editors.toggleSplit()
             }

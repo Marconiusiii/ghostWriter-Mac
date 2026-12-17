@@ -5,6 +5,7 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
     private let store: DocumentStore
     private let settings: AppSettings
     private let insertion: EditorInsertionController
+    private let outline = NSToolbarItem.Identifier("editor.outline")
     private let insert = NSToolbarItem.Identifier("editor.insert")
     private let render = NSToolbarItem.Identifier("editor.render")
     private let newDocument = NSToolbarItem.Identifier("editor.new")
@@ -28,11 +29,11 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [newDocument, save, insert, render, export, .flexibleSpace, .space]
+        [newDocument, save, outline, insert, render, export, .flexibleSpace, .space]
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [newDocument, .flexibleSpace, save, insert, render, export]
+        [newDocument, .flexibleSpace, save, outline, insert, render, export]
     }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
@@ -50,6 +51,9 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
             item.ghostAction("New Document", symbol: "square.and.pencil", action: #selector(create))
         case save:
             item.ghostAction("Save", symbol: "square.and.arrow.down", action: #selector(saveDocument))
+        case outline:
+            item.target = insertion
+            item.ghostAction("Outline", symbol: "list.bullet.indent", action: #selector(EditorInsertionController.showOutline))
         case render:
             item.ghostAction("Render", symbol: "doc.richtext", action: #selector(renderDocument))
         case export:

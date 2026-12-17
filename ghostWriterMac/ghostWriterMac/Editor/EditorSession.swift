@@ -4,12 +4,13 @@ import Observation
 // Resolve the current URL at the time of the action. An open file or one
 // of its parent folders may be moved while an editor sheet is visible.
 enum EditorSheet: Identifiable {
-    case document, newTab, rename, export, link, table, footnote
+    case document, newTab, rename, export, link, table, footnote, outline
     var id: Self { self }
 }
 
 @MainActor @Observable final class EditorSession: Identifiable {
     let id = UUID()
+    let headings = EditorHeadingNavigation()
     let render = RenderSession()
     let buffer: EditorDocumentBuffer
     private let positions: EditorPositionStore
@@ -91,6 +92,7 @@ enum EditorSheet: Identifiable {
     func finish() {
         autosave.cancel()
         refresh?.cancel()
+        headings.detach()
         render.closePreview()
         closed = true
         buffer.readText = nil

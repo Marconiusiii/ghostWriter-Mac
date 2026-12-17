@@ -26,11 +26,13 @@ struct MarkdownTextView: NSViewRepresentable {
         text.scrollRangeToVisible(buffer.selection)
         buffer.readText = { [weak text] in text?.string }
         text.delegate = context.coordinator
+        session.headings.attach(text)
         return scroll
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         guard let text = scroll.documentView as? NSTextView else { return }
+        coordinator.session.headings.detach()
         text.delegate = nil
         if !coordinator.session.closed {
             coordinator.session.save()
@@ -81,6 +83,7 @@ struct MarkdownTextView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let text = notification.object as? NSTextView, !session.closed else { return }
             (text.window?.windowController as? EditorWindowController)?.insertion.changed()
+            session.headings.invalidate()
             buffer.dirty = true
             buffer.selection = text.selectedRange()
             session.changed()

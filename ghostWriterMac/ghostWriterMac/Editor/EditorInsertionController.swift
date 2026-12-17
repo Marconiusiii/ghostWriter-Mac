@@ -136,10 +136,23 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         return menu
     }
 
+    @objc func showOutline() {
+        guard available else { return }
+        session.present(.outline, inRender: false)
+    }
+
+    func moveHeading(_ direction: HeadingNavigationDirection) {
+        guard available else { return }
+        session.headings.move(direction)
+    }
+
     func extend(_ context: NSMenu) {
         let insert = NSMenuItem(title: "Insert", action: nil, keyEquivalent: "")
         insert.submenu = menu()
         context.addItem(.separator())
+        let outline = NSMenuItem(title: "Document Outline", action: #selector(showOutline), keyEquivalent: "")
+        outline.target = self
+        context.addItem(outline)
         context.addItem(insert)
         if let text, text.selectedRange().length > 0 {
             for choice in InsertionSection.emphasis { context.addItem(item(choice)) }

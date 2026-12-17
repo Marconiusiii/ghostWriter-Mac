@@ -25,6 +25,7 @@ extension View {
             set: { if !$0 && render.isShowing == inRender { render.error = nil } }
         )) { Button("OK") {} }
         .sheet(item: sheet, onDismiss: {
+            session.headings.finishOutline()
             session.finishInsertionSheet()
             store.sheetDismissed(from: session)
         }) { sheet in
@@ -37,6 +38,11 @@ extension View {
                               initial: session.url.libraryTitle) { name in
                         store.relocate(session.url, parent: session.url.deletingLastPathComponent(),
                                        name: name, from: session)
+                    }
+                case .outline:
+                    OutlineView(entries: session.headings.index.entries) { position in
+                        session.headings.choose(position)
+                        session.sheet = nil
                     }
                 case .link:
                     MarkdownInsertionView(label: session.linkText, insert: session.insert)
