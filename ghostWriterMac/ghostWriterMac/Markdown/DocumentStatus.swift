@@ -24,24 +24,14 @@ nonisolated struct DocumentStatusOptions: Codable, Equatable, Sendable {
 /// column calculations count composed characters only on the current line.
 nonisolated struct DocumentStatusIndex: Sendable {
     private let source: String
-    private let lines: [(offset: Int, start: String.Index)]
+    let lines: LineNavigation
     private let levels: [Int: Int]
     private let count: FolderTextCount
 
     init(text: String, options: DocumentStatusOptions) throws {
         source = text
         count = try FolderTextCount.count(text, includeSentences: options.sentenceCount)
-        var starts = [(0, text.startIndex)]
-        var offset = 0
-        for index in text.indices {
-            let character = text[index]
-            offset += character.utf16.count
-            if character.isNewline {
-                starts.append((offset, text.index(after: index)))
-            }
-            if offset.isMultiple(of: 4096) { try Task.checkCancellation() }
-        }
-        lines = starts
+        lines = try LineNavigation(text: text)
         var headings: [Int: Int] = [:]
         if options.headingLevel {
             for entry in OutlineBuilder.build(from: text) where headings[entry.lineNumber] == nil {
@@ -53,12 +43,7 @@ nonisolated struct DocumentStatusIndex: Sendable {
 
     func status(selection: NSRange, options: DocumentStatusOptions) throws -> DocumentStatus {
         let location = min(max(0, selection.location), source.utf16.count)
-        var low = 0, high = lines.count
-        while low + 1 < high {
-            let mid = (low + high) / 2
-            if lines[mid].offset <= location { low = mid } else { high = mid }
-        }
-        let line = lines[low]
+        let line = lines.line(containing: location)
         let end = String.Index(utf16Offset: location - line.offset, in: source[line.start...])
         let column = options.lineAndColumn ? source[line.start..<end].count + 1 : 1
         var selected = FolderTextCount()
@@ -70,9 +55,9 @@ nonisolated struct DocumentStatusIndex: Sendable {
                 selected = try FolderTextCount.count(String(source[range]), includeSentences: false)
             }
         }
-        return DocumentStatus(currentLine: low + 1, currentColumn: column, lineCount: lines.count,
+        return DocumentStatus(currentLine: line.number, currentColumn: column, lineCount: lines.count,
                               wordCount: count.words, sentenceCount: count.sentences,
-                              characterCount: count.characters, headingLevel: levels[low],
+                              characterCount: count.characters, headingLevel: levels[line.number - 1],
                               selectedWordCount: selected.words, selectedCharacterCount: selected.characters)
     }
 }

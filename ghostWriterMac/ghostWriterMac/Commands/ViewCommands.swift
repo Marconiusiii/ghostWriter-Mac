@@ -40,6 +40,9 @@ struct ViewCommands: Commands {
             Button("Document Outline") { editors.insertion?.showOutline() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(editors.insertion == nil)
+            Button("Jump to Line...") { editors.insertion?.showJumpToLine() }
+                .keyboardShortcut("j", modifiers: [.command, .shift])
+                .disabled(editors.insertion == nil)
             Button("Next Heading") { editors.insertion?.moveHeading(.next) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 .disabled(editors.insertion == nil)

@@ -58,6 +58,8 @@ enum DocumentStatusChecks {
         try await Task.sleep(for: .milliseconds(400))
         try verify(announcements == [first] && status.value == second && snapshots == 1)
 
+        let visibleLines = try await status.documentLines()
+        try verify(visibleLines.count == 1 && snapshots == 1)
         // An up-to-date reading returns synchronously without another snapshot.
         status.read { announcements.append($0) }
         try verify(announcements == [first, second] && snapshots == 1)
@@ -69,6 +71,7 @@ enum DocumentStatusChecks {
         try await Task.sleep(for: .milliseconds(150))
         try verify(announcements == [first, second, first, first] && snapshots == 1)
 
+        try verify(announcements.allSatisfy { !$0.localizedCaseInsensitiveContains("Status Bar") })
         // A subsequent edit must not discard a pending request or leave the old
         // visual result eligible for the next read.
         announcements.removeAll()
@@ -93,6 +96,16 @@ enum DocumentStatusChecks {
         status.stop()
         try await Task.sleep(for: .milliseconds(100))
         try verify(announcements == [updated])
+        buffer.readText = { "First\n\n👻 Third" }
+        let hiddenLines = try await status.documentLines()
+        let thirdLine = try hiddenLines.destination(for: "3")
+        buffer.selection = NSRange(location: thirdLine, length: 0)
+        announcements.removeAll()
+        status.read { announcements.append($0) }
+        try await Task.sleep(for: .milliseconds(200))
+        try verify(announcements == ["Line 3, Column 1, 3 lines, 3 words, 14 characters"])
+        try verify(status.value.isEmpty)
+        print("Jump to Line and statistics-only status readings passed")
         print("First status read, repeated requests, selection changes, edits and cancellation passed")
         print("Status preferences, UTF-16 selections, large documents, cache reuse and hidden status reads passed")
     }

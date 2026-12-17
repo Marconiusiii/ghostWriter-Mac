@@ -36,7 +36,7 @@ extension View {
             set: { if !$0 && render.isShowing == inRender { render.error = nil } }
         )) { Button("OK") {} }
         .sheet(item: sheet, onDismiss: {
-            session.headings.finishOutline()
+            session.headings.finishNavigationSheet()
             session.finishInsertionSheet()
             store.sheetDismissed(from: session)
         }) { sheet in
@@ -53,6 +53,11 @@ extension View {
                 case .outline:
                     OutlineView(entries: session.headings.index.entries) { position in
                         session.headings.choose(position)
+                        session.sheet = nil
+                    }
+                case .jumpToLine:
+                    JumpToLineView(status: session.status) { offset in
+                        session.headings.chooseLine(at: offset)
                         session.sheet = nil
                     }
                 case .link:

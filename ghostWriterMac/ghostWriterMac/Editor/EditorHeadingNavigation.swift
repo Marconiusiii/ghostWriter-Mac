@@ -61,7 +61,7 @@ final class EditorHeadingNavigation: NSObject, NSAccessibilityCustomRotorItemSea
     private weak var text: NSTextView?
     private var cached: HeadingIndex?
     private var refresh: Task<Void, Never>?
-    private var pending: Int?
+    private var pendingOffset: Int?
     private var feedback: Task<Void, Never>?
 
     func attach(_ text: NSTextView) {
@@ -85,7 +85,7 @@ final class EditorHeadingNavigation: NSObject, NSAccessibilityCustomRotorItemSea
         refresh?.cancel()
         feedback?.cancel()
         cached = nil
-        pending = nil
+        pendingOffset = nil
         refresh = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(220))
             guard !Task.isCancelled, let source = self?.text?.string else { return }
@@ -105,13 +105,18 @@ final class EditorHeadingNavigation: NSObject, NSAccessibilityCustomRotorItemSea
     }
 
     func choose(_ position: Int) {
-        pending = position
+        guard let cached, cached.ranges.indices.contains(position) else { return }
+        pendingOffset = cached.ranges[position].location
     }
 
-    func finishOutline() {
-        guard let pending else { return }
-        self.pending = nil
-        jump(to: pending)
+    func chooseLine(at offset: Int) {
+        pendingOffset = offset
+    }
+
+    func finishNavigationSheet() {
+        guard let pendingOffset else { return }
+        self.pendingOffset = nil
+        placeCaret(at: pendingOffset)
     }
 
     func move(_ direction: HeadingNavigationDirection) {
@@ -128,8 +133,14 @@ final class EditorHeadingNavigation: NSObject, NSAccessibilityCustomRotorItemSea
     }
 
     private func jump(to position: Int) {
-        guard let text, !text.hasMarkedText(), let cached, cached.ranges.indices.contains(position) else { return }
-        let caret = NSRange(location: cached.ranges[position].location, length: 0)
+        guard let cached, cached.ranges.indices.contains(position) else { return }
+        placeCaret(at: cached.ranges[position].location)
+    }
+
+    private func placeCaret(at offset: Int) {
+        guard let text, !text.hasMarkedText(), let storage = text.textStorage,
+              (0...storage.length).contains(offset) else { return }
+        let caret = NSRange(location: offset, length: 0)
         text.setSelectedRange(caret)
         text.scrollRangeToVisible(caret)
     }

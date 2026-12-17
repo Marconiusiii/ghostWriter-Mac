@@ -2,6 +2,30 @@ import Foundation
 
 enum OutlineNavigationChecks {
     static func run() throws {
+        let empty = try LineNavigation(text: "")
+        let first = try empty.destination(for: "1")
+        try verify(empty.count == 1 && first == 0)
+        let sample = "👻 e\u{301}\r\n\r\n## Title\nLong \(String(repeating: "word ", count: 500))\rEnd\n"
+        let navigation = try LineNavigation(text: sample)
+        let expected = [0, 7, 9, 18, sample.utf16.count - 4, sample.utf16.count]
+        try verify(navigation.count == expected.count)
+        let status = try DocumentStatusIndex(text: sample, options: DocumentStatusOptions())
+        for (index, offset) in expected.enumerated() {
+            let destination = try navigation.destination(for: " \(index + 1) ")
+            try verify(destination == offset)
+            let position = try status.status(selection: NSRange(location: destination, length: 0),
+                                             options: DocumentStatusOptions())
+            try verify(position.currentLine == index + 1 && position.currentColumn == 1)
+        }
+        try verify(HeadingIndex(sample).ranges.first?.location == expected[2])
+        for invalid in ["", "0", "-1", "2.5", "7", "abc", String(repeating: "9", count: 32)] {
+            do {
+                _ = try navigation.destination(for: invalid)
+                try verify(false, "Accepted invalid line \(invalid)")
+            } catch let error as LineNavigationError {
+                try verify(error.localizedDescription.contains("6"))
+            }
+        }
         let none = HeadingIndex("Ordinary text\n```\n# Example\n```")
         try verify(none.destination(from: nil, moving: .next) == nil)
         try verify(none.message(for: nil, moving: .previous) == "No headings.")

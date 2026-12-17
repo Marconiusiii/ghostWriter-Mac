@@ -4,7 +4,7 @@ import Observation
 // Resolve the current URL at the time of the action. An open file or one
 // of its parent folders may be moved while an editor sheet is visible.
 enum EditorSheet: Identifiable {
-    case document, newTab, rename, export, link, table, footnote, outline, wordCount
+    case document, newTab, rename, export, link, table, footnote, outline, jumpToLine, wordCount
     var id: Self { self }
 }
 

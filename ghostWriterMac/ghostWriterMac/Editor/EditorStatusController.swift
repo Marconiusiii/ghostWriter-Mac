@@ -56,6 +56,16 @@ import Observation
         return work
     }
 
+    func documentLines() async throws -> LineNavigation {
+        if let index { return try await index.value.lines }
+        // With the bar hidden, only compute line starts, never statistics.
+        let source = buffer.readText?() ?? buffer.text
+        let work = Task.detached(priority: .userInitiated) { try LineNavigation(text: source) }
+        return try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: { work.cancel() }
+    }
+
     func read(_ announce: @escaping @MainActor (String) -> Void) {
         let selection = buffer.selection
         if visible && displayedSelection == selection {

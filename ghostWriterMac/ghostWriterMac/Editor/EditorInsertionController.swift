@@ -141,6 +141,11 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         session.present(.outline, inRender: false)
     }
 
+    @objc func showJumpToLine() {
+        guard available else { return }
+        session.present(.jumpToLine, inRender: false)
+    }
+
     func moveHeading(_ direction: HeadingNavigationDirection) {
         guard available else { return }
         session.headings.move(direction)
@@ -153,6 +158,9 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         let outline = NSMenuItem(title: "Document Outline", action: #selector(showOutline), keyEquivalent: "")
         outline.target = self
         context.addItem(outline)
+        let jump = NSMenuItem(title: "Jump to Line...", action: #selector(showJumpToLine), keyEquivalent: "")
+        jump.target = self
+        context.addItem(jump)
         context.addItem(insert)
         if let text, text.selectedRange().length > 0 {
             for choice in InsertionSection.emphasis { context.addItem(item(choice)) }
