@@ -124,6 +124,14 @@ import Observation
         renderFocused = editor.renderFocused
     }
 
+    var renderSearch: RenderSurface? {
+        guard renderFocused, let active, active.sheet == nil else { return nil }
+        if renderActive {
+            return previews.first { $0.session === active }?.currentSurface
+        }
+        return controller(for: active)?.splitDocument?.surface
+    }
+
     func focusRender() {
         guard let active, active.sheet == nil else { return }
         controller(for: active)?.focusRender()

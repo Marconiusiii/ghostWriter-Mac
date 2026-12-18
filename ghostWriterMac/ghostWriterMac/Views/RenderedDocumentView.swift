@@ -1,15 +1,84 @@
 import SwiftUI
 import WebKit
 
-final class RenderSurface {
+@Observable final class RenderSurface {
     weak var web: WKWebView?
     var followSelection: (() -> Void)?
     var focusOnLoad = false
+
+    var showFind = false
+    var noMatches = false
+    private(set) var query = ""
+    private var pendingSearch = false
+    private var backwards = false
+
+    func find(_ action: NSTextFinder.Action) {
+        guard let web, web.window?.isKeyWindow == true, web.window?.attachedSheet == nil else { return }
+        switch action {
+        case .setSearchString:
+            web.callAsyncJavaScript("return window.getSelection().toString()", arguments: [:],
+                                    in: nil, in: .defaultClient) { [weak self] result in
+                if case .success(let selected as String) = result, !selected.isEmpty {
+                    self?.query = selected
+                }
+            }
+        case .showFindInterface, .nextMatch, .previousMatch:
+            backwards = action == .previousMatch
+            if action == .showFindInterface || query.isEmpty {
+                showFind = true
+            } else {
+                search()
+            }
+        default: break
+        }
+    }
+
+    func submitFind(_ text: String) {
+        query = text
+        pendingSearch = true
+        showFind = false
+    }
+
+    func finishFind() {
+        guard pendingSearch else { return }
+        pendingSearch = false
+        search()
+    }
+
+    private func search() {
+        let configuration = WKFindConfiguration()
+        configuration.backwards = backwards
+        configuration.wraps = true
+        web?.find(query, configuration: configuration) { [weak self] result in
+            self?.noMatches = !result.matchFound
+        }
+    }
 
     func focus() {
         guard let web, let window = web.window, window.isKeyWindow,
               window.attachedSheet == nil, web.acceptsFirstResponder else { return }
         window.makeFirstResponder(web)
+    }
+}
+
+struct RenderFindSheet: View {
+    let surface: RenderSurface
+    @State private var query: String
+
+    init(surface: RenderSurface) {
+        self.surface = surface
+        _query = State(initialValue: surface.query)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: GhostSpace.section) {
+            Text("Find in Render View").ghostHeading()
+            LabeledContent("Find") {
+                TextField("Find", text: $query, prompt: Text("")).labelsHidden().ghostField()
+            }
+            SheetButtons(action: "Find", enabled: !query.isEmpty) { surface.submitFind(query) }
+        }
+        .ghostSheet("Find in Render View")
     }
 }
 

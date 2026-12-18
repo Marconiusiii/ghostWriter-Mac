@@ -27,7 +27,7 @@ nonisolated enum HTMLTemplate {
         baseStyle: HTMLExportStyle = .ghostWriter
     ) -> String {
         let authored = HTMLPresentation.extractStyles(body)
-        let body = authored.body
+        let body = keyboardTables(authored.body, style: baseStyle)
         let content = body.isEmpty
             ? "<p class=\"empty-state\">This document is empty.</p>"
             : body
@@ -51,10 +51,17 @@ nonisolated enum HTMLTemplate {
         """
     }
 
+    private static func keyboardTables(_ html: String, style: HTMLExportStyle) -> String {
+        guard style == .ghostWriter || style == .standard else { return html }
+        // Focus the table itself so WebKit scrolls its parent with the arrow keys.
+        return html.replacingOccurrences(of: "<div class=\"table-scroll\"><table>",
+                                         with: "<div class=\"table-scroll\"><table tabindex=\"0\">")
+    }
+
     private static func previewStyle(_ style: HTMLExportStyle, size: CGFloat) -> String {
         switch style {
         case .none: return ""
-        case .ghostWriter: return "<style>" + stylesheet(baseFontPointSize: size) + noteLinkStyles + "</style>"
+        case .ghostWriter: return "<style>" + stylesheet(baseFontPointSize: size) + builtInAccessibility + noteLinkStyles + "</style>"
         case .standard:
             let base = String(format: "%.1f", max(12, size))
             return "<style>" + exportStylesheet(for: style) + "\nhtml { font-size: \(base)px; }</style>"
@@ -73,11 +80,8 @@ nonisolated enum HTMLTemplate {
     ) -> String {
         if output == .contentOnly { return body }
         let authored = HTMLPresentation.extractStyles(body)
-        let body = authored.body
-        let exportBody = style == .ghostWriter
-            ? body.replacingOccurrences(of: "<div class=\"table-scroll\">", with: "<div class=\"table-scroll\" tabindex=\"0\">")
-            : body
-        let content = body.isEmpty
+        let exportBody = keyboardTables(authored.body, style: style)
+        let content = exportBody.isEmpty
             ? "<p class=\"empty-state\">This document is empty.</p>"
             : exportBody
 
@@ -99,6 +103,40 @@ nonisolated enum HTMLTemplate {
         </html>
         """
     }
+
+    // Retain native list markers for WebKit list navigation. Only the visual
+    // marker is hidden on tasks that already have a drawn checkbox.
+    private static let builtInAccessibility = """
+    ul.contains-task-list > li.task-list-item::marker { color: transparent; }
+    pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    /* Keep the focus ring around the visible part of a wide table. */
+    @supports selector(:has(> table:focus-visible)) {
+      .table-scroll:has(> table:focus-visible) { outline: 3px solid currentColor; outline-offset: 1px; }
+      .table-scroll > table:focus-visible { outline: none; }
+    }
+
+    @media screen and (forced-colors: none) and (prefers-contrast: more) {
+      :root {
+        --page-bg: #fff; --page-background: #fff;
+        --text: #000; --text-color: #000;
+        --accent: #000; --heading-color: #000;
+        --muted: #000; --secondary-text-color: #000;
+        --border: #000; --border-color: #000;
+        --link: #00336b; --link-color: #00336b;
+      }
+      a { text-decoration: underline; }
+    }
+    @media screen and (forced-colors: none) and (prefers-contrast: more) and (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: #000; --page-background: #000;
+        --text: #fff; --text-color: #fff;
+        --accent: #fff; --heading-color: #fff;
+        --muted: #fff; --secondary-text-color: #fff;
+        --border: #fff; --border-color: #fff;
+        --link: #bde1ff; --link-color: #bde1ff;
+      }
+    }
+    """
 
     static let noteLinkStyles = """
     .note-link-prefix {
@@ -129,7 +167,7 @@ nonisolated enum HTMLTemplate {
           --panel-bg: #fffaf3;
           --accent: #23433a;
           --accent-soft: #d7e4dd;
-          --border: #8b7f70;
+          --border: #827666;
           --text: #1f1b18;
           --muted: #534a42;
           --code-bg: #ece4d6;
@@ -142,7 +180,7 @@ nonisolated enum HTMLTemplate {
             --panel-bg: #1c1816;
             --accent: #b7d7c9;
             --accent-soft: #2b342f;
-            --border: #6f665d;
+            --border: #96897c;
             --text: #f2ebe1;
             --muted: #d1c4b8;
             --code-bg: #312926;
@@ -249,8 +287,6 @@ nonisolated enum HTMLTemplate {
         .align-trailing { text-align: right; }
         .image-fallback { font-style: italic; }
 
-        ul.contains-task-list { list-style: none; padding-left: 1.2em; }
-        li.task-list-item { margin-left: -1.2em; }
         .task-indicator {
           box-sizing: border-box;
           display: inline-block;
@@ -298,7 +334,7 @@ nonisolated enum HTMLTemplate {
     static func exportStylesheet(for style: HTMLExportStyle) -> String {
         if case .custom(let css) = style { return css }
         guard style != .none else { return "" }
-        return (style == .ghostWriter ? ghostWriterExportStylesheet : exportStylesheet) + "\n" + noteLinkStyles
+        return (style == .ghostWriter ? ghostWriterExportStylesheet : exportStylesheet) + "\n" + builtInAccessibility + noteLinkStyles
     }
 
     private static let ghostWriterExportStylesheet = """
@@ -510,15 +546,6 @@ nonisolated enum HTMLTemplate {
 
     .image-fallback {
     \tfont-style: italic;
-    }
-
-    ul.contains-task-list {
-    \tlist-style: none;
-    \tpadding-left: 1.2em;
-    }
-
-    li.task-list-item {
-    \tmargin-left: -1.2em;
     }
 
     .task-indicator {
@@ -733,15 +760,6 @@ nonisolated enum HTMLTemplate {
 
     .image-fallback {
     \tfont-style: italic;
-    }
-
-    ul.contains-task-list {
-    \tlist-style: none;
-    \tpadding-left: 1.2em;
-    }
-
-    li.task-list-item {
-    \tmargin-left: -1.2em;
     }
 
     .task-indicator {

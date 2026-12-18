@@ -20,6 +20,11 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
         super.init()
     }
 
+    // Menu-only items have no action for AppKit to validate.
+    func updateInsert(in toolbar: NSToolbar?) {
+        toolbar?.items.first { $0.itemIdentifier == insert }?.isEnabled = insertion.editorFocused
+    }
+
     func makeToolbar() -> NSToolbar {
         let toolbar = NSToolbar(identifier: "Editor Toolbar")
         toolbar.delegate = self
@@ -41,6 +46,8 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
         if id == insert {
             let item = NSMenuToolbarItem(itemIdentifier: id)
             item.ghostLabel("Insert", symbol: "plus.circle")
+            item.autovalidates = false
+            item.isEnabled = insertion.editorFocused
             item.menu = insertion.menu()
             return item
         }

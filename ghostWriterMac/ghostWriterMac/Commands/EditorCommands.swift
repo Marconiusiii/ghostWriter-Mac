@@ -37,12 +37,17 @@ struct EditorCommands: Commands {
                     Button("Use Selection for Find") { find(.setSearchString) }
                         .keyboardShortcut("e", modifiers: [.command, .control])
                 }
-                .disabled(editors.active == nil || editors.active?.sheet != nil)
+                .disabled(editors.active == nil || editors.active?.sheet != nil ||
+                          (editors.renderFocused && editors.renderSearch?.web == nil))
             }
         }
     }
 
     private func find(_ action: NSTextFinder.Action) {
+        if editors.renderFocused {
+            editors.renderSearch?.find(action)
+            return
+        }
         let item = NSMenuItem()
         item.tag = Int(action.rawValue)
         NSApp.sendAction(#selector(NSTextView.performTextFinderAction(_:)), to: nil, from: item)

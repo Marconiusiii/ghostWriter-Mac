@@ -20,7 +20,7 @@ struct AccessibilitySettingsView: View {
                 }
                 .tint(GhostPalette.accent)
             }
-            DisclosureGroup {
+            DisclosureGroup("File List Verbosity") {
                 VStack(alignment: .leading, spacing: GhostSpace.row) {
                     ForEach(FileListField.allCases, id: \.self) { field in
                         Toggle(field.rawValue, isOn: Binding(
@@ -30,8 +30,7 @@ struct AccessibilitySettingsView: View {
                         .toggleStyle(.checkbox)
                     }
                 }
-            } label: {
-                Text("File List Verbosity").ghostHeading()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .ghostSettingsPane("Accessibility")

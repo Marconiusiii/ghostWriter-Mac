@@ -24,6 +24,7 @@ struct DocumentListView: View {
                 HStack {
                     TextField("Search Documents", text: $store.search)
                         .ghostField()
+                        .accessibilityLabel("Search Documents")
                         .focused($focus, equals: .search)
                         .autocorrectionDisabled()
                     if !store.search.isEmpty {

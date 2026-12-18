@@ -1,6 +1,6 @@
 import AppKit
 
-final class EditorInsertionController: NSObject, NSMenuItemValidation {
+final class EditorInsertionController: NSObject, NSMenuItemValidation, NSToolbarItemValidation {
     private weak var text: NSTextView?
     private let session: EditorSession
     private let settings: AppSettings
@@ -106,6 +106,8 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation {
         }
         return true
     }
+
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool { available }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { available }
 

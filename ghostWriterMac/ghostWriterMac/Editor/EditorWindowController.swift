@@ -80,6 +80,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     func responderChanged() {
         manager?.paneChanged(self)
+        tools.updateInsert(in: window?.toolbar)
+        window?.toolbar?.validateVisibleItems()
     }
 
     init(session: EditorSession, manager: EditorWindowManager) {
@@ -175,6 +177,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidBecomeKey(_ notification: Notification) {
         window?.labelNativeToolbar("Editor")
+        tools.updateInsert(in: window?.toolbar)
         manager?.activated(self)
         if let sharedDivider {
             layout.applyDividerFraction(sharedDivider)

@@ -9,6 +9,7 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
     private var selection: NSKeyValueObservation?
     private var documents: [UUID: RenderDocument] = [:]
     private weak var mountedView: NSView?
+    var currentSurface: RenderSurface? { documents[session.id]?.surface }
 
     init(editor: EditorWindowController, manager: EditorWindowManager) {
         session = editor.session
@@ -171,10 +172,17 @@ private struct RenderWindowContent: View {
     let surface: RenderSurface
 
     var body: some View {
+        @Bindable var surface = surface
         let style = store.metadata.details(for: session.url).style ?? settings.defaultStyle
         if let page = session.render.page {
             RenderedDocumentView(page: page, zoom: settings.renderZoom, surface: surface)
                 .documentPresentation(session, store: store, inRender: true)
+                .sheet(isPresented: $surface.showFind, onDismiss: surface.finishFind) {
+                    RenderFindSheet(surface: surface)
+                }
+                .alert("No matches found.", isPresented: $surface.noMatches) {
+                    Button("OK") {}
+                }
                 .onChange(of: settings.liveRendering) { _, enabled in
                     guard session.render.attached else { return }
                     if enabled {
