@@ -61,7 +61,11 @@ During authorized review, check the Library and multiple editors together, inclu
 
 ## Settings and headings
 
-Start each Settings tab with its own ghostHeading inside the tab content below the native Settings toolbar. Use ghostHeading for every authored heading. Its only heading semantic is .accessibilityAddTraits(.isHeader). Never use .accessibilityHeading(_:) or rely on typography alone. Keep controls individually navigable and panes free of scroll areas.
+Use ghostSettingsPane to provide one main heading below the native toolbar in each tab. Add section headings only for related sets of controls. Give individual controls direct native labels. Avoid consecutive headings that repeat the same information. Use ghostHeading for every authored heading. Its only heading semantic is .accessibilityAddTraits(.isHeader). Never use .accessibilityHeading(_:) or rely on typography alone.
+
+- Use native pop-up buttons for mutually exclusive choices, checkboxes for independent preferences and DisclosureGroup for expandable sets of related options.
+- Keep controls individually navigable and preserve native keyboard behavior. Use layout stacks and spacing for visual organization without adding accessibility groups.
+- Keep Settings panes free of scroll areas. Use title case for control labels, GhostSpace for row and section spacing, and the shared Settings colors and control styles.
 
 Keep the native File menu Close command available in Settings, the Library, editor windows and tabs. Add document actions after the standard save group.
 

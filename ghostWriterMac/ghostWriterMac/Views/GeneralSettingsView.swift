@@ -5,11 +5,11 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        Picker("Open documents in", selection: $settings.documentOpening) {
-            Text("New windows").tag(DocumentOpeningPreference.windows)
+        Picker("Open Documents In", selection: $settings.documentOpening) {
+            Text("New Windows").tag(DocumentOpeningPreference.windows)
             Text("Tabs").tag(DocumentOpeningPreference.tabs)
         }
-        .pickerStyle(.radioGroup)
+        .pickerStyle(.menu)
         .ghostSettingsPane("General")
     }
 }

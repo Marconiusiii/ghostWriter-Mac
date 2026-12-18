@@ -7,16 +7,12 @@ struct AppearanceSettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         VStack(alignment: .leading, spacing: GhostSpace.section) {
-            VStack(alignment: .leading, spacing: GhostSpace.row) {
-                Text("Application Appearance").ghostHeading()
-                Picker("Application Appearance", selection: $settings.appearance) {
-                    ForEach(AppearanceMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
+            Picker("Color Scheme", selection: $settings.appearance) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
                 }
-                .pickerStyle(.radioGroup)
-                .labelsHidden()
             }
+            .pickerStyle(.menu)
             VStack(alignment: .leading, spacing: GhostSpace.row) {
                 Text("Editor Colors").ghostHeading()
                 EditorPalettePicker(dark: false, palette: $settings.editorAppearance.light)

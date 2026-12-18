@@ -6,14 +6,14 @@ struct LibrarySettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: GhostSpace.section) {
-            Picker("Document storage", selection: Binding(
+            Picker("Document Storage", selection: Binding(
                 get: { store.storage.cloud },
                 set: { if $0 != store.storage.cloud { choosingStorage = true } }
             )) {
                 Text("On My Mac").tag(false)
                 Text("iCloud Drive").tag(true)
             }
-            .pickerStyle(.radioGroup)
+            .pickerStyle(.menu)
             if store.working { ProgressView("Updating Library") }
             if let message = store.storageStatus {
                 Text(message).fixedSize(horizontal: false, vertical: true)

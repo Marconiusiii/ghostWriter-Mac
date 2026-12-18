@@ -18,19 +18,20 @@ struct AccessibilitySettingsView: View {
                         Text(level.rawValue).tag(level)
                     }
                 }
+                .pickerStyle(.menu)
                 .tint(GhostPalette.accent)
-            }
-            DisclosureGroup("File List Verbosity") {
-                VStack(alignment: .leading, spacing: GhostSpace.row) {
-                    ForEach(FileListField.allCases, id: \.self) { field in
-                        Toggle(field.rawValue, isOn: Binding(
-                            get: { settings.fileListFields.contains(field) },
-                            set: { settings.setFileListField(field, visible: $0) }
-                        ))
-                        .toggleStyle(.checkbox)
+                DisclosureGroup("File List Verbosity") {
+                    VStack(alignment: .leading, spacing: GhostSpace.row) {
+                        ForEach(FileListField.allCases, id: \.self) { field in
+                            Toggle(field.rawValue, isOn: Binding(
+                                get: { settings.fileListFields.contains(field) },
+                                set: { settings.setFileListField(field, visible: $0) }
+                            ))
+                            .toggleStyle(.checkbox)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .ghostSettingsPane("Accessibility")
@@ -42,6 +43,7 @@ struct AccessibilitySettingsView: View {
                 Text("\(value)%").tag(value)
             }
         }
+        .pickerStyle(.menu)
         .tint(GhostPalette.accent)
     }
 }

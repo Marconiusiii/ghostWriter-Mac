@@ -13,9 +13,10 @@ struct EditorSettingsView: View {
                     Text(unit.label).tag(unit)
                 }
             }
+            .pickerStyle(.menu)
             .tint(GhostPalette.accent)
             VStack(alignment: .leading, spacing: GhostSpace.row) {
-                Text("Editor Status").ghostHeading()
+                Text("Status Bar").ghostHeading()
                 Toggle("Show Status Bar", isOn: $settings.statusBarEnabled)
                 DisclosureGroup("Customize Status Bar") {
                     VStack(alignment: .leading, spacing: GhostSpace.row) {
