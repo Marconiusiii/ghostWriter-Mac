@@ -1,5 +1,13 @@
 # ghostWriter Markdown for Mac design system
 
+## Indentation and generated documents
+
+Use literal tabs for source indentation, including Swift, shell scripts, embedded JavaScript and built-in CSS. Use one tab per level. Preserve significant whitespace in string literals, regular expressions and test data.
+
+Use conservative tab indentation for generated documents. Keep inline HTML together and indent generated blocks at their boundaries. Preserve whitespace inside code, authored HTML and custom stylesheets. The generated table of contents starts with a plain-text summary followed by a separate h2 inside details. Both use the same localized title.
+
+Use tabs for generated plain text nesting, code offsets and Markdown continuation lines. Preserve spaces between table columns and Markdown hard breaks. Markdown copies preserve the original bytes. Editor indentation commands honor the writer's selected indentation preference.
+
 ## Applying the theme
 
 Apply ghostTheme to each scene root with the same AppSettings instance. Appearance defaults to Same as System. Light Mode and Dark Mode override the application appearance and the SwiftUI presentation. The editor uses dynamic AppKit colors from the same catalog. A change in appearance or text zoom must never edit Markdown or change exported typography.

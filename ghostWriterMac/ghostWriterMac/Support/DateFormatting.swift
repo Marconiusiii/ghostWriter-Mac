@@ -11,28 +11,28 @@
 import Foundation
 
 enum DateFormatting {
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
+	private static let relativeFormatter: RelativeDateTimeFormatter = {
+		let formatter = RelativeDateTimeFormatter()
+		formatter.unitsStyle = .abbreviated
+		formatter.dateTimeStyle = .named
+		return formatter
+	}()
 
-    /// Compact display form, relative for recent dates ("Yesterday") and
-    /// numeric for older ones.
-    static func short(_ date: Date) -> String {
-        // Within the last week a relative description is more useful than a
-        // date; beyond that an absolute date is clearer.
-        if let days = Calendar.current.dateComponents([.day], from: date, to: .now).day,
-           days < 7, days >= 0 {
-            return relativeFormatter.localizedString(for: date, relativeTo: .now)
-        }
+	/// Compact display form, relative for recent dates ("Yesterday") and
+	/// numeric for older ones.
+	static func short(_ date: Date) -> String {
+		// Within the last week a relative description is more useful than a
+		// date; beyond that an absolute date is clearer.
+		if let days = Calendar.current.dateComponents([.day], from: date, to: .now).day,
+			days < 7, days >= 0 {
+			return relativeFormatter.localizedString(for: date, relativeTo: .now)
+		}
 
-        return date.formatted(date: .abbreviated, time: .omitted)
-    }
+		return date.formatted(date: .abbreviated, time: .omitted)
+	}
 
-    /// Fuller phrasing for VoiceOver, e.g. "27 July 2026 at 4:15 PM".
-    static func spoken(_ date: Date) -> String {
-        date.formatted(date: .long, time: .shortened)
-    }
+	/// Fuller phrasing for VoiceOver, e.g. "27 July 2026 at 4:15 PM".
+	static func spoken(_ date: Date) -> String {
+		date.formatted(date: .long, time: .shortened)
+	}
 }

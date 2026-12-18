@@ -1,75 +1,76 @@
 import Foundation
 
 nonisolated struct DocumentExporter: Sendable {
-    var format = DocumentExportFormat.markdown
-    var separator = ThematicSeparator.none
-    var output = HTMLExportOutput.completeDocument
-    var style = DocumentStyle.ghostWriter
-    var includesTableOfContents = false
+	var format = DocumentExportFormat.markdown
+	var separator = ThematicSeparator.none
+	var output = HTMLExportOutput.completeDocument
+	var style = DocumentStyle.ghostWriter
+	var includesTableOfContents = false
 
-    enum Failure: LocalizedError {
-        case sameFile, unreadable(String), invalidText(String), write(String)
+	enum Failure: LocalizedError {
+		case sameFile, unreadable(String), invalidText(String), write(String)
 
-        var errorDescription: String? {
-            switch self {
-            case .sameFile:
-                "Choose a different name or location for the exported file."
-            case .unreadable(let name):
-                "Could not read \(name). Check that the file is available and you have permission to open it."
-            case .invalidText(let name):
-                "Could not read \(name) as text. Save the document as UTF-8 and export again."
-            case .write(let name):
-                "Could not save \(name). Check available space or choose another location."
-            }
-        }
-    }
+		var errorDescription: String? {
+			switch self {
+			case .sameFile:
+				"Choose a different name or location for the exported file."
+			case .unreadable(let name):
+				"Could not read \(name). Check that the file is available and you have permission to open it."
+			case .invalidText(let name):
+				"Could not read \(name) as text. Save the document as UTF-8 and export again."
+			case .write(let name):
+				"Could not save \(name). Check available space or choose another location."
+			}
+		}
+	}
 
-    func write(source: URL, to destination: URL, language: String) throws {
-        guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath() else {
-            throw Failure.sameFile
-        }
-        let data: Data
-        do {
-            data = try CoordinatedFileAccess.read(source)
-        } catch let error as DocumentAvailability {
-            throw error
-        } catch {
-            throw Failure.unreadable(source.lastPathComponent)
-        }
+	func write(source: URL, to destination: URL, language: String) throws {
+		guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath() else {
+			throw Failure.sameFile
+		}
+		let data: Data
+		do {
+			data = try CoordinatedFileAccess.read(source)
+		} catch let error as DocumentAvailability {
+			throw error
+		} catch {
+			throw Failure.unreadable(source.lastPathComponent)
+		}
 
-        let result = try convert(data, source: source, language: language)
-        do {
-            try result.write(to: destination, options: .atomic)
-        } catch {
-            throw Failure.write(destination.lastPathComponent)
-        }
-    }
+		let result = try convert(data, source: source, language: language)
+		do {
+			try result.write(to: destination, options: .atomic)
+		} catch {
+			throw Failure.write(destination.lastPathComponent)
+		}
+	}
 
-    private func convert(_ data: Data, source: URL, language: String) throws -> Data {
-        if format == .markdown { return data }
-        guard var markdown = String(data: data, encoding: .utf8) else {
-            throw Failure.invalidText(source.lastPathComponent)
-        }
-        if markdown.first == "\u{feff}" { markdown.removeFirst() }
-        // The shared parser splits on LF. Keep the original bytes for Markdown copies.
-        if data.contains(13) {
-            markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
-                .replacingOccurrences(of: "\r", with: "\n")
-        }
-        let title = source.deletingPathExtension().lastPathComponent
-        if format == .plainText {
-            return Data(PlainTextWriter.write(title: title, markdown: markdown, thematicSeparator: separator).utf8)
-        }
+	private func convert(_ data: Data, source: URL, language: String) throws -> Data {
+		if format == .markdown { return data }
+		guard var markdown = String(data: data, encoding: .utf8) else {
+			throw Failure.invalidText(source.lastPathComponent)
+		}
+		if markdown.first == "\u{feff}" { markdown.removeFirst() }
+		// The shared parser splits on LF. Keep the original bytes for Markdown copies.
+		if data.contains(13) {
+			markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
+				.replacingOccurrences(of: "\r", with: "\n")
+		}
+		let title = source.deletingPathExtension().lastPathComponent
+		if format == .plainText {
+			return Data(PlainTextWriter.write(title: title, markdown: markdown, thematicSeparator: separator).utf8)
+		}
 
-        // A fragment has no document head and needs no access to a CSS file.
-        var selectedStyle = style
-        let css: HTMLExportStyle = output == .contentOnly ? .none : try selectedStyle.resolve()
-        let body = MarkdownRenderer.html(
-            from: markdown, title: title, sourceDirectory: source.deletingLastPathComponent(),
-            embedLocalImages: true, includesTableOfContents: includesTableOfContents, identifiesHeadings: true
-        )
-        let html = HTMLTemplate.exportDocument(title: title, language: DocumentLanguage.resolvedTag(language),
-                                               style: css, output: output, body: body)
-        return Data(html.utf8)
-    }
+		// A fragment has no document head and needs no access to a CSS file.
+		var selectedStyle = style
+		let css: HTMLExportStyle = output == .contentOnly ? .none : try selectedStyle.resolve()
+		let body = MarkdownRenderer.html(
+			from: markdown, title: title, sourceDirectory: source.deletingLastPathComponent(),
+			embedLocalImages: true, includesTableOfContents: includesTableOfContents, identifiesHeadings: true,
+			export: output
+		)
+		let html = HTMLTemplate.exportDocument(title: title, language: DocumentLanguage.resolvedTag(language),
+												style: css, output: output, body: body)
+		return Data(html.utf8)
+	}
 }

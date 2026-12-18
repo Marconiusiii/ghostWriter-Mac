@@ -1,148 +1,148 @@
 import SwiftUI
 
 enum FileListField: String, CaseIterable {
-    case creation = "Creation Dates"
-    case modified = "Modified Dates"
-    case compilation = "Compilation Status"
-    case pinned = "Pinned Status"
-    case cloud = "iCloud Status"
-    case folder = "Folder"
-    case size = "File Size"
-    case language = "Document Language"
-    case opened = "Last Opened"
+	case creation = "Creation Dates"
+	case modified = "Modified Dates"
+	case compilation = "Compilation Status"
+	case pinned = "Pinned Status"
+	case cloud = "iCloud Status"
+	case folder = "Folder"
+	case size = "File Size"
+	case language = "Document Language"
+	case opened = "Last Opened"
 }
 
 enum EditorVerbosity: String, CaseIterable {
-    case off = "Off"
-    case light = "Light"
-    case full = "Full"
+	case off = "Off"
+	case light = "Light"
+	case full = "Full"
 }
 
 enum IndentUnit: String, CaseIterable, Identifiable {
-    case tab
-    case twoSpaces
-    case fourSpaces
+	case tab
+	case twoSpaces
+	case fourSpaces
 
-    var id: String { rawValue }
+	var id: String { rawValue }
 
-    var label: String {
-        switch self {
-        case .tab: return String(localized: "Tabs")
-        case .twoSpaces: return String(localized: "Two Spaces")
-        case .fourSpaces: return String(localized: "Four Spaces")
-        }
-    }
+	var label: String {
+		switch self {
+		case .tab: return String(localized: "Tabs")
+		case .twoSpaces: return String(localized: "Two Spaces")
+		case .fourSpaces: return String(localized: "Four Spaces")
+		}
+	}
 
-    /// The literal text inserted for one level of indentation.
-    var string: String {
-        switch self {
-        case .tab: return "\t"
-        case .twoSpaces: return "  "
-        case .fourSpaces: return "    "
-        }
-    }
+	/// The literal text inserted for one level of indentation.
+	var string: String {
+		switch self {
+		case .tab: return "\t"
+		case .twoSpaces: return "  "
+		case .fourSpaces: return "    "
+		}
+	}
 }
 
 enum RenderLocation: String {
-    case window, split
+	case window, split
 }
 
 @Observable final class AppSettings {
-    private(set) var fileListFields: Set<FileListField>
+	private(set) var fileListFields: Set<FileListField>
 
-    func setFileListField(_ field: FileListField, visible: Bool) {
-        if visible { fileListFields.insert(field) }
-        else { fileListFields.remove(field) }
-        defaults.set(fileListFields.map(\.rawValue), forKey: "fileListFields")
-    }
+	func setFileListField(_ field: FileListField, visible: Bool) {
+		if visible { fileListFields.insert(field) }
+		else { fileListFields.remove(field) }
+		defaults.set(fileListFields.map(\.rawValue), forKey: "fileListFields")
+	}
 
-    var statusBarEnabled: Bool {
-        didSet { defaults.set(statusBarEnabled, forKey: "statusBarEnabled") }
-    }
-    var statusOptions: DocumentStatusOptions {
-        didSet {
-            if let data = try? PropertyListEncoder().encode(statusOptions) {
-                defaults.set(data, forKey: "statusOptions")
-            }
-        }
-    }
-    var editorVerbosity: EditorVerbosity {
-        didSet { defaults.set(editorVerbosity.rawValue, forKey: "editorVerbosity") }
-    }
-    var automaticLists: Bool {
-        didSet { defaults.set(automaticLists, forKey: "automaticLists") }
-    }
-    var indentUnit: IndentUnit {
-        didSet { defaults.set(indentUnit.rawValue, forKey: "indentUnit") }
-    }
-    var documentOpening: DocumentOpeningPreference {
-        didSet { defaults.set(documentOpening.rawValue, forKey: "documentOpening") }
-    }
-    var editorAppearance: EditorAppearance {
-        didSet {
-            if let data = try? PropertyListEncoder().encode(editorAppearance) {
-                defaults.set(data, forKey: "editorAppearance")
-            }
-        }
-    }
-    var appearance: AppearanceMode {
-        didSet {
-            defaults.set(appearance.rawValue, forKey: "appearance")
-            appearance.apply()
-        }
-    }
-    var defaultStyle: DocumentStyle {
-        didSet {
-            if let data = try? PropertyListEncoder().encode(defaultStyle) {
-                defaults.set(data, forKey: "defaultDocumentStyle")
-            }
-        }
-    }
-    var renderLocation: RenderLocation {
-        didSet { defaults.set(renderLocation.rawValue, forKey: "renderLocation") }
-    }
-    var liveRendering: Bool {
-        didSet { defaults.set(liveRendering, forKey: "liveRendering") }
-    }
-    var renderSound: Bool {
-        didSet { defaults.set(renderSound, forKey: "renderSound") }
-    }
-    var renderZoom: Int {
-        didSet { defaults.set(renderZoom, forKey: "renderZoom") }
-    }
-    var zoom: Int {
-        didSet { defaults.set(zoom, forKey: "textZoom") }
-    }
-    private let defaults: UserDefaults
+	var statusBarEnabled: Bool {
+		didSet { defaults.set(statusBarEnabled, forKey: "statusBarEnabled") }
+	}
+	var statusOptions: DocumentStatusOptions {
+		didSet {
+			if let data = try? PropertyListEncoder().encode(statusOptions) {
+				defaults.set(data, forKey: "statusOptions")
+			}
+		}
+	}
+	var editorVerbosity: EditorVerbosity {
+		didSet { defaults.set(editorVerbosity.rawValue, forKey: "editorVerbosity") }
+	}
+	var automaticLists: Bool {
+		didSet { defaults.set(automaticLists, forKey: "automaticLists") }
+	}
+	var indentUnit: IndentUnit {
+		didSet { defaults.set(indentUnit.rawValue, forKey: "indentUnit") }
+	}
+	var documentOpening: DocumentOpeningPreference {
+		didSet { defaults.set(documentOpening.rawValue, forKey: "documentOpening") }
+	}
+	var editorAppearance: EditorAppearance {
+		didSet {
+			if let data = try? PropertyListEncoder().encode(editorAppearance) {
+				defaults.set(data, forKey: "editorAppearance")
+			}
+		}
+	}
+	var appearance: AppearanceMode {
+		didSet {
+			defaults.set(appearance.rawValue, forKey: "appearance")
+			appearance.apply()
+		}
+	}
+	var defaultStyle: DocumentStyle {
+		didSet {
+			if let data = try? PropertyListEncoder().encode(defaultStyle) {
+				defaults.set(data, forKey: "defaultDocumentStyle")
+			}
+		}
+	}
+	var renderLocation: RenderLocation {
+		didSet { defaults.set(renderLocation.rawValue, forKey: "renderLocation") }
+	}
+	var liveRendering: Bool {
+		didSet { defaults.set(liveRendering, forKey: "liveRendering") }
+	}
+	var renderSound: Bool {
+		didSet { defaults.set(renderSound, forKey: "renderSound") }
+	}
+	var renderZoom: Int {
+		didSet { defaults.set(renderZoom, forKey: "renderZoom") }
+	}
+	var zoom: Int {
+		didSet { defaults.set(zoom, forKey: "textZoom") }
+	}
+	private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        editorAppearance = defaults.data(forKey: "editorAppearance").flatMap {
-            try? PropertyListDecoder().decode(EditorAppearance.self, from: $0)
-        } ?? EditorAppearance()
-        statusBarEnabled = defaults.object(forKey: "statusBarEnabled") as? Bool ?? true
-        statusOptions = defaults.data(forKey: "statusOptions").flatMap {
-            try? PropertyListDecoder().decode(DocumentStatusOptions.self, from: $0)
-        } ?? DocumentStatusOptions()
-        editorVerbosity = defaults.string(forKey: "editorVerbosity").flatMap(EditorVerbosity.init(rawValue:)) ?? .light
-        automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
-        indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces
-        defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
-            try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
-        } ?? .ghostWriter
-        renderLocation = RenderLocation(rawValue: defaults.string(forKey: "renderLocation") ?? "") ?? .window
-        liveRendering = defaults.bool(forKey: "liveRendering")
-        renderSound = defaults.object(forKey: "renderSound") as? Bool ?? true
-        let renderSize = defaults.integer(forKey: "renderZoom")
-        renderZoom = TextZoom.levels.contains(renderSize) ? renderSize : TextZoom.standard
-        if let savedFields = defaults.stringArray(forKey: "fileListFields") {
-            fileListFields = Set(savedFields.compactMap(FileListField.init(rawValue:)))
-        } else {
-            fileListFields = Set(FileListField.allCases)
-        }
-        documentOpening = DocumentOpeningPreference(rawValue: defaults.string(forKey: "documentOpening") ?? "") ?? .windows
-        appearance = AppearanceMode(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
-        let saved = defaults.integer(forKey: "textZoom")
-        zoom = TextZoom.levels.contains(saved) ? saved : TextZoom.standard
-    }
+	init(defaults: UserDefaults = .standard) {
+		self.defaults = defaults
+		editorAppearance = defaults.data(forKey: "editorAppearance").flatMap {
+			try? PropertyListDecoder().decode(EditorAppearance.self, from: $0)
+		} ?? EditorAppearance()
+		statusBarEnabled = defaults.object(forKey: "statusBarEnabled") as? Bool ?? true
+		statusOptions = defaults.data(forKey: "statusOptions").flatMap {
+			try? PropertyListDecoder().decode(DocumentStatusOptions.self, from: $0)
+		} ?? DocumentStatusOptions()
+		editorVerbosity = defaults.string(forKey: "editorVerbosity").flatMap(EditorVerbosity.init(rawValue:)) ?? .light
+		automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
+		indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces
+		defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
+			try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
+		} ?? .ghostWriter
+		renderLocation = RenderLocation(rawValue: defaults.string(forKey: "renderLocation") ?? "") ?? .window
+		liveRendering = defaults.bool(forKey: "liveRendering")
+		renderSound = defaults.object(forKey: "renderSound") as? Bool ?? true
+		let renderSize = defaults.integer(forKey: "renderZoom")
+		renderZoom = TextZoom.levels.contains(renderSize) ? renderSize : TextZoom.standard
+		if let savedFields = defaults.stringArray(forKey: "fileListFields") {
+			fileListFields = Set(savedFields.compactMap(FileListField.init(rawValue:)))
+		} else {
+			fileListFields = Set(FileListField.allCases)
+		}
+		documentOpening = DocumentOpeningPreference(rawValue: defaults.string(forKey: "documentOpening") ?? "") ?? .windows
+		appearance = AppearanceMode(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
+		let saved = defaults.integer(forKey: "textZoom")
+		zoom = TextZoom.levels.contains(saved) ? saved : TextZoom.standard
+	}
 }

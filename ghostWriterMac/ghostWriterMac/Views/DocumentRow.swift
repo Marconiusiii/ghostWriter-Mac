@@ -2,144 +2,144 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct DocumentRow: View {
-    @Environment(AppSettings.self) private var settings
-    let store: DocumentStore
-    let url: URL
-    let dragOrder: ManualOrder?
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @GestureState private var pressing = false
-    @State private var height: CGFloat = 0
+	@Environment(AppSettings.self) private var settings
+	let store: DocumentStore
+	let url: URL
+	let dragOrder: ManualOrder?
+	@Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+	@GestureState private var pressing = false
+	@State private var height: CGFloat = 0
 
-    var body: some View {
-        let actions = store.metadata.details(for: url)
-        let row = DocumentRowPresentation(
-            document: store.document(for: url),
-            details: actions,
-            folder: store.location == .all ? store.folderName(url.deletingLastPathComponent()) : nil,
-            fields: settings.fileListFields
-        )
-        let movement = dragOrder.flatMap { store.documentDrag.movementLabel(for: url, order: $0, in: store) }
-        Text(label(for: row))
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .ghostRow()
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .onDrag { store.dragProvider(for: url, voiceOver: voiceOver) }
-            .simultaneousGesture(voiceOver && store.canReorder ? heldRow : nil)
-            .onChange(of: pressing) { _, pressed in
-                if !pressed { store.documentDrag.endHold(url) }
-            }
-            .onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, row: url, height: height))
-            .overlay(alignment: .top) { insertionMark(below: false) }
-            .overlay(alignment: .bottom) { insertionMark(below: true) }
-            .accessibilityDragPoint(.center, description: Text("Drag \(url.libraryTitle)"))
-            .documentDropPoints(url: url, enabled: store.canReorder)
-            .accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
-            .accessibilityAction { store.open(url) }
-            .accessibilityAction(named: Text("Word Count")) { store.sheet = .wordCount(url) }
-            .accessibilityAction(named: Text("Export...")) { store.sheet = .export(url) }
-            .accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
-            .accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
-    }
+	var body: some View {
+		let actions = store.metadata.details(for: url)
+		let row = DocumentRowPresentation(
+			document: store.document(for: url),
+			details: actions,
+			folder: store.location == .all ? store.folderName(url.deletingLastPathComponent()) : nil,
+			fields: settings.fileListFields
+		)
+		let movement = dragOrder.flatMap { store.documentDrag.movementLabel(for: url, order: $0, in: store) }
+		Text(label(for: row))
+			.fixedSize(horizontal: false, vertical: true)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.ghostRow()
+			.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+			.onDrag { store.dragProvider(for: url, voiceOver: voiceOver) }
+			.simultaneousGesture(voiceOver && store.canReorder ? heldRow : nil)
+			.onChange(of: pressing) { _, pressed in
+				if !pressed { store.documentDrag.endHold(url) }
+			}
+			.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, row: url, height: height))
+			.overlay(alignment: .top) { insertionMark(below: false) }
+			.overlay(alignment: .bottom) { insertionMark(below: true) }
+			.accessibilityDragPoint(.center, description: Text("Drag \(url.libraryTitle)"))
+			.documentDropPoints(url: url, enabled: store.canReorder)
+			.accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
+			.accessibilityAction { store.open(url) }
+			.accessibilityAction(named: Text("Word Count")) { store.sheet = .wordCount(url) }
+			.accessibilityAction(named: Text("Export...")) { store.sheet = .export(url) }
+			.accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
+			.accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
+	}
 
-    // Observe the press alongside the native list, without recognizing VO keys
-    // or starting a drag for a normal click.
-    private var heldRow: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .updating($pressing) { _, active, _ in active = true }
-            .onChanged { _ in store.documentDrag.hold(url) }
-            .onEnded { _ in store.documentDrag.release(url) }
-    }
+	// Observe the press alongside the native list, without recognizing VO keys
+	// or starting a drag for a normal click.
+	private var heldRow: some Gesture {
+		DragGesture(minimumDistance: 0)
+			.updating($pressing) { _, active, _ in active = true }
+			.onChanged { _ in store.documentDrag.hold(url) }
+			.onEnded { _ in store.documentDrag.release(url) }
+	}
 
-    @ViewBuilder private func insertionMark(below: Bool) -> some View {
-        if store.documentDrag.indicator == .row(url, below: below) {
-            Rectangle().fill(GhostPalette.accent).frame(height: 3)
-        }
-    }
+	@ViewBuilder private func insertionMark(below: Bool) -> some View {
+		if store.documentDrag.indicator == .row(url, below: below) {
+			Rectangle().fill(GhostPalette.accent).frame(height: 3)
+		}
+	}
 
-    private func label(for row: DocumentRowPresentation) -> AttributedString {
-        var label = AttributedString(row.pinned ? "\(row.title), Pinned" : row.title)
-        label.font = GhostType.documentTitle
-        if !row.detail.isEmpty {
-            var detail = AttributedString("\n" + row.detail)
-            detail.font = GhostType.detail
-            if store.selected != url { detail.foregroundColor = GhostPalette.secondary }
-            label.append(detail)
-        }
-        return label
-    }
+	private func label(for row: DocumentRowPresentation) -> AttributedString {
+		var label = AttributedString(row.pinned ? "\(row.title), Pinned" : row.title)
+		label.font = GhostType.documentTitle
+		if !row.detail.isEmpty {
+			var detail = AttributedString("\n" + row.detail)
+			detail.font = GhostType.detail
+			if store.selected != url { detail.foregroundColor = GhostPalette.secondary }
+			label.append(detail)
+		}
+		return label
+	}
 }
 
 extension View {
-    @ViewBuilder
-    func documentDropPoints(url: URL, enabled: Bool) -> some View {
-        if enabled {
-            self.accessibilityDropPoint(UnitPoint(x: 0.5, y: 0.25), description: Text("Above \(url.libraryTitle)"))
-                .accessibilityDropPoint(UnitPoint(x: 0.5, y: 0.75), description: Text("Below \(url.libraryTitle)"))
-        } else {
-            self
-        }
-    }
+	@ViewBuilder
+	func documentDropPoints(url: URL, enabled: Bool) -> some View {
+		if enabled {
+			self.accessibilityDropPoint(UnitPoint(x: 0.5, y: 0.25), description: Text("Above \(url.libraryTitle)"))
+				.accessibilityDropPoint(UnitPoint(x: 0.5, y: 0.75), description: Text("Below \(url.libraryTitle)"))
+		} else {
+			self
+		}
+	}
 
-    func folderDestination(store: DocumentStore, url: URL, name: String) -> some View {
-        self.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, folder: url))
-            .accessibilityDropPoint(.center, description: Text("Into \(name)"))
-            .overlay {
-                if store.documentDrag.indicator == .folder(url) {
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(GhostPalette.accent, lineWidth: 2)
-                }
-            }
-    }
+	func folderDestination(store: DocumentStore, url: URL, name: String) -> some View {
+		self.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, folder: url))
+			.accessibilityDropPoint(.center, description: Text("Into \(name)"))
+			.overlay {
+				if store.documentDrag.indicator == .folder(url) {
+					RoundedRectangle(cornerRadius: 5).strokeBorder(GhostPalette.accent, lineWidth: 2)
+				}
+			}
+	}
 }
 
 // The provider lives for the native drag. On older systems releasing it is
 // also the cancellation signal when the pointer ends outside every target.
 nonisolated private final class MovementLifetime: Sendable {
-    let finish: @MainActor @Sendable () -> Void
-    init(finish: @escaping @MainActor @Sendable () -> Void) { self.finish = finish }
-    deinit {
-        let callback: @MainActor @Sendable () -> Void = finish
-        Task { @MainActor in callback() }
-    }
+	let finish: @MainActor @Sendable () -> Void
+	init(finish: @escaping @MainActor @Sendable () -> Void) { self.finish = finish }
+	deinit {
+		let callback: @MainActor @Sendable () -> Void = finish
+		Task { @MainActor in callback() }
+	}
 }
 
 extension DocumentStore {
-    func dragProvider(for url: URL, voiceOver: Bool) -> NSItemProvider {
-        let token = documentDrag.begin(url, in: self, voiceOver: voiceOver)
-        let lifetime = MovementLifetime { [weak documentDrag] in
-            if documentDrag?.id == token { documentDrag?.cancel() }
-        }
-        // Neither a file URL nor document contents leave the application.
-        let provider = NSItemProvider()
-        provider.registerDataRepresentation(for: .utf8PlainText, visibility: .ownProcess) { @Sendable [lifetime] completion in
-            withExtendedLifetime(lifetime) { completion(Data(token.uuidString.utf8), nil) }
-            return nil
-        }
-        return provider
-    }
+	func dragProvider(for url: URL, voiceOver: Bool) -> NSItemProvider {
+		let token = documentDrag.begin(url, in: self, voiceOver: voiceOver)
+		let lifetime = MovementLifetime { [weak documentDrag] in
+			if documentDrag?.id == token { documentDrag?.cancel() }
+		}
+		// Neither a file URL nor document contents leave the application.
+		let provider = NSItemProvider()
+		provider.registerDataRepresentation(for: .utf8PlainText, visibility: .ownProcess) { @Sendable [lifetime] completion in
+			withExtendedLifetime(lifetime) { completion(Data(token.uuidString.utf8), nil) }
+			return nil
+		}
+		return provider
+	}
 }
 
 struct LibraryDrop: DropDelegate {
-    let drag: DocumentDrag
-    var row: URL?
-    var height: CGFloat = 0
-    var folder: URL?
+	let drag: DocumentDrag
+	var row: URL?
+	var height: CGFloat = 0
+	var folder: URL?
 
-    private func target(_ info: DropInfo) -> MovementTarget {
-        if let folder { return .folder(folder) }
-        if let row { return drag.rowTarget(row, y: info.location.y, height: height) }
-        return .unavailable
-    }
+	private func target(_ info: DropInfo) -> MovementTarget {
+		if let folder { return .folder(folder) }
+		if let row { return drag.rowTarget(row, y: info.location.y, height: height) }
+		return .unavailable
+	}
 
-    func validateDrop(info: DropInfo) -> Bool { drag.source != nil }
+	func validateDrop(info: DropInfo) -> Bool { drag.source != nil }
 
-    func dropEntered(info: DropInfo) { drag.hover(target(info)) }
+	func dropEntered(info: DropInfo) { drag.hover(target(info)) }
 
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: drag.hover(target(info)) ? .move : .forbidden)
-    }
+	func dropUpdated(info: DropInfo) -> DropProposal? {
+		DropProposal(operation: drag.hover(target(info)) ? .move : .forbidden)
+	}
 
-    func dropExited(info: DropInfo) { drag.exit(row ?? folder) }
+	func dropExited(info: DropInfo) { drag.exit(row ?? folder) }
 
-    func performDrop(info: DropInfo) -> Bool { drag.drop(target(info)) }
+	func performDrop(info: DropInfo) -> Bool { drag.drop(target(info)) }
 }
