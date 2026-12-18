@@ -58,9 +58,9 @@ struct FileCommands: Commands {
 			Divider()
 			Button("Save") { active?.save() }
 				.keyboardShortcut("s").disabled(active == nil)
-			if let active {
+			if let active, let url = active.libraryURL {
 				Button("Rename...") { active.present(.rename, inRender: editors.renderActive) }
-				Button("Duplicate") { editors.store.duplicate(active.url, from: active) }
+				Button("Duplicate") { editors.store.duplicate(url, from: active) }
 			} else if let store {
 				if let url = store.selected {
 					Button("Rename...") { store.sheet = .rename(url) }

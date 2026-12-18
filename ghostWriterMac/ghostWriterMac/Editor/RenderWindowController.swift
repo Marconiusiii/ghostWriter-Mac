@@ -63,7 +63,7 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
 			session = editor.session
 		}
 		if !explicit {
-			session.render.followTab(session, store: manager.store, settings: manager.settings,
+			session.render.followTab(session, settings: manager.settings,
 									fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize)
 		}
 		if documents[session.id] == nil {
@@ -121,7 +121,7 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
 	}
 
 	func updateTitle() {
-		window?.title = "\(session.url.libraryTitle) Render View"
+		window?.title = "\(session.title) Render View"
 	}
 
 	func windowDidBecomeKey(_ notification: Notification) {
@@ -173,7 +173,7 @@ private struct RenderWindowContent: View {
 
 	var body: some View {
 		@Bindable var surface = surface
-		let style = store.metadata.details(for: session.url).style ?? settings.defaultStyle
+		let style = session.details.style ?? settings.defaultStyle
 		if let page = session.render.page {
 			RenderedDocumentView(page: page, zoom: settings.renderZoom, surface: surface)
 				.documentPresentation(session, store: store, inRender: true)
@@ -195,7 +195,7 @@ private struct RenderWindowContent: View {
 				}
 				.onChange(of: style) { _, _ in
 					guard session.render.attached else { return }
-					session.renderDocument(store: store, settings: settings, explicit: false)
+					session.renderDocument(settings: settings, explicit: false)
 				}
 		}
 	}

@@ -53,15 +53,15 @@ struct ViewCommands: Commands {
 				.keyboardShortcut("r", modifiers: [.command, .shift])
 				.disabled(unavailable || !editors.renderFocused)
 			Button("Render") {
-				editors.active?.renderDocument(store: editors.store, settings: settings)
+				editors.active?.renderDocument(settings: settings)
 			}
 			.keyboardShortcut("r")
 			.disabled(unavailable)
 			if let session = editors.active {
 				Menu("Document Style") {
 					DocumentStylePicker(title: "Document Style", style: Binding(
-						get: { editors.store.metadata.details(for: session.url).style },
-						set: { editors.store.metadata.setStyle($0, for: session.url) }
+						get: { session.details.style },
+						set: { session.setStyle($0) }
 					), inherited: settings.defaultStyle) { session.render.error = $0 }
 					.pickerStyle(.inline)
 				}

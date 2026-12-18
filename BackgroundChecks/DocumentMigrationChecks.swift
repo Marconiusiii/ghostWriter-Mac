@@ -32,7 +32,43 @@ enum DocumentMigrationChecks {
 		} catch DocumentAvailability.busy {}
 		try verify(!session.closed && !store.storage.cloud)
 		session.sheet = nil
+
+		let manager = store.editorSessions
+		let first = root.appendingPathComponent("Winter.md")
+		let folder = root.appendingPathComponent("Outside", isDirectory: true)
+		try files.createDirectory(at: folder, withIntermediateDirectories: true)
+		let second = folder.appendingPathComponent("Winter.md")
+		for file in [first, second] { try Data("External text".utf8).write(to: file) }
+		let external = try manager.openExternal(first)
+		let another = try manager.openExternal(second)
+		let duplicate = try manager.openExternal(first)
+		try verify(duplicate === external && another !== external && store.sessions.count == 1)
+		external.buffer.selection = NSRange(location: 2, length: 0)
+		another.buffer.selection = NSRange(location: 5, length: 0)
+		try verify(external.save() && another.save())
+		manager.finish(external)
+		manager.finish(another)
+		let writer = try manager.openExternal(first)
+		let reader = try manager.openExternal(second)
+		try verify(writer.buffer.position == 2 && reader.buffer.position == 5)
+		writer.buffer.text = "Pending outside edit"
+		writer.buffer.dirty = true
+		writer.changed()
+		let draft = try manager.untitled(text: "Unsaved text")
+		let blank = try manager.untitled()
+		try verify(draft !== blank && draft.url == nil && !draft.save() && draft.buffer.dirty)
+		draft.sheet = .outline
+		try verify(!session.closed && store.session(for: first) == nil)
 		try await store.changeRoot(to: remote, copy: true)
+		try verify(!writer.closed && !reader.closed && !draft.closed && !blank.closed)
+		try verify(writer.buffer.dirty && draft.buffer.text == "Unsaved text")
+		try verify(try String(contentsOf: first, encoding: .utf8) == "External text")
+		try verify(!store.saveAll() && draft.buffer.dirty && writer.buffer.dirty)
+		try verify(writer.save())
+		try verify(!store.saveAll() && draft.buffer.dirty)
+		try verify(try String(contentsOf: first, encoding: .utf8) == "Pending outside edit")
+		for editor in [writer, reader, draft, blank] { manager.finish(editor) }
+		print("Independent external cursors, duplicate opens, draft protection and Library isolation passed")
 		try verify(store.storage.cloud && session.closed && store.documents.count == 2)
 		let copy = remote.root.appendingPathComponent("From My Mac/Field journal/Winter.md")
 		let originalData = try Data(contentsOf: winter)
@@ -73,9 +109,9 @@ enum DocumentMigrationChecks {
 		cloudSession.cloudDisconnected = true
 		try verify(!cloudSession.save())
 		store.saveCopy(cloudSession)
-		let recovery = try String(contentsOf: cloudSession.url, encoding: .utf8)
+		let recovery = try String(contentsOf: cloudSession.url!, encoding: .utf8)
 		let untouched = try String(contentsOf: other, encoding: .utf8)
-		try verify(cloudSession.closed && cloudSession.url.deletingLastPathComponent().path == local.root.path)
+		try verify(cloudSession.closed && cloudSession.url?.deletingLastPathComponent().path == local.root.path)
 		try verify(recovery == "Unsent changes after disconnect" && untouched == update)
 		print("External edit detection and disconnected local recovery passed")
 		print("Isolated Library switching, copy verification, cursor migration, migration collisions and link rejection passed")

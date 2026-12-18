@@ -44,11 +44,12 @@ extension View {
 			Group {
 				switch sheet {
 				case .document, .newTab:
-					NewDocumentView(store: store, parent: session.url.deletingLastPathComponent(), owner: session)
+					NewDocumentView(store: store, parent: session.libraryURL?.deletingLastPathComponent() ?? store.directory, owner: session)
 				case .rename:
 					NameSheet(title: "Rename Document", label: "Name", action: "Rename",
-								initial: session.url.libraryTitle) { name in
-						store.relocate(session.url, parent: session.url.deletingLastPathComponent(),
+								initial: session.title) { name in
+						guard let url = session.libraryURL else { return }
+						store.relocate(url, parent: url.deletingLastPathComponent(),
 										name: name, from: session)
 					}
 				case .outline:
@@ -68,9 +69,9 @@ extension View {
 				case .footnote:
 					FootnoteInsertionView(insert: session.insert)
 				case .wordCount:
-					DocumentCountView(store: store, url: session.url)
+					if let url = session.url { DocumentCountView(store: store, url: url) }
 				case .export:
-					ExportSheet(store: store, url: session.url, owner: session)
+					if let url = session.url { ExportSheet(store: store, url: url, owner: session) }
 				}
 			}
 			.editorFailure(session, store: store, inSheet: true)
@@ -81,11 +82,11 @@ extension View {
 
 private extension View {
 	func editorFailure(_ session: EditorSession, store: DocumentStore, inSheet: Bool, enabled: Bool = true) -> some View {
-		alert(session.url.libraryTitle, isPresented: Binding(
+		alert(session.title, isPresented: Binding(
 			get: { enabled && session.failure != nil && (session.sheet != nil) == inSheet },
 			set: { if !$0 { session.failure = nil } }
 		)) {
-			if session.buffer.dirty {
+			if session.libraryURL != nil, session.buffer.dirty {
 				Button("Save a Copy") { store.saveCopy(session) }
 				Button("Cancel", role: .cancel) {}
 			} else {

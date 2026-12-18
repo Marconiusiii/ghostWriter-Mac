@@ -46,20 +46,20 @@ enum EditorSessionChecks {
 		try verify(store.sessions.count == 2 && preface.buffer.dirty && chapter.buffer.dirty)
 		try await Task.sleep(for: .milliseconds(850))
 		let savedFirst = try String(contentsOf: first, encoding: .utf8)
-		let savedSecond = try String(contentsOf: chapter.url, encoding: .utf8)
+		let savedSecond = try String(contentsOf: chapter.url!, encoding: .utf8)
 		try verify(savedFirst == preface.buffer.text && savedSecond == chapter.buffer.text)
-		try await checkRendering(preface, chapter, store: store, settings: settings, defaults: defaults)
+		try await checkRendering(preface, chapter, settings: settings, defaults: defaults)
 		store.relocate(parent, parent: storage.root, name: "Draft")
-		try verify(preface.url.deletingLastPathComponent().lastPathComponent == "Draft")
-		try verify(chapter.url.deletingLastPathComponent().lastPathComponent == "Draft")
-		try verify(store.open(chapter.url) === chapter && store.sessions.count == 2)
-		let moved = chapter.url
+		try verify(preface.url?.deletingLastPathComponent().lastPathComponent == "Draft")
+		try verify(chapter.url?.deletingLastPathComponent().lastPathComponent == "Draft")
+		try verify(store.open(chapter.url!) === chapter && store.sessions.count == 2)
+		guard let moved = chapter.url else { throw CheckFailure() }
 		store.finish(chapter)
 		let reopened = store.open(moved)!
 		try verify(reopened !== chapter && reopened.buffer.position == 10 && preface.buffer.position == 4)
 
 		let otherVersion = "Another author's preface"
-		try otherVersion.write(to: preface.url, atomically: true, encoding: .utf8)
+		try otherVersion.write(to: preface.url!, atomically: true, encoding: .utf8)
 		preface.buffer.dirty = true
 		reopened.buffer.text = "The evening ferry crossed the bay."
 		reopened.buffer.dirty = true
@@ -76,7 +76,7 @@ enum EditorSessionChecks {
 	}
 
 	@MainActor private static func checkRendering(_ first: EditorSession, _ second: EditorSession,
-													store: DocumentStore, settings: AppSettings,
+													settings: AppSettings,
 													defaults: UserDefaults) async throws {
 		try verify(!settings.liveRendering)
 		try verify(settings.renderLocation == .window)
@@ -91,7 +91,7 @@ enum EditorSessionChecks {
 		first.render.presentWindow = { presentations += 1 }
 		second.render.presentWindow = { presentations += 1 }
 		func open(_ session: EditorSession) {
-			session.render.render(session, store: store, settings: settings, fontSize: 16)
+			session.render.render(session, settings: settings, fontSize: 16)
 		}
 		func edit(_ session: EditorSession, _ source: String) {
 			session.buffer.readText = { source }
@@ -128,20 +128,20 @@ enum EditorSessionChecks {
 		let cached = second.render.page?.id
 		second.render.suspendPreview()
 		try verify(!second.render.isShowing)
-		second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+		second.render.followTab(second, settings: settings, fontSize: 16)
 		try verify(second.render.isShowing && second.render.page?.id == cached)
 		edit(second, "Edited just before leaving")
 		second.render.suspendPreview()
 		try await Task.sleep(for: .milliseconds(450))
 		try verify(second.render.page?.id == cached)
-		second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+		second.render.followTab(second, settings: settings, fontSize: 16)
 		try await waitForPage(second, containing: "Edited just before leaving")
 		second.render.closePreview()
-		second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+		second.render.followTab(second, settings: settings, fontSize: 16)
 		second.render.suspendPreview()
 		try await Task.sleep(for: .milliseconds(100))
 		try verify(second.render.page == nil)
-		second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+		second.render.followTab(second, settings: settings, fontSize: 16)
 		try await waitForPage(second, containing: "Edited just before leaving")
 		try verify(presentations == 2 && first.buffer.selection == selection)
 
@@ -158,18 +158,18 @@ enum EditorSessionChecks {
 		try verify(!second.render.isShowing && presentations == 3)
 		edit(first, "Pending disable")
 		settings.liveRendering = false
-		second.render.followTab(second, store: store, settings: settings, fontSize: 16)
+		second.render.followTab(second, settings: settings, fontSize: 16)
 		try await Task.sleep(for: .milliseconds(550))
 		try verify(first.render.page?.id == manual && !second.render.isShowing)
 		first.render.suspendPreview()
-		first.render.openSplit(first, store: store, settings: settings, fontSize: 16)
+		first.render.openSplit(first, settings: settings, fontSize: 16)
 		try verify(first.render.isShowing && first.render.page?.id == manual)
-		second.render.openSplit(second, store: store, settings: settings, fontSize: 16)
+		second.render.openSplit(second, settings: settings, fontSize: 16)
 		try await waitForPage(second, containing: "Closed preview")
 		try verify(second.render.isShowing && presentations == 3)
 		first.render.suspendPreview()
 		settings.liveRendering = true
-		first.render.openSplit(first, store: store, settings: settings, fontSize: 16)
+		first.render.openSplit(first, settings: settings, fontSize: 16)
 		try await waitForPage(first, containing: "Pending disable")
 		try verify(first.render.page?.id != manual && presentations == 3)
 		try verify(first.buffer.selection == selection)

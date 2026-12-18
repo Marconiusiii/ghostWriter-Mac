@@ -89,7 +89,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 		self.manager = manager
 		insertion = EditorInsertionController(text: scroll.documentView as? NSTextView, session: session,
 												settings: manager.settings)
-		tools = EditorToolbar(session: session, store: manager.store, settings: manager.settings, insertion: insertion)
+		tools = EditorToolbar(session: session, settings: manager.settings, insertion: insertion)
 		let editor = EditorView(session: session, store: manager.store, scroll: scroll)
 			.ghostTheme(manager.settings)
 		let host = NSHostingController(rootView: editor)
@@ -122,7 +122,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
 	func updateTitle() {
 		window?.representedURL = session.url
-		window?.title = "\(session.url.libraryTitle) Editor"
+		window?.title = "\(session.title) Editor"
 		manager?.updatePreviewTitle(for: session)
 	}
 
@@ -147,7 +147,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 		wantsSplit = true
 		let content = document ?? RenderDocument(session: session, manager: manager)
 		layout.show(content, in: window)
-		session.render.openSplit(session, store: manager.store, settings: manager.settings,
+		session.render.openSplit(session, settings: manager.settings,
 								fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize)
 		focusEditor()
 	}
@@ -197,7 +197,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 	}
 
 	func windowShouldClose(_ sender: NSWindow) -> Bool {
-		session.save()
+		session.prepareToClose()
 	}
 
 	func windowWillClose(_ notification: Notification) {

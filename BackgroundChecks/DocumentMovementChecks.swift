@@ -93,7 +93,7 @@ enum DocumentMovementChecks {
 		let saved = store.metadata.details(for: last)
 		store.metadata.setSort(DocumentSort(field: .manual), for: folder)
 		try verify(store.moveItem(last, into: folder, position: 2))
-		let moved = session.url
+		guard let moved = session.url else { throw CheckFailure() }
 		try verify(store.visible == [ending, moved, preface] && messages.last == "Moved into Book Drafts.")
 		try verify(store.metadata.details(for: moved) == saved && store.selected == moved && session.buffer.selection.location == 6)
 		try verify(try String(contentsOf: moved, encoding: .utf8) == text)

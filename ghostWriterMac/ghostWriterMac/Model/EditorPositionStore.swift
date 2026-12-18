@@ -14,12 +14,15 @@ final class EditorPositionStore {
 
 	private let defaults: UserDefaults
 	private let storageKey: String
+	private let useFullPath: Bool
 	private var libraryRoot: URL?
 
 	init(
 		defaults: UserDefaults = .standard,
-		storageKey: String = "documentEditingPositions"
+		storageKey: String = "documentEditingPositions",
+		useFullPath: Bool = false
 	) {
+		self.useFullPath = useFullPath
 		self.defaults = defaults
 		self.storageKey = storageKey
 	}
@@ -88,7 +91,8 @@ final class EditorPositionStore {
 	}
 
 	private func key(for url: URL, relativeTo root: URL?) -> String {
-		root.map { DocumentStorageKey.key(for: url, relativeTo: $0) }
+		if useFullPath { return url.standardizedFileURL.path }
+		return root.map { DocumentStorageKey.key(for: url, relativeTo: $0) }
 			?? DocumentStorageKey.key(for: url)
 	}
 

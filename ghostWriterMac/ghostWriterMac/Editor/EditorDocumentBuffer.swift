@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 @Observable final class EditorDocumentBuffer {
-	var url: URL
+	var location: EditorDocumentLocation
 	@ObservationIgnored var text: String
 	@ObservationIgnored var selection: NSRange
 	@ObservationIgnored var dirty = false
@@ -11,14 +11,21 @@ import Observation
 	// to a Swift String on every keystroke.
 	@ObservationIgnored var readText: (() -> String?)?
 
-	init(url: URL, position: Int) throws {
-		self.url = url
+	init(location: EditorDocumentLocation, position: Int, text: String) throws {
+		self.location = location
+		guard let url = location.url else {
+			self.text = text
+			saved = Data()
+			selection = NSRange(location: 0, length: 0)
+			dirty = !text.isEmpty
+			return
+		}
 		let data = try CoordinatedFileAccess.read(url)
 		guard let source = String(data: data, encoding: .utf8) else {
 			throw CocoaError(.fileReadInapplicableStringEncoding)
 		}
 		saved = data
-		text = source
+		self.text = source
 		let start = source.prefix(max(0, position)).utf16.count
 		selection = NSRange(location: start, length: 0)
 	}
@@ -35,7 +42,7 @@ import Observation
 		try CoordinatedFileAccess.write(destination) { try data.write(to: $0, options: .withoutOverwriting) }
 		text = current
 		saved = data
-		url = destination
+		location = .library(destination)
 		dirty = false
 	}
 
@@ -43,6 +50,7 @@ import Observation
 
 	func save() throws {
 		guard dirty else { return }
+		guard let url = location.url else { throw CocoaError(.fileWriteUnknown) }
 		if let current = readText?() { text = current }
 		saved = try CoordinatedFileAccess.save(text, replacing: saved, at: url)
 		dirty = false

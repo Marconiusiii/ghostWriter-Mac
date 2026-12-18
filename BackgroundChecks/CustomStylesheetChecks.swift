@@ -31,7 +31,7 @@ enum CustomStylesheetChecks {
 		session.buffer.selection = NSRange(location: 3, length: 2)
 		var presentations = 0
 		session.render.presentWindow = { presentations += 1 }
-		session.render.render(session, store: store, settings: reopened, fontSize: 16)
+		session.render.render(session, settings: reopened, fontSize: 16)
 		for _ in 0..<200 where session.render.page == nil && session.render.error == nil {
 			try await Task.sleep(for: .milliseconds(10))
 		}
@@ -39,7 +39,7 @@ enum CustomStylesheetChecks {
 		try verify(html.contains("<h1>Unpublished</h1>") && html.contains(updated), session.render.error ?? "")
 		try verify(presentations == 1)
 		let original = session.render.page?.id
-		session.render.render(session, store: store, settings: reopened, fontSize: 16, explicit: false)
+		session.render.render(session, settings: reopened, fontSize: 16, explicit: false)
 		for _ in 0..<200 where session.render.page?.id == original && session.render.error == nil {
 			try await Task.sleep(for: .milliseconds(10))
 		}

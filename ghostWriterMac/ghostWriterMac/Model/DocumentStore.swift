@@ -20,7 +20,8 @@ enum LibrarySheet: Identifiable {
 	private(set) var disconnected = false
 	private(set) var remoteOnly = Set<URL>()
 	var storageStatus: String?
-	private(set) var sessions: [EditorSession] = []
+	let editorSessions: EditorSessionManager
+	var sessions: [EditorSession] { editorSessions.library.map(\.session) }
 	@ObservationIgnored var presentEditor: ((EditorSession, DocumentOpeningPreference?) -> Void)?
 	@ObservationIgnored var dismissEditor: ((EditorSession) -> Void)?
 	@ObservationIgnored var updateTitle: ((EditorSession) -> Void)?
@@ -120,7 +121,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func refreshOpenDocuments() {
-		for session in sessions { refreshFile(session.url) }
+		for (_, url) in editorSessions.library { refreshFile(url) }
 	}
 
 	private func refreshFile(_ file: URL) {
@@ -136,6 +137,7 @@ enum LibrarySheet: Identifiable {
 	convenience init() { self.init(storage: .local) }
 
 	init(storage: DocumentStorage, defaults: UserDefaults = .standard) {
+		editorSessions = EditorSessionManager(defaults: defaults)
 		local = storage
 		self.defaults = defaults
 		self.storage = storage
@@ -190,7 +192,8 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func session(for url: URL) -> EditorSession? {
-		sessions.first { $0.url.standardizedFileURL.path == url.standardizedFileURL.path }
+		guard let session = editorSessions.existing(at: url), session.libraryURL != nil else { return nil }
+		return session
 	}
 
 	@discardableResult
@@ -198,7 +201,7 @@ enum LibrarySheet: Identifiable {
 				from owner: EditorSession? = nil) -> EditorSession? {
 		guard !working, !disconnected else { return nil }
 		if let existing = session(for: url) {
-			metadata.recordOpened(existing.url)
+			metadata.recordOpened(url)
 			presentEditor?(existing, mode)
 			return existing
 		}
@@ -211,9 +214,8 @@ enum LibrarySheet: Identifiable {
 				try FileManager.default.startDownloadingUbiquitousItem(at: document)
 				throw DocumentAvailability.downloading(document.lastPathComponent)
 			}
-			let session = try EditorSession(url: document, positions: positions)
+			let session = try editorSessions.openLibrary(document, positions: positions, metadata: metadata)
 			metadata.recordOpened(document)
-			sessions.append(session)
 			presentEditor?(session, mode)
 			return session
 		} catch {
@@ -237,23 +239,23 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func finish(_ session: EditorSession) {
-		refreshFile(session.url)
-		session.finish()
-		sessions.removeAll { $0 === session }
+		if let url = session.libraryURL { refreshFile(url) }
+		editorSessions.finish(session)
 	}
 
 	func saveAll() -> Bool {
-		var firstFailure: EditorSession?
-		for session in sessions where !session.save() {
-			if firstFailure == nil { firstFailure = session }
-		}
-		if let firstFailure { presentEditor?(firstFailure, nil) }
-		return firstFailure == nil
+		save(editorSessions.all)
+	}
+
+	private func save(_ documents: [EditorSession]) -> Bool {
+		guard let failure = editorSessions.firstSaveFailure(in: documents) else { return true }
+		presentEditor?(failure, nil)
+		return false
 	}
 
 	// Only flush documents affected by this particular file operation.
 	func flush(_ url: URL) -> Bool {
-		for session in sessions where session.url.pathComponents.starts(with: url.pathComponents) {
+		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
 			if !session.save() {
 				presentEditor?(session, nil)
 				return false
@@ -264,10 +266,10 @@ enum LibrarySheet: Identifiable {
 
 	func saveCopy(_ session: EditorSession) {
 		let buffer = session.buffer
-		guard !session.closed, buffer.dirty else { return }
+		guard session.libraryURL != nil, !session.closed, buffer.dirty else { return }
 		perform(from: session) {
 			if session.cloudDisconnected {
-				let url = try local.destination(session.url.libraryTitle + " copy", in: local.root,
+				let url = try local.destination(session.title + " copy", in: local.root,
 												folder: false, unique: true)
 				try buffer.writeCopy(to: url)
 				let localPositions = EditorPositionStore(defaults: defaults)
@@ -277,7 +279,7 @@ enum LibrarySheet: Identifiable {
 				dismissEditor?(session)
 				return
 			}
-			let copy = try storage.destination(session.url.libraryTitle + " copy", in: root,
+			let copy = try storage.destination(session.title + " copy", in: root,
 												folder: false, unique: true)
 			try buffer.writeCopy(to: copy)
 			session.save()
@@ -355,8 +357,8 @@ enum LibrarySheet: Identifiable {
 			let target = try storage.relocate(url, to: parent, name: name)
 			positions.relocateTree(url, to: target)
 			metadata.relocateTree(url, to: target)
-			for session in sessions where session.url.pathComponents.starts(with: url.pathComponents) {
-				session.buffer.url = session.url.replacingAncestor(url, with: target)
+			for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
+				session.buffer.location = .library(file.replacingAncestor(url, with: target))
 				updateTitle?(session)
 			}
 			if case .folder(let folder) = location {
@@ -380,7 +382,7 @@ enum LibrarySheet: Identifiable {
 		guard flush(url) else { return }
 		perform {
 			let target = try storage.discard(url)
-			for session in sessions.filter({ $0.url.pathComponents.starts(with: url.pathComponents) }) {
+			for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
 				finish(session)
 				dismissEditor?(session)
 			}
@@ -459,7 +461,7 @@ extension DocumentStore {
 			throw DocumentAvailability.downloading("The Library")
 		}
 		try destination.prepare()
-		guard saveAll() else { throw DocumentAvailability.saveFailed }
+		guard save(sessions) else { throw DocumentAvailability.saveFailed }
 		let previous = storage
 		let oldPositions = positions
 		let oldMetadata = metadata
@@ -514,7 +516,7 @@ extension DocumentStore {
 			cloudDetails = items
 			remoteOnly = Set(items.compactMap { $0.value.remoteOnly ? $0.key : nil })
 			perform { try self.reload() }
-			for session in sessions where !remoteOnly.contains(session.url) {
+			for (session, url) in editorSessions.library where !remoteOnly.contains(url) {
 				session.checkForExternalChanges()
 			}
 		}

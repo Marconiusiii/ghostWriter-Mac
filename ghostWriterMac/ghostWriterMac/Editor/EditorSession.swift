@@ -14,7 +14,9 @@ enum EditorSheet: Identifiable {
 	let render = RenderSession()
 	let status: EditorStatusController
 	let buffer: EditorDocumentBuffer
-	private let positions: EditorPositionStore
+	private let positions: EditorPositionStore?
+	private let metadata: DocumentLibraryMetadataStore?
+	private var localDetails = DocumentDetails()
 	private let autosave = EditorSaveController()
 	private(set) var closed = false
 	@ObservationIgnored private var refresh: Task<Void, Never>?
@@ -52,29 +54,54 @@ enum EditorSheet: Identifiable {
 	var failure: String?
 	var pendingOpen: URL?
 	var pendingMode: DocumentOpeningPreference?
-	var url: URL { buffer.url }
+	var url: URL? { buffer.location.url }
+	var libraryURL: URL? { buffer.location.libraryURL }
+	var title: String { url?.libraryTitle ?? "Untitled" }
 
-	init(url: URL, positions: EditorPositionStore) throws {
+	var details: DocumentDetails {
+		guard let libraryURL, let metadata else { return localDetails }
+		return metadata.details(for: libraryURL)
+	}
+
+	func setStyle(_ style: DocumentStyle?) {
+		if let libraryURL, let metadata {
+			metadata.setStyle(style, for: libraryURL)
+		} else {
+			localDetails.style = style
+		}
+	}
+
+	init(location: EditorDocumentLocation, positions: EditorPositionStore? = nil,
+		metadata: DocumentLibraryMetadataStore? = nil, text: String = "") throws {
 		self.positions = positions
-		buffer = try EditorDocumentBuffer(url: url, position: positions.position(for: url) ?? 0)
+		self.metadata = metadata
+		let position = location.url.flatMap { positions?.position(for: $0) } ?? 0
+		buffer = try EditorDocumentBuffer(location: location, position: position, text: text)
 		status = EditorStatusController(buffer: buffer)
 	}
 
-	func renderDocument(store: DocumentStore, settings: AppSettings, explicit: Bool = true) {
-		render.render(self, store: store, settings: settings,
+	func renderDocument(settings: AppSettings, explicit: Bool = true) {
+		render.render(self, settings: settings,
 						fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize, explicit: explicit)
 	}
 
 	func changed() {
 		guard !closed else { return }
-		autosave.schedule { [weak self] in self?.save() }
+		if libraryURL != nil { autosave.schedule { [weak self] in self?.save() } }
 		if buffer.dirty { render.scheduleUpdate(self) }
+	}
+
+	// Closing a window or quitting must never implicitly overwrite an external file.
+	func prepareToClose() -> Bool {
+		guard libraryURL != nil || !buffer.dirty else { return false }
+		return save()
 	}
 
 	@discardableResult
 	func save() -> Bool {
 		guard !closed else { return true }
 		autosave.cancel()
+		guard let url else { return !buffer.dirty }
 		if cloudDisconnected && buffer.dirty {
 			failure = "The iCloud account changed. Choose Save a Copy to save your edits on this Mac."
 			return false
@@ -82,7 +109,7 @@ enum EditorSheet: Identifiable {
 		do {
 			if buffer.dirty { refresh?.cancel() }
 			try buffer.save()
-			positions.save(position: buffer.position, for: url)
+			positions?.save(position: buffer.position, for: url)
 			return true
 		} catch {
 			failure = "Could not save \(url.libraryTitle). \(error.localizedDescription)" +
@@ -106,7 +133,7 @@ extension EditorSession {
 	func checkForExternalChanges() {
 		guard !reportedExternalChange, !cloudDisconnected else { return }
 		refresh?.cancel()
-		let file = url
+		guard let file = libraryURL else { return }
 		refresh = Task { [weak self] in
 			let result = await Task.detached { Result { try CoordinatedFileAccess.read(file) } }.value
 			guard !Task.isCancelled, let self, !closed, !cloudDisconnected, file == url,
