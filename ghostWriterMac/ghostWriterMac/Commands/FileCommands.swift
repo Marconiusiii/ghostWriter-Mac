@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 private struct LibraryKey: FocusedValueKey {
     typealias Value = DocumentStore
@@ -91,46 +90,6 @@ struct FileCommands: Commands {
                 else if let store, let url = store.selected { store.sheet = .export(url) }
             }
             .keyboardShortcut("e").disabled(active == nil && store?.selected == nil)
-        }
-    }
-}
-
-// The first format is a byte-for-byte copy of the saved Markdown source.
-struct ExportSheet: View {
-    let store: DocumentStore
-    let url: URL
-    var owner: EditorSession? = nil
-    @Environment(\.dismiss) private var dismiss
-    @State private var format = "Markdown"
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: GhostSpace.section) {
-            Text("Export \(url.libraryTitle)").ghostHeading()
-            Picker("Format", selection: $format) { Text("Markdown").tag("Markdown") }
-                .ghostControl()
-            SheetButtons(action: "Export...") { export() }
-        }
-        .ghostSheet("Export")
-    }
-
-    private func export() {
-        guard !store.disconnected, let window = NSApp.keyWindow else { return }
-        if !store.flush(url) {
-            if owner == nil { dismiss() }
-            return
-        }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = url.lastPathComponent
-        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
-        panel.beginSheetModal(for: window) { result in
-            guard result == .OK, let target = panel.url else { return }
-            do {
-                try CoordinatedFileAccess.read(url).write(to: target, options: .atomic)
-                dismiss()
-            } catch {
-                let message = "Could not export \(url.libraryTitle). Choose another destination. \(error.localizedDescription)"
-                if let owner { owner.failure = message } else { store.failure = message }
-            }
         }
     }
 }

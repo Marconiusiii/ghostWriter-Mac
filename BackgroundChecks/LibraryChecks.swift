@@ -19,6 +19,7 @@ import Foundation
         }
         try await CustomStylesheetChecks.run(root: root.appendingPathComponent(".styles", isDirectory: true))
         try MarkdownRendererChecks.run(root: root.appendingPathComponent(".renderer", isDirectory: true))
+        try DocumentExportChecks.run(root: root.appendingPathComponent(".exports", isDirectory: true))
         let settings = AppSettings(defaults: defaults)
         try verify(settings.appearance == .system && settings.zoom == 100)
         settings.zoom = 200

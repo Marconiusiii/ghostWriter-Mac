@@ -37,6 +37,7 @@ struct DocumentRow: View {
             .accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
             .accessibilityAction { store.open(url) }
             .accessibilityAction(named: Text("Word Count")) { store.sheet = .wordCount(url) }
+            .accessibilityAction(named: Text("Export...")) { store.sheet = .export(url) }
             .accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
             .accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
     }
