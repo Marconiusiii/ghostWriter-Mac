@@ -8,7 +8,8 @@ struct EditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MarkdownTextView(session: session, scroll: scroll, zoom: settings.zoom)
+            MarkdownTextView(session: session, scroll: scroll, zoom: settings.zoom,
+                             appearance: settings.editorAppearance)
                 .disabled(session.cloudDisconnected)
             if settings.statusBarEnabled {
                 EditorStatusBar(status: session.status)

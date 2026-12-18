@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 enum ThemeContrastChecks {
     struct Catalog: Decodable {
@@ -45,6 +45,10 @@ enum ThemeContrastChecks {
                     tests += 1
                 }
                 try check("White", "ControlFill", 4.5)
+                for theme in ["Parchment", "Forest", "Midnight", "HighContrast"] {
+                    try check(theme + "Text", theme + "Background", 4.5)
+                    try check(theme + "Insertion", theme + "Background", 3)
+                }
                 let surfaces = ["PageBackground", "PanelBackground", "EditorBackground"]
                 for surface in surfaces + ["AccentSoft", "CodeBackground"] {
                     for color in ["GhostText", "GhostMuted", "GhostLink", "GhostAccent"] {
@@ -58,6 +62,36 @@ enum ThemeContrastChecks {
                 }
             }
         }
+        try editorPreferences()
         print(String(format: "%d contrast checks passed. Minimum text %.2f, boundary %.2f", tests, minimumText, minimumBoundary))
+    }
+
+    private static func editorPreferences() throws {
+        let suite = "ghostWriter-Appearance-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        try verify(settings.editorAppearance == EditorAppearance())
+        let black = WritingColor(.black)
+        let white = WritingColor(.white)
+        try verify(abs(black.contrast(with: white) - 21) < 0.001)
+        try verify(white.contrast(with: white) == 1)
+        settings.zoom = 150
+        settings.renderZoom = 200
+        var preferences = EditorAppearance()
+        preferences.font = .custom
+        preferences.customFontName = "Menlo-Bold"
+        preferences.pointSize = 16.5
+        preferences.light.theme = .custom
+        preferences.light.custom = WritingColors(text: black, background: white, insertion: black)
+        preferences.dark.theme = .forest
+        preferences.dark.custom = WritingColors(text: white, background: black, insertion: white)
+        settings.editorAppearance = preferences
+        let restored = AppSettings(defaults: defaults)
+        try verify(restored.editorAppearance == preferences)
+        restored.editorAppearance = EditorAppearance()
+        let reset = AppSettings(defaults: defaults)
+        try verify(reset.editorAppearance == EditorAppearance())
+        try verify(reset.zoom == 150 && reset.renderZoom == 200 && reset.appearance == .system)
     }
 }

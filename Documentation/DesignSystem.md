@@ -25,6 +25,14 @@ Keep native controls and apply the shared modifiers. Put reusable style decision
 
 Use the four catalog variants for light, dark and their increased contrast counterparts. Keep text on opaque surfaces. Avoid using GhostBorder or ControlFill as a meaningful boundary on AccentSoft or CodeBackground. Those pairs fall below 3:1 in standard dark appearance. Keep the system selection treatment readable in both active and inactive windows.
 
+## Writing surface
+
+Use the active light or dark editor palette for the Markdown Editor and its scroll background. Both start with ghostWriter. Parchment, Forest, Midnight and High Contrast each provide catalog colors for text, background and insertion point in all four appearance variants. Keep the status bar, surrounding window, Markdown Reference and Render on their own existing styles.
+
+Store custom colors as opaque sRGB values separately for light and dark. Use the native color pickers and preview the draft before saving. Report text contrast below 4.5:1 and insertion point contrast below 3:1 while allowing the user to keep their choices.
+
+Apply the editor font at its base point size multiplied by editor zoom. Default to the system monospaced font at the preferred body size. The shared Fonts panel selects an installed face and base size for the Custom choice. Fall back to system monospaced if the face is unavailable. Keep font changes local to the editor and defer them during marked text composition. Restore Editor Appearance Defaults resets both palettes and the font while preserving app appearance and zoom.
+
 ## Components
 
 - Use GhostType, GhostSpace and GhostSize for typography, spacing and dimensions.

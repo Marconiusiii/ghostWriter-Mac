@@ -78,6 +78,13 @@ enum RenderLocation: String {
     var documentOpening: DocumentOpeningPreference {
         didSet { defaults.set(documentOpening.rawValue, forKey: "documentOpening") }
     }
+    var editorAppearance: EditorAppearance {
+        didSet {
+            if let data = try? PropertyListEncoder().encode(editorAppearance) {
+                defaults.set(data, forKey: "editorAppearance")
+            }
+        }
+    }
     var appearance: AppearanceMode {
         didSet {
             defaults.set(appearance.rawValue, forKey: "appearance")
@@ -110,6 +117,9 @@ enum RenderLocation: String {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        editorAppearance = defaults.data(forKey: "editorAppearance").flatMap {
+            try? PropertyListDecoder().decode(EditorAppearance.self, from: $0)
+        } ?? EditorAppearance()
         statusBarEnabled = defaults.object(forKey: "statusBarEnabled") as? Bool ?? true
         statusOptions = defaults.data(forKey: "statusOptions").flatMap {
             try? PropertyListDecoder().decode(DocumentStatusOptions.self, from: $0)

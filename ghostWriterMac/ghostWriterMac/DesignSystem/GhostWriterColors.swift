@@ -15,4 +15,26 @@ enum GhostPalette {
     static let editor = NSColor(resource: .editorBackground)
     static let ink = NSColor(resource: .ghostText)
     static let insertion = NSColor(resource: .ghostAccent)
+
+    static let writing = EditorTheme(text: ink, background: editor, insertion: insertion)
+    static let parchment = EditorTheme(
+        text: NSColor(resource: .parchmentText),
+        background: NSColor(resource: .parchmentBackground),
+        insertion: NSColor(resource: .parchmentInsertion)
+    )
+    static let forest = EditorTheme(
+        text: NSColor(resource: .forestText),
+        background: NSColor(resource: .forestBackground),
+        insertion: NSColor(resource: .forestInsertion)
+    )
+    static let midnight = EditorTheme(
+        text: NSColor(resource: .midnightText),
+        background: NSColor(resource: .midnightBackground),
+        insertion: NSColor(resource: .midnightInsertion)
+    )
+    static let highContrast = EditorTheme(
+        text: NSColor(resource: .highContrastText),
+        background: NSColor(resource: .highContrastBackground),
+        insertion: NSColor(resource: .highContrastInsertion)
+    )
 }

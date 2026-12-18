@@ -5,6 +5,8 @@ struct MarkdownTextView: NSViewRepresentable {
     let scroll: NSScrollView
     private var buffer: EditorDocumentBuffer { session.buffer }
     let zoom: Int
+    let appearance: EditorAppearance
+    @Environment(\.colorScheme) private var scheme
 
     func makeCoordinator() -> Coordinator { Coordinator(session: session) }
 
@@ -13,6 +15,7 @@ struct MarkdownTextView: NSViewRepresentable {
         scroll.setAccessibilityLabel("Document Content")
         text.setAccessibilityLabel("Markdown Editor")
         text.isRichText = false
+        text.usesFontPanel = false
         text.importsGraphics = false
         text.allowsUndo = true
         text.usesFindBar = true
@@ -21,7 +24,7 @@ struct MarkdownTextView: NSViewRepresentable {
         text.isAutomaticDashSubstitutionEnabled = false
         text.textContainerInset = GhostSize.inset
         text.string = buffer.text
-        applyTheme(to: text, in: scroll)
+        style.apply(to: text, in: scroll)
         text.setSelectedRange(buffer.selection)
         text.scrollRangeToVisible(buffer.selection)
         buffer.readText = { [weak text] in text?.string }
@@ -43,19 +46,40 @@ struct MarkdownTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let text = scroll.documentView as? NSTextView else { return }
         // Leave AppKit in charge of selection, marked text and undo.
-        applyTheme(to: text, in: scroll)
+        if text.hasMarkedText() {
+            context.coordinator.pendingStyle = style
+        } else {
+            context.coordinator.pendingStyle = nil
+            style.apply(to: text, in: scroll)
+        }
     }
 
-    private func applyTheme(to text: NSTextView, in scroll: NSScrollView) {
-        let font = GhostType.editor(zoom: zoom)
-        if text.font != font { text.font = font }
-        if text.textColor != GhostPalette.ink { text.textColor = GhostPalette.ink }
-        if text.backgroundColor != GhostPalette.editor { text.backgroundColor = GhostPalette.editor }
-        if text.insertionPointColor != GhostPalette.insertion { text.insertionPointColor = GhostPalette.insertion }
-        if scroll.backgroundColor != GhostPalette.editor { scroll.backgroundColor = GhostPalette.editor }
+    private var style: WritingStyle {
+        WritingStyle(font: GhostType.editor(zoom: zoom, appearance: appearance),
+                     colors: EditorTheme.resolve(scheme == .dark ? appearance.dark : appearance.light))
+    }
+
+    struct WritingStyle {
+        let font: NSFont
+        let colors: EditorTheme
+
+        func apply(to text: NSTextView, in scroll: NSScrollView) {
+            if text.font != font { text.font = font }
+            if text.textColor != colors.text { text.textColor = colors.text }
+            if text.backgroundColor != colors.background { text.backgroundColor = colors.background }
+            if text.insertionPointColor != colors.insertion { text.insertionPointColor = colors.insertion }
+            if scroll.backgroundColor != colors.background { scroll.backgroundColor = colors.background }
+        }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
+        var pendingStyle: WritingStyle?
+        private func finishComposition(in text: NSTextView) {
+            guard let pendingStyle, !text.hasMarkedText(), let scroll = text.enclosingScrollView else { return }
+            self.pendingStyle = nil
+            pendingStyle.apply(to: text, in: scroll)
+        }
+
         let session: EditorSession
         var buffer: EditorDocumentBuffer { session.buffer }
 
@@ -82,6 +106,7 @@ struct MarkdownTextView: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let text = notification.object as? NSTextView, !session.closed else { return }
+            finishComposition(in: text)
             (text.window?.windowController as? EditorWindowController)?.insertion.changed()
             session.headings.invalidate()
             buffer.dirty = true
@@ -93,6 +118,7 @@ struct MarkdownTextView: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let text = notification.object as? NSTextView, !session.closed,
                   !text.hasMarkedText() else { return }
+            finishComposition(in: text)
             buffer.selection = text.selectedRange()
             session.status.selectionChanged()
             session.changed()

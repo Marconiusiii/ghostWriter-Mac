@@ -8,8 +8,22 @@ enum GhostType {
     static let detail = Font.callout
     static let symbol = Font.title3.weight(.medium)
 
-    static func editor(zoom: Int) -> NSFont {
-        let base = NSFont.preferredFont(forTextStyle: .body).pointSize
-        return .monospacedSystemFont(ofSize: base * CGFloat(zoom) / 100, weight: .regular)
+    static func editor(zoom: Int, appearance: EditorAppearance = EditorAppearance()) -> NSFont {
+        let size = appearance.baseSize * CGFloat(zoom) / 100
+        switch appearance.font {
+        case .monospaced: break
+        case .system: return .systemFont(ofSize: size)
+        case .serif, .rounded:
+            let system = NSFont.systemFont(ofSize: size)
+            let design: NSFontDescriptor.SystemDesign = appearance.font == .serif ? .serif : .rounded
+            if let descriptor = system.fontDescriptor.withDesign(design),
+               let font = NSFont(descriptor: descriptor, size: size) { return font }
+            return system
+        case .custom:
+            if let name = appearance.customFontName, let font = NSFont(name: name, size: size) {
+                return font
+            }
+        }
+        return .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 }
