@@ -27,11 +27,14 @@ struct FileCommands: Commands {
 
 	var body: some Commands {
 		CommandGroup(replacing: .newItem) {
-			Button("New Document...") {
+			Button("New Document") { editors.newDocument() }
+				.keyboardShortcut("n")
+			Button("New Library Document...") {
 				if let active { active.present(.document, inRender: editors.renderActive) }
 				else if let store { store.sheet = .document(store.directory) }
 			}
-			.keyboardShortcut("n").disabled(store == nil && active == nil)
+			.keyboardShortcut("n", modifiers: [.command, .option])
+			.disabled(editors.store.disconnected || editors.store.working || (store == nil && active == nil))
 			Button("New Folder...") {
 				if let store { store.sheet = .folder(store.directory) }
 			}
@@ -52,16 +55,25 @@ struct FileCommands: Commands {
 				let windows = NSApp.windows.filter {
 					$0.isMainWindow || $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized || $0.tabGroup != nil)
 				}
-				for window in windows where window.styleMask.contains(.closable) && window.attachedSheet == nil {
-					window.performClose(nil)
-					// Cancel or a failed save stops Close All at this document.
-					if let editor = window.windowController as? EditorWindowController, !editor.session.closed { break }
+				Task { @MainActor in
+					for window in windows where window.styleMask.contains(.closable) && window.attachedSheet == nil {
+						if let editor = window.windowController as? EditorWindowController {
+							guard await editor.reviewAndClose() else { break }
+						} else {
+							window.performClose(nil)
+						}
+					}
 				}
 			}
 			.keyboardShortcut("w", modifiers: [.command, .option])
 			Divider()
-			Button("Save") { active?.save() }
+			Button("Save") { if let active { editors.save(active) } }
 				.keyboardShortcut("s").disabled(active == nil)
+			if let active, active.libraryURL == nil {
+				Button("Save to Library...") { editors.saveToLibrary(active) }
+					.keyboardShortcut("s", modifiers: [.command, .option])
+					.disabled(editors.store.disconnected || editors.store.working)
+			}
 			if let active, let url = active.libraryURL {
 				Button("Rename...") { active.present(.rename, inRender: editors.renderActive) }
 				Button("Duplicate") { editors.store.duplicate(url, from: active) }

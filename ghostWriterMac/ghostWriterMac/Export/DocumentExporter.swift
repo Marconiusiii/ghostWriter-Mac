@@ -24,25 +24,36 @@ nonisolated struct DocumentExporter: Sendable {
 		}
 	}
 
-	func write(source: URL, to destination: URL, language: String, snapshot: Data? = nil) throws {
-		guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath(),
-				!Self.sameFile(source, destination) else {
-			throw Failure.sameFile
-		}
+	func write(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
+				title: String = "Untitled") throws {
+		let name = source?.deletingPathExtension().lastPathComponent ?? title
 		let data: Data
-		do {
-			data = try snapshot ?? CoordinatedFileAccess.read(source)
-		} catch let error as DocumentAvailability {
-			throw error
-		} catch {
-			throw Failure.unreadable(source.lastPathComponent)
+		if let source {
+			data = try sourceData(source, destination: destination, snapshot: snapshot)
+		} else if let snapshot {
+			data = snapshot
+		} else {
+			throw Failure.unreadable(name)
 		}
-
-		let result = try convert(data, source: source, language: language)
+		let result = try convert(data, source: source, title: name, language: language)
 		do {
 			try result.write(to: destination, options: .atomic)
 		} catch {
 			throw Failure.write(destination.lastPathComponent)
+		}
+	}
+
+	private func sourceData(_ source: URL, destination: URL, snapshot: Data?) throws -> Data {
+		guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath(),
+				!Self.sameFile(source, destination) else {
+			throw Failure.sameFile
+		}
+		do {
+			return try snapshot ?? CoordinatedFileAccess.read(source)
+		} catch let error as DocumentAvailability {
+			throw error
+		} catch {
+			throw Failure.unreadable(source.lastPathComponent)
 		}
 	}
 
@@ -55,10 +66,10 @@ nonisolated struct DocumentExporter: Sendable {
 		return original.isEqual(target)
 	}
 
-	private func convert(_ data: Data, source: URL, language: String) throws -> Data {
+	private func convert(_ data: Data, source: URL?, title: String, language: String) throws -> Data {
 		if format == .markdown { return data }
 		guard var markdown = String(data: data, encoding: .utf8) else {
-			throw Failure.invalidText(source.lastPathComponent)
+			throw Failure.invalidText(source?.lastPathComponent ?? title)
 		}
 		if markdown.first == "\u{feff}" { markdown.removeFirst() }
 		// The shared parser splits on LF. Keep the original bytes for Markdown copies.
@@ -66,7 +77,6 @@ nonisolated struct DocumentExporter: Sendable {
 			markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
 				.replacingOccurrences(of: "\r", with: "\n")
 		}
-		let title = source.deletingPathExtension().lastPathComponent
 		if format == .plainText {
 			return Data(PlainTextWriter.write(title: title, markdown: markdown, thematicSeparator: separator).utf8)
 		}
@@ -75,7 +85,7 @@ nonisolated struct DocumentExporter: Sendable {
 		var selectedStyle = style
 		let css: HTMLExportStyle = output == .contentOnly ? .none : try selectedStyle.resolve()
 		let body = MarkdownRenderer.html(
-			from: markdown, title: title, sourceDirectory: source.deletingLastPathComponent(),
+			from: markdown, title: title, sourceDirectory: source?.deletingLastPathComponent(),
 			embedLocalImages: true, includesTableOfContents: includesTableOfContents, identifiesHeadings: true,
 			export: output
 		)

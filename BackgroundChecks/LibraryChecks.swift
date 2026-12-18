@@ -19,6 +19,7 @@ import Foundation
 		}
 		try await CustomStylesheetChecks.run(root: root.appendingPathComponent(".styles", isDirectory: true))
 		try MarkdownRendererChecks.run(root: root.appendingPathComponent(".renderer", isDirectory: true))
+		try await UntitledDocumentChecks.run(root: root.appendingPathComponent(".drafts", isDirectory: true), defaults: defaults)
 		try await ExternalDocumentChecks.run(root: root.appendingPathComponent(".external", isDirectory: true), defaults: defaults)
 		try DocumentExportChecks.run(root: root.appendingPathComponent(".exports", isDirectory: true))
 		let settings = AppSettings(defaults: defaults)

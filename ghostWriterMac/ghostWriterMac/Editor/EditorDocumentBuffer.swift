@@ -46,9 +46,13 @@ import Observation
 		let current = currentText
 		let data = Data(current.utf8)
 		try CoordinatedFileAccess.write(destination) { try data.write(to: $0, options: .withoutOverwriting) }
-		text = current
-		saved = data
-		location = .library(destination)
+		adoptFile(.library(destination), text: current)
+	}
+
+	func adoptFile(_ location: EditorDocumentLocation, text: String) {
+		self.text = text
+		saved = Data(text.utf8)
+		self.location = location
 		dirty = false
 	}
 

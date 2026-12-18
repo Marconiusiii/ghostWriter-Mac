@@ -38,7 +38,7 @@ struct MarkdownTextView: NSViewRepresentable {
 		coordinator.session.headings.detach()
 		text.delegate = nil
 		if !coordinator.session.closed {
-			coordinator.session.save()
+			if coordinator.session.libraryURL != nil { coordinator.session.save() }
 			coordinator.session.buffer.readText = nil
 		}
 	}

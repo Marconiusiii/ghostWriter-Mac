@@ -19,9 +19,9 @@ import UniformTypeIdentifiers
 	}
 
 	// Use a modal decision so Close All and Quit review one document at a time.
-	static func confirmClose(_ session: EditorSession, window: NSWindow) -> Bool {
-		guard session.externalDocument != nil, session.buffer.dirty else { return session.prepareToClose() }
+	static func confirmClose(_ session: EditorSession, window: NSWindow, manager: EditorWindowManager) async -> Bool {
 		guard window.attachedSheet == nil, session.sheet == nil else { return false }
+		guard session.libraryURL == nil, session.buffer.dirty else { return session.prepareToClose() }
 		if window.isMiniaturized { window.deminiaturize(nil) }
 		window.tabGroup?.selectedWindow = window
 		window.makeKeyAndOrderFront(nil)
@@ -35,7 +35,10 @@ import UniformTypeIdentifiers
 		discard.keyEquivalent = "d"
 		discard.keyEquivalentModifierMask = .command
 		switch alert.runModal() {
-		case .alertFirstButtonReturn: return session.save()
+		case .alertFirstButtonReturn:
+			return await withCheckedContinuation { continuation in
+				manager.save(session) { continuation.resume(returning: $0) }
+			}
 		case .alertThirdButtonReturn: return true
 		default: return false
 		}

@@ -25,6 +25,68 @@ import Observation
 		store.updateTitle = { [weak self] session in self?.controller(for: session)?.updateTitle() }
 	}
 
+	func newDocument(tabIn parent: EditorWindowController? = nil) {
+		do {
+			let session = try store.editorSessions.untitled()
+			show(session, mode: parent == nil ? nil : .tabs, parent: parent)
+		} catch {
+			ExternalDocumentController.report(["Could not create a document. Close unused windows and try again."])
+		}
+	}
+
+	func saveToLibrary(_ session: EditorSession, completion: ((Bool) -> Void)? = nil) {
+		guard !session.closed, session.sheet == nil, session.libraryURL == nil else {
+			completion?(false)
+			return
+		}
+		guard !store.working, !store.disconnected else {
+			session.failure = "The Library is unavailable. Check the Library in Settings or choose Ask Where to Save in General."
+			completion?(false)
+			return
+		}
+		session.librarySaveCompletion = completion
+		session.present(.saveToLibrary, inRender: renderActive && active === session)
+	}
+
+	func save(_ session: EditorSession, completion: ((Bool) -> Void)? = nil) {
+		guard !session.closed, session.sheet == nil else {
+			completion?(false)
+			return
+		}
+		if session.url != nil {
+			let result = session.save()
+			completion?(result)
+			return
+		}
+		if settings.newDocumentDestination == .library {
+			saveToLibrary(session, completion: completion)
+			return
+		}
+		let panel = NSSavePanel()
+		panel.allowedContentTypes = [ExternalMarkdownDocument.type]
+		panel.nameFieldStringValue = session.title + ".md"
+		guard panel.runModal() == .OK, let target = panel.url else {
+			completion?(false)
+			return
+		}
+		do {
+			let document = try ExternalMarkdownDocument(target, creating: true)
+			guard !store.containsLibraryFile(document.url) else {
+				session.failure = "Use Save to Library to save in this folder."
+				completion?(false)
+				return
+			}
+			let replacing = FileManager.default.fileExists(atPath: document.url.path)
+			try store.editorSessions.saveDraft(session, to: document, replacing: replacing)
+			controller(for: session)?.updateTitle()
+			completion?(true)
+		} catch {
+			session.failure = error is LibraryError || error is DocumentAvailability ? error.localizedDescription :
+				"Could not save \(target.lastPathComponent). Check permissions or choose another location."
+			completion?(false)
+		}
+	}
+
 	func openPanel() {
 		openFiles(ExternalDocumentController.chooseFiles())
 	}
@@ -66,15 +128,22 @@ import Observation
 		ExternalDocumentController.report(failures)
 	}
 
-	func prepareToQuit() -> Bool {
+	func prepareToQuit() async -> Bool {
 		guard store.saveLibraryEditors() else { return false }
 		let external = store.editorSessions.all.filter { $0.libraryURL == nil }
+		var discarded: [UUID: Data] = [:]
 		for session in external {
 			guard let window = controller(for: session)?.window,
-					ExternalDocumentController.confirmClose(session, window: window) else { return false }
+					await ExternalDocumentController.confirmClose(session, window: window, manager: self) else { return false }
+			if session.buffer.dirty { discarded[session.id] = session.buffer.exportData }
 		}
-		// Commit discard decisions only after every document has been reviewed.
-		for session in external { store.finish(session) }
+		// A Library sheet can leave other windows editable while Quit is pending.
+		// Never discard something written after its window was reviewed.
+		guard store.saveLibraryEditors() else { return false }
+		for session in store.editorSessions.all where session.libraryURL == nil && session.buffer.dirty {
+			guard discarded[session.id] == session.buffer.exportData else { return false }
+		}
+		for session in external where !session.closed { store.finish(session) }
 		return true
 	}
 
@@ -82,7 +151,7 @@ import Observation
 		controllers.first { $0.session === session }
 	}
 
-	private func show(_ session: EditorSession, mode: DocumentOpeningPreference?) {
+	private func show(_ session: EditorSession, mode: DocumentOpeningPreference?, parent: EditorWindowController? = nil) {
 		if let window = controller(for: session)?.window {
 			if window.isMiniaturized { window.deminiaturize(nil) }
 			window.tabGroup?.selectedWindow = window
@@ -91,7 +160,7 @@ import Observation
 		}
 		let controller = EditorWindowController(session: session, manager: self)
 		guard let window = controller.window else { return }
-		let destination = controllers.first?.window
+		let destination = parent?.window ?? controllers.first?.window
 		controllers.append(controller)
 		if (mode ?? settings.documentOpening) == .tabs, let destination {
 			if destination.isMiniaturized { destination.deminiaturize(nil) }

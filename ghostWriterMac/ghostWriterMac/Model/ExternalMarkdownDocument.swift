@@ -7,14 +7,15 @@ final class ExternalMarkdownDocument {
 	private let grant: URL?
 	let url: URL
 
-	init(_ selected: URL) throws {
+	init(_ selected: URL, creating: Bool = false) throws {
 		guard selected.isFileURL, ["md", "markdown"].contains(selected.pathExtension.lowercased()) else {
 			throw CocoaError(.fileReadUnsupportedScheme)
 		}
 		let access = selected.startAccessingSecurityScopedResource()
 		do {
 			let file = selected.resolvingSymlinksInPath().standardizedFileURL
-			guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+			let exists = FileManager.default.fileExists(atPath: file.path)
+			guard try (creating && !exists) || file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
 					["md", "markdown"].contains(file.pathExtension.lowercased()) else {
 				throw CocoaError(.fileReadInvalidFileName)
 			}

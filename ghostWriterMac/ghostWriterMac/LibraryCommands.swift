@@ -6,7 +6,7 @@ struct LibraryActions: View {
 
 	var body: some View {
 		if url.hasDirectoryPath {
-			Button("New Document") { store.sheet = .document(url) }
+			Button("New Library Document") { store.sheet = .document(url) }
 			Button("New Folder") { store.sheet = .folder(url) }
 			Divider()
 		}

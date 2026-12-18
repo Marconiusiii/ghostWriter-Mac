@@ -5,7 +5,7 @@ struct NewDocumentView: View {
 	let parent: URL
 	var owner: EditorSession? = nil
 	var body: some View {
-		NameSheet(title: "New Document", label: "Document Name", action: "Create") {
+		NameSheet(title: "New Library Document", label: "Document Name", action: "Create") {
 			store.create($0, parent: parent, folder: false, from: owner)
 		}
 	}

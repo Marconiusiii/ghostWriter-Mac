@@ -13,7 +13,7 @@ struct LibrarySidebar: View {
 				.ghostRow().tag(Location.folder(store.root))
 				.folderDestination(store: store, url: store.root, name: store.storage.name)
 				.contextMenu {
-					Button("New Document") { store.sheet = .document(store.root) }
+					Button("New Library Document") { store.sheet = .document(store.root) }
 					Button("New Folder") { store.sheet = .folder(store.root) }
 				}
 			OutlineGroup(store.folders, children: \.children) { folder in

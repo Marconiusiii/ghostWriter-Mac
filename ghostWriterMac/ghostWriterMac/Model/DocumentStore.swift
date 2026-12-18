@@ -238,8 +238,7 @@ enum LibrarySheet: Identifiable {
 			url = pendingOpen
 			pendingOpen = nil
 		}
-		if let url { open(url, in: owner?.pendingMode, from: owner) }
-		owner?.pendingMode = nil
+		if let url { open(url, from: owner) }
 	}
 
 	func finish(_ session: EditorSession) {
@@ -322,13 +321,25 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
+	func saveToLibrary(_ session: EditorSession, name: String, parent: URL) throws {
+		guard !working, !disconnected, directories.contains(parent),
+				!session.closed, session.libraryURL == nil else { throw LibraryError.invalidLocation }
+		let target = try storage.destination(name, in: parent, folder: false)
+		guard editorSessions.existing(at: target) == nil else { throw LibraryError.exists }
+		let text = session.buffer.currentText
+		try CoordinatedFileAccess.write(target) { try Data(text.utf8).write(to: $0, options: .withoutOverwriting) }
+		session.adoptFile(.library(target), text: text, positions: positions, metadata: metadata)
+		updateTitle?(session)
+		do { try reload() }
+		catch { failure = "Saved \(target.lastPathComponent), but the Library could not refresh. Reopen the Library." }
+	}
+
 	func create(_ name: String, parent: URL, folder: Bool, from owner: EditorSession? = nil) {
 		guard !disconnected, !working else { return }
 		perform(from: owner) {
 			let url = try storage.create(name, in: parent, folder: folder)
 			try reload()
 			if let owner {
-				if case .newTab = owner.sheet { owner.pendingMode = .tabs }
 				owner.pendingOpen = url
 				owner.sheet = nil
 			} else {

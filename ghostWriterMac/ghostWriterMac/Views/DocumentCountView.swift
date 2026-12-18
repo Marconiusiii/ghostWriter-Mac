@@ -2,7 +2,8 @@ import SwiftUI
 
 struct DocumentCountView: View {
 	let store: DocumentStore
-	let url: URL
+	let url: URL?
+	private var title: String { owner?.title ?? url?.libraryTitle ?? "Untitled" }
 	var owner: EditorSession? = nil
 	@Environment(\.dismiss) private var dismiss
 	@State private var result: FolderTextCount?
@@ -12,7 +13,7 @@ struct DocumentCountView: View {
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
 			Text("Word Count").ghostHeading()
-			Text(url.libraryTitle).font(GhostType.documentTitle)
+			Text(title).font(GhostType.documentTitle)
 			if let result {
 				LabeledContent("Words", value: result.words.formatted())
 				LabeledContent("Sentences", value: result.sentences.formatted())
@@ -37,8 +38,8 @@ struct DocumentCountView: View {
 
 	private func count() async {
 		do {
-			let session = owner ?? store.session(for: url)
-			if session == nil, store.remoteOnly.contains(url) {
+			let session = owner ?? url.flatMap { store.session(for: $0) }
+			if let url, session == nil, store.remoteOnly.contains(url) {
 				progress = "Downloading document…"
 				try FileManager.default.startDownloadingUbiquitousItem(at: url)
 				while store.remoteOnly.contains(url) {
@@ -57,6 +58,7 @@ struct DocumentCountView: View {
 				if let snapshot {
 					source = snapshot
 				} else {
+					guard let file else { throw CocoaError(.fileReadNoSuchFile) }
 					let data = try CoordinatedFileAccess.read(file)
 					guard let text = String(data: data, encoding: .utf8) else {
 						throw CocoaError(.fileReadInapplicableStringEncoding)
@@ -71,12 +73,12 @@ struct DocumentCountView: View {
 		} catch is CancellationError {
 			return
 		} catch {
-			if store.remoteOnly.contains(url) {
-				failure = "Could not download \(url.libraryTitle). Check your iCloud connection and try again."
+			if let url, store.remoteOnly.contains(url) {
+				failure = "Could not download \(title). Check your iCloud connection and try again."
 			} else if (error as? CocoaError)?.code == .fileReadInapplicableStringEncoding {
-				failure = "Could not count \(url.libraryTitle). Save the document as UTF-8 and try again."
+				failure = "Could not count \(title). Save the document as UTF-8 and try again."
 			} else {
-				failure = "Could not count \(url.libraryTitle). \(error.localizedDescription) Check the file's location and permissions."
+				failure = "Could not count \(title). \(error.localizedDescription) Check the file's location and permissions."
 			}
 		}
 	}

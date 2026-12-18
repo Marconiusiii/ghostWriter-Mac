@@ -4,7 +4,7 @@ import Observation
 // Resolve the current URL at the time of the action. An open file or one
 // of its parent folders may be moved while an editor sheet is visible.
 enum EditorSheet: Identifiable {
-	case document, newTab, rename, export, link, table, footnote, outline, jumpToLine, wordCount
+	case document, saveToLibrary, rename, export, link, table, footnote, outline, jumpToLine, wordCount
 	var id: Self { self }
 }
 
@@ -16,8 +16,8 @@ enum EditorSheet: Identifiable {
 	let buffer: EditorDocumentBuffer
 	@ObservationIgnored var externalDocument: ExternalMarkdownDocument?
 	@ObservationIgnored var editedStateChanged: ((Bool) -> Void)?
-	private let positions: EditorPositionStore?
-	private let metadata: DocumentLibraryMetadataStore?
+	private var positions: EditorPositionStore?
+	private var metadata: DocumentLibraryMetadataStore?
 	private var localDetails = DocumentDetails()
 	private let autosave = EditorSaveController()
 	private(set) var closed = false
@@ -55,10 +55,11 @@ enum EditorSheet: Identifiable {
 
 	var failure: String?
 	var pendingOpen: URL?
-	var pendingMode: DocumentOpeningPreference?
+	@ObservationIgnored var librarySaveCompletion: ((Bool) -> Void)?
+	let draftTitle: String
 	var url: URL? { buffer.location.url }
 	var libraryURL: URL? { buffer.location.libraryURL }
-	var title: String { url?.libraryTitle ?? "Untitled" }
+	var title: String { url?.libraryTitle ?? draftTitle }
 
 	var details: DocumentDetails {
 		guard let libraryURL, let metadata else { return localDetails }
@@ -74,12 +75,27 @@ enum EditorSheet: Identifiable {
 	}
 
 	init(location: EditorDocumentLocation, positions: EditorPositionStore? = nil,
-		metadata: DocumentLibraryMetadataStore? = nil, text: String = "") throws {
+		metadata: DocumentLibraryMetadataStore? = nil, text: String = "", draftTitle: String = "Untitled") throws {
+		self.draftTitle = draftTitle
 		self.positions = positions
 		self.metadata = metadata
 		let position = location.url.flatMap { positions?.position(for: $0) } ?? 0
 		buffer = try EditorDocumentBuffer(location: location, position: position, text: text)
 		status = EditorStatusController(buffer: buffer)
+	}
+
+	func adoptFile(_ location: EditorDocumentLocation, text: String, positions: EditorPositionStore,
+					metadata: DocumentLibraryMetadataStore? = nil, document: ExternalMarkdownDocument? = nil) {
+		self.positions = positions
+		self.metadata = metadata
+		externalDocument = document
+		buffer.adoptFile(location, text: text)
+		if let url {
+			positions.save(position: buffer.position, for: url)
+			metadata?.setStyle(localDetails.style, for: url)
+			metadata?.recordOpened(url)
+		}
+		editedStateChanged?(false)
 	}
 
 	func renderDocument(settings: AppSettings, explicit: Bool = true) {
@@ -91,7 +107,7 @@ enum EditorSheet: Identifiable {
 		guard !closed else { return }
 		if libraryURL != nil { autosave.schedule { [weak self] in self?.save() } }
 		if buffer.dirty {
-			if externalDocument != nil { editedStateChanged?(true) }
+			if libraryURL == nil { editedStateChanged?(true) }
 			render.scheduleUpdate(self)
 		}
 	}

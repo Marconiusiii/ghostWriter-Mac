@@ -20,11 +20,11 @@ enum EditorSessionChecks {
 		try await DocumentStatusChecks.run(defaults: defaults, buffer: preface.buffer)
 		var requested: DocumentOpeningPreference?
 		store.presentEditor = { _, mode in requested = mode }
-		preface.sheet = .newTab
+		preface.sheet = .document
 		store.create("Chapter", parent: parent, folder: false, from: preface)
 		try verify(store.sessions.count == 1)
 		store.sheetDismissed(from: preface)
-		try verify(requested == .tabs && store.sessions.count == 2)
+		try verify(requested == nil && store.sessions.count == 2)
 		let chapter = store.sessions.last!
 		try verify(chapter !== preface && store.selected == first)
 		store.select(chapter.url)
@@ -72,7 +72,7 @@ enum EditorSessionChecks {
 		try verify(store.saveAll())
 		store.discard(draft)
 		try verify(reopened.closed && !preface.closed && store.sessions.count == 1)
-		print("Independent sessions, duplicate opens, tab requests, folder changes and quit protection passed")
+		print("Independent sessions, duplicate opens, Library creation, folder changes and quit protection passed")
 	}
 
 	@MainActor private static func checkRendering(_ first: EditorSession, _ second: EditorSession,

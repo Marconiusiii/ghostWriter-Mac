@@ -40,11 +40,16 @@ extension View {
 			session.headings.finishNavigationSheet()
 			session.finishInsertionSheet()
 			store.sheetDismissed(from: session)
+			let completion = session.librarySaveCompletion
+			session.librarySaveCompletion = nil
+			completion?(session.libraryURL != nil && !session.buffer.dirty)
 		}) { sheet in
 			Group {
 				switch sheet {
-				case .document, .newTab:
-					NewDocumentView(store: store, parent: session.libraryURL?.deletingLastPathComponent() ?? store.directory, owner: session)
+				case .saveToLibrary:
+					SaveToLibraryView(store: store, session: session)
+				case .document:
+					NewDocumentView(store: store, parent: store.directory, owner: session)
 				case .rename:
 					NameSheet(title: "Rename Document", label: "Name", action: "Rename",
 								initial: session.title) { name in
@@ -69,9 +74,9 @@ extension View {
 				case .footnote:
 					FootnoteInsertionView(insert: session.insert)
 				case .wordCount:
-					if let url = session.url { DocumentCountView(store: store, url: url, owner: session) }
+					DocumentCountView(store: store, url: session.url, owner: session)
 				case .export:
-					if let url = session.url { ExportSheet(store: store, url: url, owner: session) }
+					ExportSheet(store: store, url: session.url, owner: session)
 				}
 			}
 			.editorFailure(session, store: store, inSheet: true)

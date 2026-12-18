@@ -89,7 +89,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 		self.manager = manager
 		insertion = EditorInsertionController(text: scroll.documentView as? NSTextView, session: session,
 												settings: manager.settings)
-		tools = EditorToolbar(session: session, settings: manager.settings, insertion: insertion)
+		tools = EditorToolbar(session: session, manager: manager, insertion: insertion)
 		let editor = EditorView(session: session, store: manager.store, scroll: scroll)
 			.ghostTheme(manager.settings)
 		let host = NSHostingController(rootView: editor)
@@ -175,7 +175,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
 	override func newWindowForTab(_ sender: Any?) {
 		guard session.sheet == nil else { return }
-		session.sheet = .newTab
+		manager?.newDocument(tabIn: self)
 	}
 
 	func windowDidBecomeKey(_ notification: Notification) {
@@ -199,8 +199,22 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 		manager?.resigned(session)
 	}
 
+	private var reviewingClose = false
+
+	func reviewAndClose() async -> Bool {
+		guard !reviewingClose, !session.closed, let window, let manager else { return false }
+		reviewingClose = true
+		defer { reviewingClose = false }
+		guard await ExternalDocumentController.confirmClose(session, window: window, manager: manager) else { return false }
+		guard !session.closed else { return true }
+		window.close()
+		return true
+	}
+
 	func windowShouldClose(_ sender: NSWindow) -> Bool {
-		ExternalDocumentController.confirmClose(session, window: sender)
+		guard session.libraryURL == nil, session.buffer.dirty else { return session.prepareToClose() }
+		Task { _ = await reviewAndClose() }
+		return false
 	}
 
 	func windowWillClose(_ notification: Notification) {

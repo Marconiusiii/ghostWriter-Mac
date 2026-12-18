@@ -62,9 +62,38 @@ enum EditorDocumentLocation: Equatable {
 	}
 
 	func untitled(text: String = "") throws -> EditorSession {
-		let session = try EditorSession(location: .untitled, text: text)
+		let names = Set(all.map(\.title))
+		var name = "Untitled"
+		var number = 1
+		while names.contains(name) {
+			number += 1
+			name = "Untitled \(number)"
+		}
+		let session = try EditorSession(location: .untitled, text: text, draftTitle: name)
 		all.append(session)
 		return session
+	}
+
+	func saveDraft(_ session: EditorSession, to document: ExternalMarkdownDocument, replacing: Bool) throws {
+		guard !session.closed, session.url == nil, existing(at: document.url) == nil else {
+			throw LibraryError.exists
+		}
+		if replacing {
+			try DocumentAvailability.requireLocal(document.url)
+			let key: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+			if let target = try document.url.resourceValues(forKeys: key).fileResourceIdentifier {
+				for case let url? in all.map(\.url) {
+					if let identifier = try? url.resourceValues(forKeys: key).fileResourceIdentifier,
+						identifier.isEqual(target) { throw LibraryError.exists }
+				}
+			}
+		}
+		let text = session.buffer.currentText
+		let data = Data(text.utf8)
+		try CoordinatedFileAccess.write(document.url, options: replacing ? .forReplacing : []) { target in
+			try data.write(to: target, options: replacing ? .atomic : .withoutOverwriting)
+		}
+		session.adoptFile(.external(document.url), text: text, positions: externalPositions, document: document)
 	}
 
 	func finish(_ session: EditorSession) {

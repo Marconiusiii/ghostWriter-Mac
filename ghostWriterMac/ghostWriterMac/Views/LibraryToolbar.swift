@@ -5,7 +5,7 @@ struct LibraryToolbar: ToolbarContent {
 
 	var body: some ToolbarContent {
 		ToolbarItem(placement: .primaryAction) {
-			Button("New Document", systemImage: "square.and.pencil") {
+			Button("New Library Document", systemImage: "square.and.pencil") {
 				store.sheet = .document(store.directory)
 			}
 			.ghostToolbarAction()

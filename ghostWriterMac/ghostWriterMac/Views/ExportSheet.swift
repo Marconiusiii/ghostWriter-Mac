@@ -3,7 +3,11 @@ import UniformTypeIdentifiers
 
 struct ExportSheet: View {
 	let store: DocumentStore
-	let url: URL
+	let url: URL?
+	private var title: String { owner?.title ?? url?.libraryTitle ?? "Untitled" }
+	private var details: DocumentDetails {
+		owner?.details ?? url.map { store.metadata.details(for: $0) } ?? DocumentDetails()
+	}
 	var owner: EditorSession? = nil
 	@Environment(AppSettings.self) private var settings
 	@Environment(\.dismiss) private var dismiss
@@ -12,7 +16,7 @@ struct ExportSheet: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
-			Text("Export \(url.libraryTitle)").ghostHeading()
+			Text("Export \(title)").ghostHeading()
 			Picker("Format", selection: $options.format) {
 				ForEach(DocumentExportFormat.allCases, id: \.self) { format in
 					Text(format.label).tag(format)
@@ -43,7 +47,7 @@ struct ExportSheet: View {
 		.interactiveDismissDisabled(exporting)
 		.ghostSheet("Export")
 		.onAppear {
-			options.style = (owner?.details ?? store.metadata.details(for: url)).style ?? settings.defaultStyle
+			options.style = details.style ?? settings.defaultStyle
 		}
 	}
 
@@ -56,23 +60,24 @@ struct ExportSheet: View {
 		let request = options
 		let panel = NSSavePanel()
 		panel.allowedContentTypes = [request.format.contentType]
-		panel.nameFieldStringValue = request.format.filename(for: url.libraryTitle)
+		panel.nameFieldStringValue = request.format.filename(for: title)
 		panel.beginSheetModal(for: window) { result in
 			guard result == .OK, let target = panel.url else { return }
-			let session = owner ?? store.session(for: url)
-			if store.disconnected, session?.externalDocument == nil {
+			let session = owner ?? url.flatMap { store.session(for: $0) }
+			if store.disconnected, owner == nil || owner?.libraryURL != nil {
 				reportError(DocumentAvailability.unavailable.localizedDescription)
 				return
 			}
 			let source = session?.url ?? url
-			let language = (session?.details ?? store.metadata.details(for: source)).language
+			let language = details.language
+			let name = title
 			let snapshot = session?.buffer.exportData
 			exporting = true
 			Task {
 				defer { exporting = false }
 				do {
 					try await Task.detached(priority: .userInitiated) {
-						try request.write(source: source, to: target, language: language, snapshot: snapshot)
+						try request.write(source: source, to: target, language: language, snapshot: snapshot, title: name)
 					}.value
 					dismiss()
 				} catch {

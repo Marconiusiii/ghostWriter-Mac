@@ -43,6 +43,10 @@ enum IndentUnit: String, CaseIterable, Identifiable {
 	}
 }
 
+enum NewDocumentDestination: String {
+	case ask, library
+}
+
 enum RenderLocation: String {
 	case window, split
 }
@@ -74,6 +78,9 @@ enum RenderLocation: String {
 	}
 	var indentUnit: IndentUnit {
 		didSet { defaults.set(indentUnit.rawValue, forKey: "indentUnit") }
+	}
+	var newDocumentDestination: NewDocumentDestination {
+		didSet { defaults.set(newDocumentDestination.rawValue, forKey: "newDocumentDestination") }
 	}
 	var documentOpening: DocumentOpeningPreference {
 		didSet { defaults.set(documentOpening.rawValue, forKey: "documentOpening") }
@@ -140,6 +147,7 @@ enum RenderLocation: String {
 		} else {
 			fileListFields = Set(FileListField.allCases)
 		}
+		newDocumentDestination = NewDocumentDestination(rawValue: defaults.string(forKey: "newDocumentDestination") ?? "") ?? .ask
 		documentOpening = DocumentOpeningPreference(rawValue: defaults.string(forKey: "documentOpening") ?? "") ?? .windows
 		appearance = AppearanceMode(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
 		let saved = defaults.integer(forKey: "textZoom")

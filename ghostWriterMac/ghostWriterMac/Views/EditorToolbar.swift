@@ -2,7 +2,7 @@ import AppKit
 
 final class EditorToolbar: NSObject, NSToolbarDelegate {
 	private let session: EditorSession
-	private let settings: AppSettings
+	private weak var manager: EditorWindowManager?
 	private let insertion: EditorInsertionController
 	private let outline = NSToolbarItem.Identifier("editor.outline")
 	private let insert = NSToolbarItem.Identifier("editor.insert")
@@ -11,10 +11,10 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 	private let save = NSToolbarItem.Identifier("editor.save")
 	private let export = NSToolbarItem.Identifier("editor.export")
 
-	init(session: EditorSession, settings: AppSettings, insertion: EditorInsertionController) {
+	init(session: EditorSession, manager: EditorWindowManager, insertion: EditorInsertionController) {
 		self.insertion = insertion
 		self.session = session
-		self.settings = settings
+		self.manager = manager
 		super.init()
 	}
 
@@ -68,8 +68,8 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 		return item
 	}
 
-	@objc private func renderDocument() { session.renderDocument(settings: settings) }
-	@objc private func create() { session.sheet = .document }
-	@objc private func saveDocument() { session.save() }
+	@objc private func renderDocument() { if let manager { session.renderDocument(settings: manager.settings) } }
+	@objc private func create() { manager?.newDocument() }
+	@objc private func saveDocument() { manager?.save(session) }
 	@objc private func exportDocument() { session.sheet = .export }
 }

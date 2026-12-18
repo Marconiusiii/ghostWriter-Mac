@@ -71,6 +71,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 	func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
 	func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-		editors.prepareToQuit() ? .terminateNow : .terminateCancel
+		let sessions = editors.store.editorSessions.all
+		if !sessions.contains(where: { $0.libraryURL == nil && $0.buffer.dirty }) {
+			return editors.store.saveAll() ? .terminateNow : .terminateCancel
+		}
+		Task { @MainActor in
+			let ready = await editors.prepareToQuit()
+			sender.reply(toApplicationShouldTerminate: ready)
+		}
+		return .terminateLater
 	}
 }
