@@ -191,6 +191,10 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
+	func containsLibraryFile(_ url: URL) -> Bool {
+		url.pathComponents.starts(with: root.resolvingSymlinksInPath().pathComponents)
+	}
+
 	func session(for url: URL) -> EditorSession? {
 		guard let session = editorSessions.existing(at: url), session.libraryURL != nil else { return nil }
 		return session
@@ -241,6 +245,10 @@ enum LibrarySheet: Identifiable {
 	func finish(_ session: EditorSession) {
 		if let url = session.libraryURL { refreshFile(url) }
 		editorSessions.finish(session)
+	}
+
+	func saveLibraryEditors() -> Bool {
+		save(sessions)
 	}
 
 	func saveAll() -> Bool {
@@ -461,7 +469,7 @@ extension DocumentStore {
 			throw DocumentAvailability.downloading("The Library")
 		}
 		try destination.prepare()
-		guard save(sessions) else { throw DocumentAvailability.saveFailed }
+		guard saveLibraryEditors() else { throw DocumentAvailability.saveFailed }
 		let previous = storage
 		let oldPositions = positions
 		let oldMetadata = metadata

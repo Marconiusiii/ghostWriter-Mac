@@ -43,7 +43,7 @@ struct ExportSheet: View {
 		.interactiveDismissDisabled(exporting)
 		.ghostSheet("Export")
 		.onAppear {
-			options.style = store.metadata.details(for: url).style ?? settings.defaultStyle
+			options.style = (owner?.details ?? store.metadata.details(for: url)).style ?? settings.defaultStyle
 		}
 	}
 
@@ -59,22 +59,20 @@ struct ExportSheet: View {
 		panel.nameFieldStringValue = request.format.filename(for: url.libraryTitle)
 		panel.beginSheetModal(for: window) { result in
 			guard result == .OK, let target = panel.url else { return }
-			guard !store.disconnected else {
+			let session = owner ?? store.session(for: url)
+			if store.disconnected, session?.externalDocument == nil {
 				reportError(DocumentAvailability.unavailable.localizedDescription)
 				return
 			}
-			guard store.flush(url) else {
-				if owner == nil { dismiss() }
-				return
-			}
-			let source = url
-			let language = store.metadata.details(for: source).language
+			let source = session?.url ?? url
+			let language = (session?.details ?? store.metadata.details(for: source)).language
+			let snapshot = session?.buffer.exportData
 			exporting = true
 			Task {
 				defer { exporting = false }
 				do {
 					try await Task.detached(priority: .userInitiated) {
-						try request.write(source: source, to: target, language: language)
+						try request.write(source: source, to: target, language: language, snapshot: snapshot)
 					}.value
 					dismiss()
 				} catch {

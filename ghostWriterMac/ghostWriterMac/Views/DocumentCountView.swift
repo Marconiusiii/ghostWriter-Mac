@@ -3,6 +3,7 @@ import SwiftUI
 struct DocumentCountView: View {
 	let store: DocumentStore
 	let url: URL
+	var owner: EditorSession? = nil
 	@Environment(\.dismiss) private var dismiss
 	@State private var result: FolderTextCount?
 	@State private var failure: String?
@@ -36,7 +37,8 @@ struct DocumentCountView: View {
 
 	private func count() async {
 		do {
-			if store.remoteOnly.contains(url), store.session(for: url) == nil {
+			let session = owner ?? store.session(for: url)
+			if session == nil, store.remoteOnly.contains(url) {
 				progress = "Downloading document…"
 				try FileManager.default.startDownloadingUbiquitousItem(at: url)
 				while store.remoteOnly.contains(url) {
@@ -48,8 +50,7 @@ struct DocumentCountView: View {
 				}
 				progress = "Counting document…"
 			}
-			let buffer = store.session(for: url)?.buffer
-			let snapshot = buffer?.readText?() ?? buffer?.text
+			let snapshot = session?.buffer.currentText
 			let file = url
 			let work = Task.detached(priority: .userInitiated) {
 				let source: String

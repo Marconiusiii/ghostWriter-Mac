@@ -110,6 +110,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 		host.view.layoutSubtreeIfNeeded()
 		window.initialFirstResponder = scroll.documentView
 		window.delegate = self
+		session.editedStateChanged = { [weak window] edited in
+			if window?.isDocumentEdited != edited { window?.isDocumentEdited = edited }
+		}
 		session.render.presentWindow = { [weak self] in
 			guard let self else { return }
 			self.manager?.showPreview(for: self)
@@ -197,7 +200,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 	}
 
 	func windowShouldClose(_ sender: NSWindow) -> Bool {
-		session.prepareToClose()
+		ExternalDocumentController.confirmClose(session, window: sender)
 	}
 
 	func windowWillClose(_ notification: Notification) {

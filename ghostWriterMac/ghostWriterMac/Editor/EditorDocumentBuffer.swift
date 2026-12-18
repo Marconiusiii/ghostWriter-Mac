@@ -30,6 +30,12 @@ import Observation
 		selection = NSRange(location: start, length: 0)
 	}
 
+	var currentText: String { readText?() ?? text }
+
+	var exportData: Data {
+		dirty ? Data(currentText.utf8) : saved
+	}
+
 	var position: Int {
 		let units = text.utf16
 		let offset = units.index(units.startIndex, offsetBy: min(selection.location, units.count))
@@ -37,7 +43,7 @@ import Observation
 	}
 
 	func writeCopy(to destination: URL) throws {
-		let current = readText?() ?? text
+		let current = currentText
 		let data = Data(current.utf8)
 		try CoordinatedFileAccess.write(destination) { try data.write(to: $0, options: .withoutOverwriting) }
 		text = current

@@ -36,6 +36,8 @@ struct FileCommands: Commands {
 				if let store { store.sheet = .folder(store.directory) }
 			}
 			.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
+			Button("Open...") { editors.openPanel() }
+				.keyboardShortcut("o")
 		}
 		// Resolve the key window at invocation, even during a change of scene.
 		// performClose still consults the editor's save delegate.
@@ -52,6 +54,8 @@ struct FileCommands: Commands {
 				}
 				for window in windows where window.styleMask.contains(.closable) && window.attachedSheet == nil {
 					window.performClose(nil)
+					// Cancel or a failed save stops Close All at this document.
+					if let editor = window.windowController as? EditorWindowController, !editor.session.closed { break }
 				}
 			}
 			.keyboardShortcut("w", modifiers: [.command, .option])

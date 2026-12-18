@@ -14,6 +14,8 @@ enum EditorSheet: Identifiable {
 	let render = RenderSession()
 	let status: EditorStatusController
 	let buffer: EditorDocumentBuffer
+	@ObservationIgnored var externalDocument: ExternalMarkdownDocument?
+	@ObservationIgnored var editedStateChanged: ((Bool) -> Void)?
 	private let positions: EditorPositionStore?
 	private let metadata: DocumentLibraryMetadataStore?
 	private var localDetails = DocumentDetails()
@@ -88,7 +90,10 @@ enum EditorSheet: Identifiable {
 	func changed() {
 		guard !closed else { return }
 		if libraryURL != nil { autosave.schedule { [weak self] in self?.save() } }
-		if buffer.dirty { render.scheduleUpdate(self) }
+		if buffer.dirty {
+			if externalDocument != nil { editedStateChanged?(true) }
+			render.scheduleUpdate(self)
+		}
 	}
 
 	// Closing a window or quitting must never implicitly overwrite an external file.
@@ -109,9 +114,14 @@ enum EditorSheet: Identifiable {
 		do {
 			if buffer.dirty { refresh?.cancel() }
 			try buffer.save()
+			editedStateChanged?(false)
 			positions?.save(position: buffer.position, for: url)
 			return true
 		} catch {
+			if externalDocument != nil, case LibraryError.changed = error {
+				failure = "This file changed on disk. Use Export to save your edits as a separate Markdown file."
+				return false
+			}
 			failure = "Could not save \(url.libraryTitle). \(error.localizedDescription)" +
 				(error is LibraryError ? "" : " Check available disk space and file permissions.")
 			return false
@@ -126,6 +136,8 @@ enum EditorSheet: Identifiable {
 		render.closePreview()
 		closed = true
 		buffer.readText = nil
+		editedStateChanged = nil
+		externalDocument = nil
 	}
 }
 

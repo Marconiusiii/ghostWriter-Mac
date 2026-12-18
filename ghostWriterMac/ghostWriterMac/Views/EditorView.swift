@@ -69,7 +69,7 @@ extension View {
 				case .footnote:
 					FootnoteInsertionView(insert: session.insert)
 				case .wordCount:
-					if let url = session.url { DocumentCountView(store: store, url: url) }
+					if let url = session.url { DocumentCountView(store: store, url: url, owner: session) }
 				case .export:
 					if let url = session.url { ExportSheet(store: store, url: url, owner: session) }
 				}

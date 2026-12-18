@@ -50,8 +50,13 @@ enum EditorDocumentLocation: Equatable {
 	}
 
 	func openExternal(_ url: URL) throws -> EditorSession {
-		if let session = existing(at: url) { return session }
-		let session = try EditorSession(location: .external(url), positions: externalPositions)
+		try openExternal(ExternalMarkdownDocument(url))
+	}
+
+	func openExternal(_ document: ExternalMarkdownDocument) throws -> EditorSession {
+		if let session = existing(at: document.url) { return session }
+		let session = try EditorSession(location: .external(document.url), positions: externalPositions)
+		session.externalDocument = document
 		all.append(session)
 		return session
 	}

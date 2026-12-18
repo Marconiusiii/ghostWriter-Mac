@@ -1,0 +1,32 @@
+import Foundation
+import UniformTypeIdentifiers
+
+// Retain the original grant even when the file has a different canonical path.
+final class ExternalMarkdownDocument {
+	static let type = UTType(importedAs: "net.daringfireball.markdown", conformingTo: .plainText)
+	private let grant: URL?
+	let url: URL
+
+	init(_ selected: URL) throws {
+		guard selected.isFileURL, ["md", "markdown"].contains(selected.pathExtension.lowercased()) else {
+			throw CocoaError(.fileReadUnsupportedScheme)
+		}
+		let access = selected.startAccessingSecurityScopedResource()
+		do {
+			let file = selected.resolvingSymlinksInPath().standardizedFileURL
+			guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+					["md", "markdown"].contains(file.pathExtension.lowercased()) else {
+				throw CocoaError(.fileReadInvalidFileName)
+			}
+			url = file
+			grant = access ? selected : nil
+		} catch {
+			if access { selected.stopAccessingSecurityScopedResource() }
+			throw error
+		}
+	}
+
+	deinit {
+		grant?.stopAccessingSecurityScopedResource()
+	}
+}

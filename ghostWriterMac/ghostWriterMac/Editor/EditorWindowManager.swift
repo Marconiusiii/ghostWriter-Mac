@@ -25,6 +25,59 @@ import Observation
 		store.updateTitle = { [weak self] session in self?.controller(for: session)?.updateTitle() }
 	}
 
+	func openPanel() {
+		openFiles(ExternalDocumentController.chooseFiles())
+	}
+
+	func openFiles(_ urls: [URL]) {
+		var failures: [String] = []
+		for url in urls {
+			do {
+				let document = try ExternalMarkdownDocument(url)
+				if store.containsLibraryFile(document.url) {
+					guard !store.working, !store.disconnected, store.documents.contains(where: { $0.path == document.url.path }) else {
+						failures.append("Open \(url.lastPathComponent) from the Library.")
+						continue
+					}
+					let priorFailure = store.failure
+					if store.open(document.url) == nil {
+						failures.append(store.failure ?? "Open \(url.lastPathComponent) from the Library.")
+						store.failure = priorFailure
+					}
+				} else {
+					let session = try store.editorSessions.openExternal(document)
+					show(session, mode: nil)
+				}
+			} catch {
+				let reason: String
+				switch error {
+				case CocoaError.fileReadInapplicableStringEncoding:
+					reason = "Save the file as UTF-8 and open it again."
+				case CocoaError.fileReadUnsupportedScheme, CocoaError.fileReadInvalidFileName:
+					reason = "Choose a .md or .markdown file."
+				case is DocumentAvailability:
+					reason = error.localizedDescription
+				default:
+					reason = "Check the file's location and permissions."
+				}
+				failures.append("\(url.lastPathComponent). \(reason)")
+			}
+		}
+		ExternalDocumentController.report(failures)
+	}
+
+	func prepareToQuit() -> Bool {
+		guard store.saveLibraryEditors() else { return false }
+		let external = store.editorSessions.all.filter { $0.libraryURL == nil }
+		for session in external {
+			guard let window = controller(for: session)?.window,
+					ExternalDocumentController.confirmClose(session, window: window) else { return false }
+		}
+		// Commit discard decisions only after every document has been reviewed.
+		for session in external { store.finish(session) }
+		return true
+	}
+
 	private func controller(for session: EditorSession) -> EditorWindowController? {
 		controllers.first { $0.session === session }
 	}

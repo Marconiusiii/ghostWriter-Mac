@@ -24,13 +24,14 @@ nonisolated struct DocumentExporter: Sendable {
 		}
 	}
 
-	func write(source: URL, to destination: URL, language: String) throws {
-		guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath() else {
+	func write(source: URL, to destination: URL, language: String, snapshot: Data? = nil) throws {
+		guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath(),
+				!Self.sameFile(source, destination) else {
 			throw Failure.sameFile
 		}
 		let data: Data
 		do {
-			data = try CoordinatedFileAccess.read(source)
+			data = try snapshot ?? CoordinatedFileAccess.read(source)
 		} catch let error as DocumentAvailability {
 			throw error
 		} catch {
@@ -43,6 +44,15 @@ nonisolated struct DocumentExporter: Sendable {
 		} catch {
 			throw Failure.write(destination.lastPathComponent)
 		}
+	}
+
+	// Different spellings on a case-insensitive volume can name the same file.
+	private static func sameFile(_ source: URL, _ destination: URL) -> Bool {
+		guard let target = try? destination.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier,
+				let original = try? source.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier else {
+			return false
+		}
+		return original.isEqual(target)
 	}
 
 	private func convert(_ data: Data, source: URL, language: String) throws -> Data {

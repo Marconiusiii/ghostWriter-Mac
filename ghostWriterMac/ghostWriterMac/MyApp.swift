@@ -64,9 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 	let support = SupportStore()
 	lazy var editors = EditorWindowManager(store: DocumentStore(), settings: AppSettings())
 
+	func application(_ application: NSApplication, open urls: [URL]) {
+		editors.openFiles(urls)
+	}
+
 	func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
 	func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-		editors.store.saveAll() ? .terminateNow : .terminateCancel
+		editors.prepareToQuit() ? .terminateNow : .terminateCancel
 	}
 }

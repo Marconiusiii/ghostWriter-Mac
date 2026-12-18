@@ -11,11 +11,6 @@ struct WindowCommands: Commands {
 		}
 		CommandGroup(after: .newItem) {
 			if let library, library.location != .deleted {
-				Button("Open") {
-					if let url = library.selected { library.open(url) }
-				}
-				.keyboardShortcut("o")
-				.disabled(library.selected == nil || library.sheet != nil)
 				if let url = library.selected {
 					Button("Open in New Window") { library.open(url, in: .windows) }
 						.disabled(library.sheet != nil)
