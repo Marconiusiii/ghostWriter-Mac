@@ -40,6 +40,19 @@ struct ProjectFoldersView: View {
 }
 
 extension ProjectFolderStore {
+	// The save panel grants the HTML file alone. Keep this extra grant only for this export.
+	func chooseExportDestination(for target: URL, in window: NSWindow) async throws -> URL? {
+		let directory = target.deletingLastPathComponent()
+		let panel = folderPanel(title: "Choose \(directory.lastPathComponent) to Save Accompanying Files",
+								prompt: "Allow Access", directory: directory)
+		guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return nil }
+		guard folder.resolvingSymlinksInPath().standardizedFileURL.path == directory.resolvingSymlinksInPath().standardizedFileURL.path else {
+			folder.stopAccessingSecurityScopedResource()
+			throw DocumentExporter.Failure.destinationFolder(directory.lastPathComponent)
+		}
+		return folder
+	}
+
 	func chooseFolder(containing document: URL? = nil) {
 		guard let window = NSApp.keyWindow, window.attachedSheet == nil else { return }
 		Task { _ = await pickFolder(containing: document, in: window) }

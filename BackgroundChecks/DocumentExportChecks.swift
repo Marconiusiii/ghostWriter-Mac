@@ -100,6 +100,7 @@ enum DocumentExportChecks {
 		request.output = .contentOnly
 		let fragment = String(decoding: try export("Fragment.html"), as: UTF8.self)
 		try verify(!fragment.contains("<html") && !fragment.contains("<style>") && !fragment.contains("<head>"))
+		try verify(fragment.contains(".ghostwriter-assets-export/map.svg") && !fragment.contains("data:image/svg+xml"))
 		try verify(fragment.contains("Café") && fragment.hasPrefix("<h1"))
 		try checkContents(fragment, indent: "")
 		try checkWhitespace()

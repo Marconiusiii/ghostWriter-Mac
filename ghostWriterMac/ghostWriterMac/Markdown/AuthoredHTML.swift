@@ -62,10 +62,10 @@ nonisolated enum AuthoredHTML {
 	}
 
 	// The shared parser serializes allowed HTML before the renderer sees it.
-	// Preserve local attributes only for a project preview, never for exports.
-	@TaskLocal static var projectPreview = false
+	// Keep local attributes only when a resolver will handle them.
+	@TaskLocal static var resolvingResources = false
 
-	nonisolated static func nodes(_ source: String, preservingLocal: Bool = projectPreview) -> [Node] {
+	nonisolated static func nodes(_ source: String, preservingLocal: Bool = resolvingResources) -> [Node] {
 		// NONET prevents external document loading; we only read an in-memory fragment.
 		let wrapped = "<html><body><div>" + source + "</div></body></html>"
 		let options = Int32(HTML_PARSE_RECOVER.rawValue | HTML_PARSE_NOERROR.rawValue | HTML_PARSE_NOWARNING.rawValue | HTML_PARSE_NONET.rawValue)
@@ -266,7 +266,7 @@ extension AuthoredHTML {
 	}
 
 	nonisolated static func rendered(_ html: String, headingCounter: inout Int, identifiesHeadings: Bool,
-						xhtml: Bool = false, project: ProjectRenderResources? = nil, imageSource: (String) -> String? = { $0 }) -> String {
+						xhtml: Bool = false, project: (any HTMLResourceResolver)? = nil, imageSource: (String) -> String? = { $0 }) -> String {
 		func render(_ nodes: [Node]) -> String {
 			nodes.map { source in
 				var node = source
@@ -276,7 +276,7 @@ extension AuthoredHTML {
 				if node.tag == "img", let src = node.attributes["src"] {
 					if let resolved = imageSource(src) { node.attributes["src"] = resolved }
 					else {
-						return project?.fallback(src, alt: node.attributes["alt"]) ?? MarkdownRenderer.escape(node.attributes["alt"] ?? "")
+						return project?.fallback(src, alt: node.attributes["alt"], tactile: false) ?? MarkdownRenderer.escape(node.attributes["alt"] ?? "")
 					}
 				}
 				var anchor = ""

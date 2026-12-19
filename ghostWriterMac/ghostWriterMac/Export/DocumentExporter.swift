@@ -5,13 +5,26 @@ nonisolated struct DocumentExporter: Sendable {
 	var separator = ThematicSeparator.none
 	var output = HTMLExportOutput.completeDocument
 	var style = DocumentStyle.ghostWriter
+	var imageChoice: LocalImageHandling?
+	var localImages: LocalImageHandling {
+		get { imageChoice ?? (output == .completeDocument ? .embed : .preserve) }
+		set { imageChoice = newValue }
+	}
+	var includesLinkedFiles = false
 	var includesTableOfContents = false
 
 	enum Failure: LocalizedError {
-		case sameFile, unreadable(String), invalidText(String), write(String)
+		case accessChanged, destinationFolder(String)
+		case sameFile, review, unreadable(String), invalidText(String), write(String)
 
 		var errorDescription: String? {
 			switch self {
+			case .accessChanged:
+				"File access or the website root changed. Export again to use the current settings."
+			case .destinationFolder(let name):
+				"Choose \(name) to save the accompanying files beside the HTML document."
+			case .review:
+				"Review the local files before exporting."
 			case .sameFile:
 				"Choose a different name or location for the exported file."
 			case .unreadable(let name):
@@ -26,6 +39,11 @@ nonisolated struct DocumentExporter: Sendable {
 
 	func write(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
 				title: String = "Untitled") throws {
+		try prepare(source: source, to: destination, language: language, snapshot: snapshot, title: title).write()
+	}
+
+	func prepare(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
+				title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) throws -> ExportResourceWriter {
 		let name = source?.deletingPathExtension().lastPathComponent ?? title
 		let data: Data
 		if let source {
@@ -35,12 +53,11 @@ nonisolated struct DocumentExporter: Sendable {
 		} else {
 			throw Failure.unreadable(name)
 		}
-		let result = try convert(data, source: source, title: name, language: language)
-		do {
-			try result.write(to: destination, options: .atomic)
-		} catch {
-			throw Failure.write(destination.lastPathComponent)
-		}
+		let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
+		let result = try convert(data, source: source, title: name, language: language, resources: resources)
+		guard !resources.referencesDestination else { throw Failure.sameFile }
+		return ExportResourceWriter(destination: destination, data: result, review: resources.review,
+			folder: resources.copies.isEmpty ? nil : resources.folder, copies: resources.copies)
 	}
 
 	private func sourceData(_ source: URL, destination: URL, snapshot: Data?) throws -> Data {
@@ -58,7 +75,7 @@ nonisolated struct DocumentExporter: Sendable {
 	}
 
 	// Different spellings on a case-insensitive volume can name the same file.
-	private static func sameFile(_ source: URL, _ destination: URL) -> Bool {
+	static func sameFile(_ source: URL, _ destination: URL) -> Bool {
 		guard let target = try? destination.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier,
 				let original = try? source.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier else {
 			return false
@@ -66,7 +83,7 @@ nonisolated struct DocumentExporter: Sendable {
 		return original.isEqual(target)
 	}
 
-	private func convert(_ data: Data, source: URL?, title: String, language: String) throws -> Data {
+	private func convert(_ data: Data, source: URL?, title: String, language: String, resources: ProjectExportResources) throws -> Data {
 		if format == .markdown { return data }
 		guard var markdown = String(data: data, encoding: .utf8) else {
 			throw Failure.invalidText(source?.lastPathComponent ?? title)
@@ -87,7 +104,7 @@ nonisolated struct DocumentExporter: Sendable {
 		let body = MarkdownRenderer.html(
 			from: markdown, title: title, sourceDirectory: source?.deletingLastPathComponent(),
 			embedLocalImages: true, includesTableOfContents: includesTableOfContents, identifiesHeadings: true,
-			export: output
+			export: output, exportResources: resources
 		)
 		let html = HTMLTemplate.exportDocument(title: title, language: DocumentLanguage.resolvedTag(language),
 												style: css, output: output, body: body)

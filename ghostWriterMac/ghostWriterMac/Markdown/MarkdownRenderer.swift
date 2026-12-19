@@ -18,9 +18,11 @@ nonisolated enum MarkdownRenderer {
 		includesTableOfContents: Bool = false,
 		identifiesHeadings: Bool = false,
 		project: ProjectRenderResources? = nil,
-		export: HTMLExportOutput? = nil
+		export: HTMLExportOutput? = nil,
+		exportResources: ProjectExportResources? = nil
 	) -> String {
-		let document = AuthoredHTML.$projectPreview.withValue(project != nil && export == nil) {
+		let resources: (any HTMLResourceResolver)? = export == nil ? project : exportResources
+		let document = AuthoredHTML.$resolvingResources.withValue(resources != nil) {
 			MarkdownDocumentParser.parse(markdown, preservingHTML: true)
 		}
 		var styles = ""
@@ -42,7 +44,7 @@ nonisolated enum MarkdownRenderer {
 
 		var renderer = Renderer(
 			referenceCounts: FootnoteMark.referenceCounts(in: document),
-			project: export == nil ? project : nil, sourceDirectory: sourceDirectory, embedLocalImages: embedLocalImages,
+			project: resources, sourceDirectory: sourceDirectory, embedLocalImages: embedLocalImages,
 			identifiesHeadings: identifiesHeadings || includesTableOfContents,
 			formatted: export != nil
 		)
@@ -132,7 +134,7 @@ nonisolated enum MarkdownRenderer {
 	private struct Renderer {
 		let imageBudget = ExportImageResource.Budget()
 		let referenceCounts: [Int: Int]
-		let project: ProjectRenderResources?
+		let project: (any HTMLResourceResolver)?
 		var sourceDirectory: URL?
 		var embedLocalImages: Bool
 		var identifiesHeadings = false
@@ -273,7 +275,8 @@ nonisolated enum MarkdownRenderer {
 					return "<code>\(MarkdownRenderer.escape(value))</code>"
 				case .link(let destination, let content):
 					let label = inline(content)
-					guard let href = project?.link(destination) ?? MarkdownRenderer.safeLinkDestination(destination) else {
+					let target = project.map { $0.link(destination) } ?? MarkdownRenderer.safeLinkDestination(destination)
+					guard let href = target else {
 						return label
 					}
 					return "<a href=\"\(MarkdownRenderer.escape(href))\">\(label)</a>"

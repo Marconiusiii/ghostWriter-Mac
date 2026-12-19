@@ -23,6 +23,7 @@ import Foundation
 		try await ProjectRenderingChecks.run(root: root.appendingPathComponent(".project-render", isDirectory: true), defaults: defaults)
 		try await UntitledDocumentChecks.run(root: root.appendingPathComponent(".drafts", isDirectory: true), defaults: defaults)
 		try await ExternalDocumentChecks.run(root: root.appendingPathComponent(".external", isDirectory: true), defaults: defaults)
+		try ProjectExportChecks.run(root: root.appendingPathComponent(".portable", isDirectory: true))
 		try DocumentExportChecks.run(root: root.appendingPathComponent(".exports", isDirectory: true))
 		let settings = AppSettings(defaults: defaults)
 		try verify(settings.appearance == .system && settings.zoom == 100)

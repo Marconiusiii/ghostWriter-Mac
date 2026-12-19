@@ -21,6 +21,18 @@ struct HTMLExportOptions: View {
 			.ghostControl()
 		}
 
+		Picker("Local Images", selection: $options.localImages) {
+			Text("Embed Images").tag(LocalImageHandling.embed)
+			Text("Copy Images").tag(LocalImageHandling.copy)
+			Text("Preserve References").tag(LocalImageHandling.preserve)
+		}
+		.pickerStyle(.menu)
+		.ghostControl()
+
+		Toggle("Include Linked Files", isOn: $options.includesLinkedFiles)
+			.toggleStyle(.checkbox)
+			.ghostControl()
+
 		Toggle("Include Table of Contents", isOn: $options.includesTableOfContents)
 			.toggleStyle(.checkbox)
 			.ghostControl()

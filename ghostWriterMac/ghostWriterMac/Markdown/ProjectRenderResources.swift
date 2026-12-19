@@ -2,7 +2,7 @@ import Foundation
 
 // One instance per background render. Only the generated page and its link map
 // leave the worker. WebKit never receives a filesystem base URL.
-nonisolated final class ProjectRenderResources {
+nonisolated final class ProjectRenderResources: HTMLResourceResolver {
 	typealias Reference = ProjectResourceResolver.Reference
 	let project: ProjectResourceResolver.Project
 	private var scopes: [UUID: ProjectFolder.Access] = [:]
@@ -46,13 +46,5 @@ nonisolated final class ProjectRenderResources {
 			if needsAccess == nil { needsAccess = source }
 			return nil
 		}
-	}
-
-	func fallback(_ source: String, alt: String?, tactile: Bool = false) -> String? {
-		guard let reference = Reference(source) else { return nil }
-		let description = alt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-		let label = description.isEmpty ? reference.filename : description
-		let message = tactile ? "Tactile graphic unavailable." : "Image unavailable."
-		return "<span class=\"image-fallback\">\(message) \(MarkdownRenderer.escape(label))</span>"
 	}
 }

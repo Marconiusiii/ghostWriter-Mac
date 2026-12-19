@@ -76,14 +76,93 @@ struct ExportSheet: View {
 			Task {
 				defer { exporting = false }
 				do {
-					try await Task.detached(priority: .userInitiated) {
-						try request.write(source: source, to: target, language: language, snapshot: snapshot, title: name)
-					}.value
+					guard try await save(request, source: source, target: target, language: language,
+						name: name, snapshot: snapshot, external: session?.externalURL, window: window) else { return }
 					dismiss()
 				} catch {
 					reportError(error.localizedDescription)
 				}
 			}
 		}
+	}
+
+	private func save(_ request: DocumentExporter, source: URL?, target: URL, language: String, name: String,
+					snapshot: Data?, external: URL?, window: NSWindow) async throws -> Bool {
+		let folders = settings.projectFolders
+		let copiesPossible = request.format == .html && (request.localImages == .copy || request.includesLinkedFiles)
+		var destinationAccess = copiesPossible ? folders.writeAccess(for: target) : nil
+		var temporaryFolder: URL?
+		defer {
+			temporaryFolder?.stopAccessingSecurityScopedResource()
+			withExtendedLifetime(destinationAccess) {}
+		}
+		var offeredAccess = false
+		while true {
+			let project = request.format == .html ? external.map {
+				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
+			} : nil
+			let plan = try await Task.detached(priority: .userInitiated) {
+				try request.prepare(source: source, to: target, language: language, snapshot: snapshot,
+									title: name, project: project)
+			}.value
+			if plan.folder != nil && destinationAccess == nil && temporaryFolder == nil {
+				guard let folder = try await folders.chooseExportDestination(for: target, in: window) else { return false }
+				temporaryFolder = folder
+				// The sandbox may have hidden an existing companion folder before selection.
+				if let proposed = plan.folder, FileManager.default.fileExists(atPath: proposed.path) { continue }
+			}
+			if plan.review.required {
+				switch await review(plan.review, canRequest: !offeredAccess, window: window) {
+				case .cancel: return false
+				case .allow:
+					offeredAccess = true
+					guard let file = plan.review.needsAccess,
+						await folders.pickFolder(containing: file, in: window) else { return false }
+					if copiesPossible { destinationAccess = folders.writeAccess(for: target) }
+					continue
+				case .proceed: break
+				}
+			}
+			if let project, project.folders != folders.folders || project.websiteRoot != settings.websiteRoots.root(for: external) {
+				throw DocumentExporter.Failure.accessChanged
+			}
+			if let destinationAccess, !folders.folders.contains(destinationAccess.current) {
+				throw DocumentExporter.Failure.accessChanged
+			}
+			try await Task.detached(priority: .userInitiated) { try plan.write(reviewed: true) }.value
+			return true
+		}
+	}
+
+	private enum ReviewChoice { case allow, proceed, cancel }
+
+	private func review(_ review: ExportResourceWriter.Review, canRequest: Bool, window: NSWindow) async -> ReviewChoice {
+		let alert = NSAlert()
+		alert.messageText = "Review Local Files"
+		let missing = review.missing.sorted().map { "Unavailable, \($0)" }
+		let outside = review.outside.sorted().map { "Outside the document folder or website, \($0)" }
+		let items = missing + outside
+		if !outside.isEmpty {
+			alert.informativeText = "Exporting will include the listed files outside the document folder or website."
+		}
+		let list = List(items, id: \.self) { item in
+			Text(verbatim: item).ghostRow()
+		}
+		.ghostList("Local Files")
+		.frame(width: GhostSize.settings, height: GhostSize.list)
+		.ghostTheme(settings)
+		let host = NSHostingView(rootView: list)
+		host.setFrameSize(host.fittingSize)
+		alert.accessoryView = host
+		let allow = canRequest && review.needsAccess != nil
+		if allow { alert.addButton(withTitle: "Allow Folder Access...") }
+		let proceed = alert.addButton(withTitle: missing.isEmpty ? "Export" : "Export Without Missing Files")
+		let cancel = alert.addButton(withTitle: "Cancel")
+		cancel.keyEquivalent = "\u{1b}"
+		if !outside.isEmpty { proceed.keyEquivalent = "" }
+		let response = await alert.beginSheetModal(for: window)
+		if allow && response == .alertFirstButtonReturn { return .allow }
+		if response == (allow ? .alertSecondButtonReturn : .alertFirstButtonReturn) { return .proceed }
+		return .cancel
 	}
 }

@@ -48,7 +48,12 @@ nonisolated enum ExportImageResource {
 		sourceDirectory: URL?,
 		budget: Budget? = nil
 	) -> Resolved? {
-		guard let sourceDirectory, budget?.canLoad != false else { return nil }
+		guard budget?.canLoad != false, let url = managedURL(source: source, sourceDirectory: sourceDirectory) else { return nil }
+		return readImage(url, budget: budget)
+	}
+
+	static func managedURL(source: String, sourceDirectory: URL?) -> URL? {
+		guard let sourceDirectory else { return nil }
 
 		let decoded = source.removingPercentEncoding ?? source
 		guard !decoded.hasPrefix("/"), URL(string: decoded)?.scheme == nil else {
@@ -67,7 +72,7 @@ nonisolated enum ExportImageResource {
 		let rootPrefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
 
 		guard url.path.hasPrefix(rootPrefix) else { return nil }
-		return readImage(url, budget: budget)
+		return url
 	}
 
 	static func readImage(_ url: URL, budget: Budget?) -> Resolved? {

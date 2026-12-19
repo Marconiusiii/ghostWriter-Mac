@@ -1,0 +1,127 @@
+import Foundation
+
+// One export pass. Resolve authored destinations directly, without preview link tokens.
+nonisolated final class ProjectExportResources: HTMLResourceResolver {
+	private typealias Reference = ProjectResourceResolver.Reference
+	private static let linkedExtensions: Set<String> = [
+		"md", "markdown", "pdf", "txt", "rtf", "html", "htm", "csv", "doc", "docx",
+		"ppt", "pptx", "xls", "xlsx", "pages", "numbers", "key", "epub", "png", "jpg",
+		"jpeg", "svg", "gif", "webp", "heic", "tif", "tiff", "wav", "mp3", "m4a", "mov", "mp4"
+	]
+	private let images: LocalImageHandling
+	private let includeLinks: Bool
+	private let project: ProjectResourceResolver.Project?
+	private let directory: URL?
+	private var scopes: [UUID: ProjectFolder.Access] = [:]
+	private var paths: [URL: String] = [:]
+	private var names = Set<String>()
+	private(set) var referencesDestination = false
+	private(set) var review = ExportResourceWriter.Review()
+	private(set) var copies: [ExportResourceWriter.Copy] = []
+	private(set) lazy var folder = ExportResourceWriter.availableFolder(for: destination)
+	private let destination: URL
+
+	init(options: DocumentExporter, source: URL?, destination: URL, project: ProjectResourceResolver.Project?) {
+		images = options.localImages
+		includeLinks = options.includesLinkedFiles
+		self.project = project
+		directory = source?.deletingLastPathComponent()
+		self.destination = destination
+	}
+
+	func link(_ destination: String) -> String? {
+		guard let reference = Reference(destination) else { return MarkdownRenderer.safeLinkDestination(destination) }
+		guard includeLinks else { return destination }
+		return collect(destination, reference: reference, budget: nil)
+	}
+
+	func image(_ source: String, budget: ExportImageResource.Budget) -> String? {
+		if let remote = MarkdownRenderer.safeRemoteImageSource(source) { return remote }
+		guard let reference = Reference(source) else { return nil }
+		if images == .preserve { return source }
+		return collect(source, reference: reference, budget: budget)
+	}
+
+	private func collect(_ source: String, reference: Reference, budget: ExportImageResource.Budget?) -> String? {
+		do {
+			let file: URL
+			let access: ProjectFolder.Access?
+			if let project {
+				let resolved = try project.file(reference) { folder in
+					if let access = scopes[folder.id] { return access }
+					let access = try folder.access()
+					scopes[folder.id] = access
+					return access
+				}
+				file = resolved.url
+				access = resolved.access
+			} else if budget != nil, let managed = ExportImageResource.managedURL(
+				source: String(source.prefix { $0 != "?" && $0 != "#" }), sourceDirectory: directory
+			) {
+				file = managed
+				access = nil
+			} else {
+				throw ProjectResourceResolver.Failure.unavailable
+			}
+
+			if file == destination || DocumentExporter.sameFile(file, destination) {
+				referencesDestination = true
+				return nil
+			}
+			let ext = file.pathExtension.lowercased()
+			let suffix = source.drop { $0 != "?" && $0 != "#" }
+			let embedding = budget != nil && images == .embed
+			let result: String
+			if !embedding, let path = paths[file], budget == nil || ExportImageResource.mediaType(for: ext) != nil {
+				return path + suffix
+			}
+			if budget != nil || ExportImageResource.mediaType(for: ext) != nil {
+				guard let image = ExportImageResource.readImage(file, budget: budget ?? linkedImageBudget) else {
+					throw ProjectResourceResolver.Failure.unavailable
+				}
+				if embedding {
+					result = "data:\(image.mediaType);base64,\(image.data.base64EncodedString())"
+				} else {
+					result = copy(file, contents: .image(image.data)) + suffix
+				}
+			} else {
+				guard let access, Self.linkedExtensions.contains(ext), FileManager.default.isReadableFile(atPath: file.path) else {
+					throw ProjectResourceResolver.Failure.unavailable
+				}
+				result = copy(file, contents: .linked(file, access)) + suffix
+			}
+			if let boundary = project?.websiteRoot ?? directory,
+				!file.pathComponents.starts(with: boundary.resolvingSymlinksInPath().pathComponents) {
+				review.outside.insert(file.path)
+			}
+			return result
+		} catch {
+			if project != nil, error is ProjectFolder.Failure || (error as? ProjectResourceResolver.Failure) == .outsideProject {
+				if review.needsAccess == nil {
+					review.needsAccess = reference.fileURL ? URL(fileURLWithPath: reference.path, isDirectory: false) : project?.document
+				}
+			}
+			review.missing.insert(source)
+			return nil
+		}
+	}
+
+	private let linkedImageBudget = ExportImageResource.Budget()
+
+	private func copy(_ url: URL, contents: ExportResourceWriter.Copy.Contents) -> String {
+		var name = url.lastPathComponent.precomposedStringWithCanonicalMapping
+		let stem = url.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping
+		var number = 2
+		while !names.insert(name.lowercased()).inserted {
+			name = "\(stem) \(number).\(url.pathExtension)"
+			number += 1
+		}
+		copies.append(.init(name: name, contents: contents))
+		let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+		let path = [folder.lastPathComponent, name].map {
+			$0.addingPercentEncoding(withAllowedCharacters: allowed)!
+		}.joined(separator: "/")
+		paths[url] = path
+		return path
+	}
+}
