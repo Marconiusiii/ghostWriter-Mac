@@ -7,7 +7,7 @@ nonisolated struct MarkdownDocumentImport: Sendable {
 	let resources: DocumentAssets.Collection
 
 	init(source: URL, project: ProjectResourceResolver.Project, includeImages: Bool) throws {
-		guard DocumentImportFormat(source: source) != nil else { throw DocumentImporter.Failure.unsupported }
+		guard let format = DocumentImportFormat(source: source) else { throw DocumentImporter.Failure.unsupported }
 		try DocumentAvailability.requireLocal(source)
 		let coordinator = NSFileCoordinator()
 		var error: NSError?
@@ -24,6 +24,12 @@ nonisolated struct MarkdownDocumentImport: Sendable {
 		guard let result else { throw DocumentImporter.Failure.read }
 		let data = try result.get()
 		try Task.checkCancellation()
+		if format == .docx {
+			let word = try WordDocumentImport(data: data, project: project, includeImages: includeImages)
+			markdown = word.markdown
+			resources = word.resources
+			return
+		}
 		// Preserve an authored UTF-8 byte order mark along with the original line endings.
 		let text = String(decoding: data, as: UTF8.self)
 		guard !data.contains(0), text.utf8.elementsEqual(data) else {

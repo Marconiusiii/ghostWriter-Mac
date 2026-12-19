@@ -5,7 +5,7 @@ enum DocumentImporter {
 		case unsupported, encoding, read, write, tooLarge
 		var errorDescription: String? {
 			switch self {
-			case .unsupported: "Choose a Markdown or plain text file."
+			case .unsupported: "Choose a Markdown, plain text or Word (.docx) file."
 			case .encoding: "Save the text as UTF-8 and import it again."
 			case .read: "Check that the file is available and you have permission to read it."
 			case .write: "Check available space and write access, or choose another folder."
@@ -63,7 +63,7 @@ enum DocumentImporter {
 				break
 			} catch {
 				let reason: String
-				if error is Failure || error is DocumentAvailability || error is DocumentAssets.Failure {
+				if error is Failure || error is WordConversionError || error is DocumentAvailability || error is DocumentAssets.Failure {
 					reason = error.localizedDescription
 				} else if (error as? CocoaError)?.code == .fileReadTooLarge {
 					reason = Failure.tooLarge.localizedDescription

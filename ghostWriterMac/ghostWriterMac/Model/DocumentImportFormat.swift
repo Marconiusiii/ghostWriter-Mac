@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 nonisolated enum DocumentImportFormat: String, CaseIterable, Sendable {
-	case md, markdown, mdown, txt
+	case md, markdown, mdown, txt, docx
 
 	static var contentTypes: [UTType] {
 		allCases.compactMap { UTType(filenameExtension: $0.rawValue) }

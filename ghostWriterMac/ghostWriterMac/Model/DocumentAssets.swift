@@ -146,9 +146,8 @@ nonisolated enum DocumentAssets {
 	}
 
 	static func collect(_ sources: Set<String>, project: ProjectResourceResolver.Project,
-						selected: Images = [:]) -> Collection {
+						selected: Images = [:], budget: ExportImageResource.Budget = .init()) -> Collection {
 		var result = Collection()
-		let budget = ExportImageResource.Budget()
 		let boundary = project.websiteRoot ?? project.document.deletingLastPathComponent()
 		var scopes: [UUID: ProjectFolder.Access] = [:]
 		for source in sources.sorted() {
