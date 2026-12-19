@@ -41,6 +41,12 @@ struct FileCommands: Commands {
 			.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
 			Button("Open...") { editors.openPanel() }
 				.keyboardShortcut("o")
+			Button("Choose Project Folder...") {
+				if let file = active?.externalURL {
+					editors.settings.projectFolders.chooseFolder(containing: file)
+				}
+			}
+			.disabled(active?.externalURL == nil)
 		}
 		// Resolve the key window at invocation, even during a change of scene.
 		// performClose still consults the editor's save delegate.

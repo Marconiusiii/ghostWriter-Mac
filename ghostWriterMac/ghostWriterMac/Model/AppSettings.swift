@@ -120,10 +120,12 @@ enum RenderLocation: String {
 	var zoom: Int {
 		didSet { defaults.set(zoom, forKey: "textZoom") }
 	}
+	let projectFolders: ProjectFolderStore
 	private let defaults: UserDefaults
 
 	init(defaults: UserDefaults = .standard) {
 		self.defaults = defaults
+		projectFolders = ProjectFolderStore(defaults: defaults)
 		editorAppearance = defaults.data(forKey: "editorAppearance").flatMap {
 			try? PropertyListDecoder().decode(EditorAppearance.self, from: $0)
 		} ?? EditorAppearance()

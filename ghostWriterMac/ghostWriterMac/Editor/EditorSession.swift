@@ -58,6 +58,10 @@ enum EditorSheet: Identifiable {
 	@ObservationIgnored var librarySaveCompletion: ((Bool) -> Void)?
 	let draftTitle: String
 	var url: URL? { buffer.location.url }
+	var externalURL: URL? {
+		guard case .external(let file) = buffer.location else { return nil }
+		return file
+	}
 	var libraryURL: URL? { buffer.location.libraryURL }
 	var title: String { url?.libraryTitle ?? draftTitle }
 
