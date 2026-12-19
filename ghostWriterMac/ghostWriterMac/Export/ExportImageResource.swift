@@ -77,6 +77,7 @@ nonisolated enum ExportImageResource {
 
 	static func readImage(_ url: URL, budget: Budget?) -> Resolved? {
 		guard let mediaType = mediaType(for: url.pathExtension),
+				(try? DocumentAvailability.requireLocal(url)) != nil,
 				let data = try? BoundedFile.read(url, maximumBytes: maximumBytes),
 				!data.isEmpty,
 				budget?.include(data) != false,

@@ -5,6 +5,7 @@ import Darwin
 nonisolated struct ExportResourceWriter: Sendable {
 	struct Review: Sendable {
 		var missing = Set<String>()
+		var missingImages = Set<String>()
 		var outside = Set<String>()
 		var needsAccess: URL?
 		var required: Bool { !missing.isEmpty || !outside.isEmpty }

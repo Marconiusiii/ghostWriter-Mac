@@ -5,17 +5,23 @@ import Foundation
 nonisolated final class ProjectRenderResources: HTMLResourceResolver {
 	typealias Reference = ProjectResourceResolver.Reference
 	let project: ProjectResourceResolver.Project
+	let library: Bool
+	let selected: DocumentAssets.Images
+	private(set) var missing = Set<String>()
 	private var scopes: [UUID: ProjectFolder.Access] = [:]
 	private(set) var links: [String: String] = [:]
 	private(set) var needsAccess: String?
 	private(set) var renewed: [UUID: ProjectFolder] = [:]
 
-	init(document: URL, folders: [ProjectFolder], websiteRoot: URL? = nil) {
+	init(document: URL, folders: [ProjectFolder], websiteRoot: URL? = nil,
+		library: Bool = false, selected: DocumentAssets.Images = [:]) {
+		self.library = library
+		self.selected = selected
 		project = .init(document: document, folders: folders, websiteRoot: websiteRoot)
 	}
 
 	func link(_ destination: String) -> String? {
-		guard Reference(destination) != nil else { return MarkdownRenderer.safeLinkDestination(destination) }
+		guard !library, Reference(destination) != nil else { return MarkdownRenderer.safeLinkDestination(destination) }
 		// An activation from the previous page must never pick a different link at the same position.
 		let key = "ghostwriter-project://link/\(links.count)/\(destination.hashValue)"
 		links[key] = destination
@@ -24,7 +30,25 @@ nonisolated final class ProjectRenderResources: HTMLResourceResolver {
 
 	func image(_ source: String, budget: ExportImageResource.Budget) -> String? {
 		if let remote = MarkdownRenderer.safeRemoteImageSource(source) { return remote }
-		guard !Task.isCancelled, budget.canLoad, let reference = Reference(source),
+		guard let reference = Reference(source), !Task.isCancelled else { return nil }
+		if let image = selected[source], budget.include(image.data) {
+			return "data:\(image.mediaType);base64,\(image.data.base64EncodedString())"
+		}
+		if library {
+			if let image = ExportImageResource.resolveManagedAsset(source: source,
+				sourceDirectory: project.document.deletingLastPathComponent(), budget: budget) {
+				return "data:\(image.mediaType);base64,\(image.data.base64EncodedString())"
+			}
+			missing.insert(source)
+			return nil
+		}
+		if let result = resolve(reference, source: source, budget: budget) { return result }
+		missing.insert(source)
+		return nil
+	}
+
+	private func resolve(_ reference: Reference, source: String, budget: ExportImageResource.Budget) -> String? {
+		guard budget.canLoad,
 				ExportImageResource.mediaType(for: (reference.filename as NSString).pathExtension) != nil
 		else { return nil }
 		do {

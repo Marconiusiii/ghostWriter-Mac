@@ -3,6 +3,9 @@ import SwiftUI
 struct SaveToLibraryView: View {
 	let store: DocumentStore
 	let session: EditorSession
+	@Environment(AppSettings.self) private var settings
+	@State private var includeImages = true
+	@State private var saving = false
 	@State private var name: String
 	@State private var folder: URL
 
@@ -26,16 +29,56 @@ struct SaveToLibraryView: View {
 			}
 			.pickerStyle(.menu)
 			.ghostControl()
+			Toggle("Include Local Images", isOn: $includeImages)
+				.toggleStyle(.checkbox)
+				.ghostControl()
 			SheetButtons(action: "Save", enabled: !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-				do {
-					try store.saveToLibrary(session, name: name, parent: folder)
-					session.sheet = nil
-				} catch {
-					session.failure = error is LibraryError ? error.localizedDescription :
-						"Could not save to the Library. Check available space or choose another folder."
+				guard !saving, let window = NSApp.keyWindow else { return }
+				saving = true
+				Task {
+					defer { saving = false }
+					do { try await save(in: window) }
+					catch { session.failure = error.localizedDescription }
 				}
 			}
 		}
+		.disabled(saving)
+		.interactiveDismissDisabled(saving)
 		.ghostSheet("Save to Library")
+	}
+
+	private func save(in window: NSWindow) async throws {
+		let text = session.buffer.currentText
+		let source = session.externalURL
+		let project = source.map { ProjectResourceResolver.Project(document: $0, folders: settings.projectFolders.folders,
+			websiteRoot: settings.websiteRoots.root(for: $0)) }
+		var images: DocumentAssets.Images = [:]
+		if includeImages {
+			let result = await Task.detached(priority: .userInitiated) {
+				let sources = DocumentAssets.localSources(text)
+				guard let project else { return DocumentAssets.Collection(missing: sources) }
+				return DocumentAssets.collect(sources, project: project)
+			}.value
+			if !result.outside.isEmpty {
+				let alert = NSAlert()
+				alert.messageText = "Include images outside the document folder or website?"
+				alert.informativeText = result.outside.sorted().joined(separator: "\n")
+				alert.addButton(withTitle: "Include Images")
+				alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+				guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
+			}
+			images = result.images
+			if !result.missing.isEmpty {
+				guard let located = await MissingResourcesView.locate(result.missing, window: window, settings: settings,
+					document: source, external: true) else { return }
+				images.merge(located) { _, new in new }
+			}
+		}
+		let plan = try await Task.detached(priority: .userInitiated) { [images] in
+			try DocumentAssets.Plan(text, images: images)
+		}.value
+		guard session.externalURL == source, session.sheet == .saveToLibrary else { return }
+		try store.saveToLibrary(session, name: name, parent: folder, assets: plan)
+		session.sheet = nil
 	}
 }

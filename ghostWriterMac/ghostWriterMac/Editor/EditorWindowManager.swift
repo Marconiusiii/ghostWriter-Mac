@@ -171,8 +171,21 @@ import Observation
 			return await ProjectLinkController.request(source, document: file, store: settings.projectFolders,
 														window: window, image: true)
 		}
+		session.render.recoverImages = { [weak self, weak session] missing, text in
+			guard let self, let session, self.active === session, let window = NSApp.keyWindow,
+				window.attachedSheet == nil, let file = session.url else { return nil }
+			guard let found = await MissingResourcesView.locate(missing, window: window, settings: self.settings,
+				document: file, external: session.externalURL != nil), !session.closed, session.url == file else { return nil }
+			if !found.isEmpty, let library = session.libraryURL {
+				guard let updated = try await MissingResourcesView.repair(found, text: text, library: library,
+					store: self.store, window: window) else { return nil }
+				if updated != text { return [:] }
+			}
+			return found
+		}
 		let controller = EditorWindowController(session: session, manager: self)
 		guard let window = controller.window else { return }
+		session.markdownEditor = window.initialFirstResponder as? NSTextView
 		let destination = parent?.window ?? controllers.first?.window
 		controllers.append(controller)
 		if (mode ?? settings.documentOpening) == .tabs, let destination {

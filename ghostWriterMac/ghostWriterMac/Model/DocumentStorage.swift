@@ -127,7 +127,7 @@ struct DocumentStorage {
 	func relocate(_ url: URL, to parent: URL, name: String, unique: Bool = false) throws -> URL {
 		guard !parent.pathComponents.starts(with: url.pathComponents) else { throw LibraryError.invalidLocation }
 		let target = try destination(name, in: parent, folder: url.hasDirectoryPath, unique: unique)
-		try CoordinatedFileAccess.move(url, to: target)
+		try DocumentAssets.move(url, to: target)
 		return target
 	}
 
@@ -136,7 +136,7 @@ struct DocumentStorage {
 		let record = DeletedItemRecord(originalRelativePath: DocumentStorageKey.key(for: url, relativeTo: root))
 		let sidecar = DeletedItemRecord.file(for: target)
 		try JSONEncoder().encode(record).write(to: sidecar, options: .atomic)
-		do { try CoordinatedFileAccess.move(url, to: target) }
+		do { try DocumentAssets.move(url, to: target) }
 		catch {
 			try? files.removeItem(at: sidecar)
 			throw error
@@ -156,7 +156,7 @@ struct DocumentStorage {
 
 	func purge(_ url: URL) throws {
 		guard url.deletingLastPathComponent().path == trash.path else { throw LibraryError.invalidLocation }
-		try CoordinatedFileAccess.write(url, options: .forDeleting) { try files.removeItem(at: $0) }
+		try DocumentAssets.purge(url)
 		try? files.removeItem(at: DeletedItemRecord.file(for: url))
 	}
 }

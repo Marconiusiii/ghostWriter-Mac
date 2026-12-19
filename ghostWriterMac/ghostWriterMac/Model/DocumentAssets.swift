@@ -1,0 +1,321 @@
+import Foundation
+
+// The same relative attachment convention is used by ghostWriter on iOS.
+nonisolated enum DocumentAssets {
+	static let prefix = ".ghostwriter-assets-"
+	static func newName() -> String { prefix + UUID().uuidString.lowercased() }
+
+	typealias Image = ExportImageResource.Resolved
+	typealias Images = [String: Image]
+	// A one-operation selection for external documents. Never persist these permissions.
+	@TaskLocal static var selected: Images = [:]
+
+	struct Edit: Sendable {
+		let range: NSRange
+		let value: String
+	}
+
+	struct Plan: Sendable {
+		let original: String
+		let edits: [Edit]
+		let directory: String
+		let files: [String: Data]
+
+		init(_ text: String, images: Images) throws {
+			original = text
+			directory = newName()
+			var names = [String: String]()
+			var contents = [String: Data]()
+			var changes = [Edit]()
+			if !images.isEmpty {
+				for (range, source) in try destinations(text) {
+					guard let image = images[source] else { continue }
+					if names[source] == nil {
+						let file = safeName(image.fileName)
+						var name = file
+						var index = 2
+						while contents.keys.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+							name = (file as NSString).deletingPathExtension + "-\(index)." + (file as NSString).pathExtension
+							index += 1
+						}
+						names[source] = name
+						contents[name] = image.data
+					}
+					if let name = names[source] { changes.append(Edit(range: range, value: directory + "/" + name)) }
+				}
+				guard names.count == images.count else { throw Failure.syntax }
+			}
+			edits = changes
+			files = contents
+		}
+
+		var text: String {
+			guard !edits.isEmpty else { return original }
+			let result = NSMutableString(string: original)
+			for edit in edits.reversed() { result.replaceCharacters(in: edit.range, with: edit.value) }
+			return result as String
+		}
+
+		func selection(_ range: NSRange) -> NSRange {
+			func offset(_ position: Int) -> Int {
+				var result = position
+				for edit in edits where edit.range.location < position {
+					result += edit.value.utf16.count - min(edit.range.length, position - edit.range.location)
+				}
+				return result
+			}
+			let start = offset(range.location)
+			return NSRange(location: start, length: offset(NSMaxRange(range)) - start)
+		}
+
+		func install(beside target: URL, commit: (String) throws -> Void) throws {
+			guard !files.isEmpty else { return try commit(original) }
+			let folder = target.deletingLastPathComponent().appendingPathComponent(directory, isDirectory: true)
+			try CoordinatedFileAccess.write(folder) { try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: false) }
+			do {
+				for (name, data) in files {
+					try CoordinatedFileAccess.write(folder.appendingPathComponent(name)) {
+						try data.write(to: $0, options: .withoutOverwriting)
+					}
+				}
+				try commit(text)
+			} catch {
+				try? remove(folder)
+				throw error
+			}
+		}
+	}
+
+	enum Failure: LocalizedError {
+		case syntax, changed, unsafe
+		var errorDescription: String? {
+			switch self {
+			case .syntax: "Could not update an image reference. Check its Markdown or HTML and try again."
+			case .changed: "The document changed. Try again with the current document."
+			case .unsafe: "Could not transfer the images. Check the attachment folder and try again."
+			}
+		}
+	}
+
+	private static func safeName(_ file: String) -> String {
+		let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
+		let name = String(file.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
+		return name.hasPrefix(".") || name.utf8.count > 220 ? "image." + (file as NSString).pathExtension : name
+	}
+
+	static func sources(_ text: String) -> [String] {
+		AuthoredHTML.$resolvingResources.withValue(true) {
+			MarkdownDocumentParser.parse(text.replacingOccurrences(of: "\r\n", with: "\n"), preservingHTML: true).images.map(\.source)
+		}
+	}
+
+	// The parser identifies actual images but doesn't retain source offsets. Tag candidate
+	// destinations in a scratch string and parse it again. Code, comments, unused definitions
+	// and ordinary links never produce an image token and are left byte-for-byte intact.
+	private static func destinations(_ text: String) throws -> [(NSRange, String)] {
+		let pattern = #"(?im)!\[(?:\\.|[^\]\\]|\[[^\]]*\])*\]\(<?([^\s)>]+)>?|^[ \t]*\[[^\]\r\n]+\]:[ \t]*(\S+)|<img\b(?:[^>"']|"[^"]*"|'[^']*')*?\s+src\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))"#
+		let regex = try NSRegularExpression(pattern: pattern)
+		let tagged = NSMutableString(string: text)
+		let token = "gw" + UUID().uuidString.lowercased()
+		var ranges = [String: NSRange]()
+		for match in regex.matches(in: text, range: NSRange(location: 0, length: tagged.length)).reversed() {
+			guard let range = (1..<match.numberOfRanges).map({ match.range(at: $0) }).first(where: { $0.location != NSNotFound }) else { continue }
+			let key = token + String(ranges.count)
+			ranges[key] = range
+			tagged.replaceCharacters(in: range, with: key)
+		}
+		let original = sources(text)
+		let marked = sources(tagged as String)
+		guard original.count == marked.count else { throw Failure.syntax }
+		var seen = Set<String>()
+		return zip(marked, original).compactMap { key, source -> (NSRange, String)? in
+			guard let range = ranges[key], seen.insert(key).inserted else { return nil }
+			return (range, source)
+		}.sorted { $0.0.location < $1.0.location }
+	}
+
+	static func localSources(_ text: String) -> Set<String> {
+		Set(sources(text).filter { ProjectResourceResolver.Reference($0) != nil })
+	}
+
+	struct Collection: Sendable {
+		var images: Images = [:]
+		var missing = Set<String>()
+		var outside = Set<String>()
+	}
+
+	static func collect(_ sources: Set<String>, project: ProjectResourceResolver.Project,
+						selected: Images = [:]) -> Collection {
+		var result = Collection()
+		let budget = ExportImageResource.Budget()
+		let boundary = project.websiteRoot ?? project.document.deletingLastPathComponent()
+		var scopes: [UUID: ProjectFolder.Access] = [:]
+		for source in sources.sorted() {
+			if let image = selected[source], budget.include(image.data) {
+				result.images[source] = image
+				continue
+			}
+			guard let ref = ProjectResourceResolver.Reference(source), budget.canLoad,
+				let file = try? project.file(ref, accessFor: { folder in
+					if let access = scopes[folder.id] { return access }
+					let access = try folder.access()
+					scopes[folder.id] = access
+					return access
+				}), let image = withExtendedLifetime(file, { ExportImageResource.readImage(file.url, budget: budget) })
+			else { result.missing.insert(source); continue }
+			result.images[source] = image
+			if !file.url.pathComponents.starts(with: boundary.pathComponents) { result.outside.insert(file.url.path) }
+		}
+		return result
+	}
+}
+
+nonisolated extension DocumentAssets {
+	private static func folders(in text: String, beside file: URL) -> [URL] {
+		guard text.contains(prefix) else { return [] }
+		let names = Set(sources(text).compactMap { source -> String? in
+			guard let ref = ProjectResourceResolver.Reference(source), ref.path.hasPrefix(prefix) else { return nil }
+			let parts = ref.path.split(separator: "/")
+			guard parts.count > 1, !parts.contains(".."), let first = parts.first,
+				UUID(uuidString: String(first.dropFirst(prefix.count))) != nil else { return nil }
+			return String(first)
+		})
+		return names.map { file.deletingLastPathComponent().appendingPathComponent($0, isDirectory: true) }
+	}
+
+	private static func validate(_ folder: URL) throws {
+		let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey]
+		let info = try folder.resourceValues(forKeys: keys)
+		guard info.isDirectory == true, info.isSymbolicLink != true else { throw Failure.unsafe }
+		for entry in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) {
+			let values = try entry.resourceValues(forKeys: keys)
+			guard values.isRegularFile == true, values.isSymbolicLink != true else { throw Failure.unsafe }
+			try DocumentAvailability.requireLocal(entry)
+		}
+	}
+
+	private static func shared(_ folder: URL, excluding document: URL) throws -> Bool {
+		let parent = document.deletingLastPathComponent()
+		let siblings = try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)
+		for sibling in siblings where sibling.standardizedFileURL.path != document.standardizedFileURL.path {
+			if sibling.lastPathComponent.hasSuffix(".icloud") { return true }
+			guard ["md", "markdown", "txt"].contains(sibling.pathExtension.lowercased()) else { continue }
+			guard (try? sibling.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
+				let data = try? CoordinatedFileAccess.read(sibling), let text = String(data: data, encoding: .utf8)
+			else { return true }
+			if text.contains(folder.lastPathComponent) || text.removingPercentEncoding?.contains(folder.lastPathComponent) == true { return true }
+		}
+		return false
+	}
+
+	private static func remove(_ folder: URL) throws {
+		try CoordinatedFileAccess.write(folder, options: .forDeleting) { try FileManager.default.removeItem(at: $0) }
+	}
+
+	static func duplicate(_ source: URL, to destination: URL) throws {
+		let data = try CoordinatedFileAccess.read(source)
+		let text = String(decoding: data, as: UTF8.self)
+		var renames = [String: String]()
+		var created = [URL]()
+		do {
+			for folder in folders(in: text, beside: source) {
+				guard FileManager.default.fileExists(atPath: folder.path) else { continue }
+				try validate(folder)
+				let name = newName()
+				let copy = destination.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+				try FileManager.default.copyItem(at: folder, to: copy)
+				created.append(copy)
+				renames[folder.lastPathComponent] = name
+			}
+			var contents = data
+			if !created.isEmpty {
+				let rewritten = NSMutableString(string: text)
+				var used = Set<String>()
+				for (range, source) in try destinations(text).reversed() {
+					guard let first = source.split(separator: "/").first, let newName = renames[String(first)] else { continue }
+					used.insert(String(first))
+					rewritten.replaceCharacters(in: range, with: newName + source.dropFirst(first.count))
+				}
+				guard used.count == created.count else { throw Failure.syntax }
+				contents = Data((rewritten as String).utf8)
+			}
+			try CoordinatedFileAccess.write(destination) { try contents.write(to: $0, options: .withoutOverwriting) }
+		} catch {
+			for folder in created { try? remove(folder) }
+			throw error
+		}
+	}
+
+	static func move(_ source: URL, to target: URL) throws {
+		let parent = target.deletingLastPathComponent()
+		guard !source.hasDirectoryPath, source.deletingLastPathComponent().path != parent.path else {
+			return try CoordinatedFileAccess.move(source, to: target)
+		}
+		let text = String(decoding: try CoordinatedFileAccess.read(source), as: UTF8.self)
+		var transfers: [(URL, URL, Bool)] = []
+		var redundant = [URL]()
+		do {
+			for folder in folders(in: text, beside: source) {
+				guard FileManager.default.fileExists(atPath: folder.path) else { continue }
+				try validate(folder)
+				let next = parent.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
+				let copy = try shared(folder, excluding: source)
+				if FileManager.default.fileExists(atPath: next.path) {
+					try validate(next)
+					guard FileManager.default.contentsEqual(atPath: folder.path, andPath: next.path) else { throw Failure.unsafe }
+					if !copy { redundant.append(folder) }
+					continue
+				}
+				if copy { try FileManager.default.copyItem(at: folder, to: next) }
+				else { try CoordinatedFileAccess.move(folder, to: next) }
+				transfers.append((folder, next, copy))
+			}
+			try CoordinatedFileAccess.move(source, to: target)
+			for folder in redundant { try? remove(folder) }
+		} catch {
+			for (old, new, copied) in transfers.reversed() {
+				if copied { try? remove(new) }
+				else { try? CoordinatedFileAccess.move(new, to: old) }
+			}
+			throw error
+		}
+	}
+
+	static func purge(_ document: URL) throws {
+		var owned = [URL]()
+		if !document.hasDirectoryPath {
+			let text = String(decoding: try CoordinatedFileAccess.read(document), as: UTF8.self)
+			for folder in folders(in: text, beside: document) where FileManager.default.fileExists(atPath: folder.path) {
+				try validate(folder)
+				if try !shared(folder, excluding: document) { owned.append(folder) }
+			}
+		}
+		try remove(document)
+		for folder in owned { try remove(folder) }
+	}
+}
+
+nonisolated extension DocumentAssets {
+	// Folder access from the recovery picker lasts for one read. Match paths relative
+	// to that folder first, then a unique filename directly inside it.
+	static func locate(_ sources: Set<String>, in folder: URL) -> Images {
+		let budget = ExportImageResource.Budget()
+		var result: Images = [:]
+		let names = Dictionary(grouping: sources) { ProjectResourceResolver.Reference($0)?.filename }
+		for source in sources.sorted() {
+			guard let ref = ProjectResourceResolver.Reference(source) else { continue }
+			let path = String(source.prefix { $0 != "#" && $0 != "?" })
+			var candidates = [path]
+			if names[ref.filename]?.count == 1 {
+				candidates.append(ref.filename.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+			}
+			for candidate in candidates {
+				guard let url = BoundedFile.containedURL(candidate, in: folder),
+					let image = ExportImageResource.readImage(url, budget: budget) else { continue }
+				result[source] = image
+				break
+			}
+		}
+		return result
+	}
+}

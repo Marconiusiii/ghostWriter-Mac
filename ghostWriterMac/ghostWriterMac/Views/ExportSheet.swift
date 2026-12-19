@@ -96,23 +96,51 @@ struct ExportSheet: View {
 			temporaryFolder?.stopAccessingSecurityScopedResource()
 			withExtendedLifetime(destinationAccess) {}
 		}
+		var recovered: DocumentAssets.Images = [:]
+		var current = snapshot
+		var handled = Set<String>()
 		var offeredAccess = false
 		while true {
 			let project = request.format == .html ? external.map {
 				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
 			} : nil
-			let plan = try await Task.detached(priority: .userInitiated) {
-				try request.prepare(source: source, to: target, language: language, snapshot: snapshot,
-									title: name, project: project)
+			let plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
+				try DocumentAssets.$selected.withValue(recovered) {
+					try request.prepare(source: source, to: target, language: language, snapshot: current,
+										title: name, project: project)
+				}
 			}.value
+			let missing = plan.review.missingImages.subtracting(handled)
+			if !missing.isEmpty {
+				let original: Data
+				if let current { original = current }
+				else if let source { original = try CoordinatedFileAccess.read(source) }
+				else { return false }
+				guard let found = await MissingResourcesView.locate(missing, window: window,
+					settings: settings, document: source, external: external != nil) else { return false }
+				handled.formUnion(missing)
+				if !found.isEmpty {
+					let text = String(decoding: original, as: UTF8.self)
+					if external == nil, let library = source {
+						guard let updated = try await MissingResourcesView.repair(found, text: text, library: library,
+							store: store, window: window) else { return false }
+						current = Data(updated.utf8)
+						if updated != text { continue }
+					}
+					recovered.merge(found) { _, new in new }
+					continue
+				}
+			}
 			if plan.folder != nil && destinationAccess == nil && temporaryFolder == nil {
 				guard let folder = try await folders.chooseExportDestination(for: target, in: window) else { return false }
 				temporaryFolder = folder
 				// The sandbox may have hidden an existing companion folder before selection.
 				if let proposed = plan.folder, FileManager.default.fileExists(atPath: proposed.path) { continue }
 			}
-			if plan.review.required {
-				switch await review(plan.review, canRequest: !offeredAccess, window: window) {
+			var remaining = plan.review
+			remaining.missing.subtract(handled)
+			if remaining.required {
+				switch await review(remaining, canRequest: !offeredAccess, window: window) {
 				case .cancel: return false
 				case .allow:
 					offeredAccess = true

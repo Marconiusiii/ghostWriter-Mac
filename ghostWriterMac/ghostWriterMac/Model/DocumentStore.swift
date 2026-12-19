@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 enum LibrarySheet: Identifiable {
@@ -321,17 +321,58 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
-	func saveToLibrary(_ session: EditorSession, name: String, parent: URL) throws {
+	func saveToLibrary(_ session: EditorSession, name: String, parent: URL, assets: DocumentAssets.Plan? = nil) throws {
 		guard !working, !disconnected, directories.contains(parent),
 				!session.closed, session.libraryURL == nil else { throw LibraryError.invalidLocation }
 		let target = try storage.destination(name, in: parent, folder: false)
 		guard editorSessions.existing(at: target) == nil else { throw LibraryError.exists }
 		let text = session.buffer.currentText
-		try CoordinatedFileAccess.write(target) { try Data(text.utf8).write(to: $0, options: .withoutOverwriting) }
-		session.adoptFile(.library(target), text: text, positions: positions, metadata: metadata)
+		let plan: DocumentAssets.Plan
+		if let assets {
+			plan = assets
+		} else if let source = session.externalURL {
+			let options = AppSettings(defaults: defaults)
+			let project = ProjectResourceResolver.Project(document: source, folders: options.projectFolders.folders,
+				websiteRoot: options.websiteRoots.root(for: source))
+			let collection = DocumentAssets.collect(DocumentAssets.localSources(text), project: project)
+			guard collection.missing.isEmpty, collection.outside.isEmpty else { throw DocumentAssets.Failure.unsafe }
+			plan = try DocumentAssets.Plan(text, images: collection.images)
+		} else {
+			plan = try DocumentAssets.Plan(text, images: [:])
+		}
+		guard plan.original.utf8.elementsEqual(text.utf8), session.markdownEditor?.hasMarkedText() != true else {
+			throw DocumentAssets.Failure.changed
+		}
+		try plan.install(beside: target) { updated in
+			try CoordinatedFileAccess.write(target) { try Data(updated.utf8).write(to: $0, options: .withoutOverwriting) }
+		}
+		session.applyImageReferences(plan)
+		session.adoptFile(.library(target), text: plan.text, positions: positions, metadata: metadata)
+		session.render.sourceChanged(session)
 		updateTitle?(session)
 		do { try reload() }
 		catch { failure = "Saved \(target.lastPathComponent), but the Library could not refresh. Reopen the Library." }
+	}
+
+	func repairImages(_ plan: DocumentAssets.Plan, in file: URL) throws {
+		guard !working, !disconnected, documents.contains(file), !plan.edits.isEmpty else { throw LibraryError.invalidLocation }
+		let owner = session(for: file)
+		if let owner {
+			guard !owner.closed, owner.markdownEditor?.hasMarkedText() != true,
+				owner.buffer.currentText.utf8.elementsEqual(plan.original.utf8),
+				owner.save() else { throw DocumentAssets.Failure.changed }
+		}
+		try plan.install(beside: file) { updated in
+			_ = try CoordinatedFileAccess.save(updated, replacing: Data(plan.original.utf8), at: file)
+		}
+		if let owner {
+			owner.applyImageReferences(plan)
+			owner.buffer.adoptFile(.library(file), text: plan.text)
+			positions.save(position: owner.buffer.position, for: file)
+			owner.render.sourceChanged(owner)
+		}
+		do { try reload() }
+		catch { failure = "Images saved. Reopen the Library to refresh the document list." }
 	}
 
 	func create(_ name: String, parent: URL, folder: Bool, from owner: EditorSession? = nil) {
@@ -359,8 +400,7 @@ enum LibrarySheet: Identifiable {
 			if url.hasDirectoryPath {
 				try FileManager.default.copyItem(at: url, to: target)
 			} else {
-				let contents = try CoordinatedFileAccess.read(url)
-				try CoordinatedFileAccess.write(target) { try contents.write(to: $0, options: .withoutOverwriting) }
+				try DocumentAssets.duplicate(url, to: target)
 			}
 			metadata.relocateTree(url, to: target, copying: true)
 			try reload()

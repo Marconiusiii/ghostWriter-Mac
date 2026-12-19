@@ -14,6 +14,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private let directory: URL?
 	private var scopes: [UUID: ProjectFolder.Access] = [:]
 	private var paths: [URL: String] = [:]
+	private var recoveredPaths: [String: String] = [:]
 	private var names = Set<String>()
 	private(set) var referencesDestination = false
 	private(set) var review = ExportResourceWriter.Review()
@@ -39,7 +40,16 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		if let remote = MarkdownRenderer.safeRemoteImageSource(source) { return remote }
 		guard let reference = Reference(source) else { return nil }
 		if images == .preserve { return source }
-		return collect(source, reference: reference, budget: budget)
+		if let path = recoveredPaths[source] { return path }
+		if let image = DocumentAssets.selected[source], budget.include(image.data) {
+			if images == .embed { return "data:\(image.mediaType);base64,\(image.data.base64EncodedString())" }
+			let path = copy(named: image.fileName, contents: .image(image.data))
+			recoveredPaths[source] = path
+			return path
+		}
+		let result = collect(source, reference: reference, budget: budget)
+		if result == nil { review.missingImages.insert(source) }
+		return result
 	}
 
 	private func collect(_ source: String, reference: Reference, budget: ExportImageResource.Budget?) -> String? {
@@ -109,11 +119,17 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private let linkedImageBudget = ExportImageResource.Budget()
 
 	private func copy(_ url: URL, contents: ExportResourceWriter.Copy.Contents) -> String {
-		var name = url.lastPathComponent.precomposedStringWithCanonicalMapping
-		let stem = url.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping
+		let path = copy(named: url.lastPathComponent, contents: contents)
+		paths[url] = path
+		return path
+	}
+
+	private func copy(named filename: String, contents: ExportResourceWriter.Copy.Contents) -> String {
+		var name = filename.precomposedStringWithCanonicalMapping
+		let stem = (name as NSString).deletingPathExtension
 		var number = 2
 		while !names.insert(name.lowercased()).inserted {
-			name = "\(stem) \(number).\(url.pathExtension)"
+			name = "\(stem) \(number).\((filename as NSString).pathExtension)"
 			number += 1
 		}
 		copies.append(.init(name: name, contents: contents))
@@ -121,7 +137,6 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		let path = [folder.lastPathComponent, name].map {
 			$0.addingPercentEncoding(withAllowedCharacters: allowed)!
 		}.joined(separator: "/")
-		paths[url] = path
 		return path
 	}
 }

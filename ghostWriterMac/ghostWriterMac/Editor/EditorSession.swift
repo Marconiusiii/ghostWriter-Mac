@@ -14,6 +14,7 @@ enum EditorSheet: Identifiable {
 	let render = RenderSession()
 	let status: EditorStatusController
 	let buffer: EditorDocumentBuffer
+	@ObservationIgnored weak var markdownEditor: NSTextView?
 	@ObservationIgnored var externalDocument: ExternalMarkdownDocument?
 	@ObservationIgnored var editedStateChanged: ((Bool) -> Void)?
 	private var positions: EditorPositionStore?
@@ -86,6 +87,28 @@ enum EditorSheet: Identifiable {
 		let position = location.url.flatMap { positions?.position(for: $0) } ?? 0
 		buffer = try EditorDocumentBuffer(location: location, position: position, text: text)
 		status = EditorStatusController(buffer: buffer)
+	}
+
+	func applyImageReferences(_ plan: DocumentAssets.Plan) {
+		guard !plan.edits.isEmpty else { return }
+		let selection = plan.selection(buffer.selection)
+		if let editor = markdownEditor, editor.string == plan.original {
+			let ranges = plan.edits.map { NSValue(range: $0.range) }
+			if editor.shouldChangeText(inRanges: ranges, replacementStrings: plan.edits.map(\.value)) {
+				editor.textStorage?.beginEditing()
+				for edit in plan.edits.reversed() {
+					editor.textStorage?.replaceCharacters(in: edit.range, with: edit.value)
+				}
+				editor.textStorage?.endEditing()
+				editor.didChangeText()
+			}
+			editor.setSelectedRange(selection)
+		}
+		buffer.selection = selection
+		autosave.cancel()
+		refresh?.cancel()
+		headings.invalidate()
+		status.textChanged()
 	}
 
 	func adoptFile(_ location: EditorDocumentLocation, text: String, positions: EditorPositionStore,

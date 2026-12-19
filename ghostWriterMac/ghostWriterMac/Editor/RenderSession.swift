@@ -10,6 +10,7 @@ import Observation
 	}
 
 	enum AccessChoice { case retry, skip, cancel }
+	@ObservationIgnored var recoverImages: ((Set<String>, String) async throws -> DocumentAssets.Images?)?
 	@ObservationIgnored var requestAccess: ((String) async -> AccessChoice)?
 	@ObservationIgnored private var lastWebsiteRoot: URL?
 	@ObservationIgnored private var lastFolders: [ProjectFolder] = []
@@ -33,6 +34,14 @@ import Observation
 	private func projectChanged(_ session: EditorSession, settings: AppSettings) -> Bool {
 		lastFolders != settings.projectFolders.folders ||
 			lastWebsiteRoot != settings.websiteRoots.root(for: session.externalURL)
+	}
+
+	func sourceChanged(_ session: EditorSession) {
+		lastFile = nil
+		lastSource = nil
+		lastFolders = []
+		lastWebsiteRoot = nil
+		scheduleUpdate(session)
 	}
 
 	func cancelUpdate() {
@@ -108,7 +117,7 @@ import Observation
 	}
 
 	func render(_ session: EditorSession, settings: AppSettings,
-				fontSize: CGFloat, explicit: Bool = true, allowRequest: Bool = true) {
+				fontSize: CGFloat, explicit: Bool = true, allowRequest: Bool = true, selected: DocumentAssets.Images = [:], allowRecovery: Bool = true) {
 		guard !session.closed, session.sheet == nil else { return }
 		attached = true
 		cancelUpdate()
@@ -120,13 +129,13 @@ import Observation
 		task = Task { [weak self, weak session] in
 			guard let self, let session, !Task.isCancelled else { return }
 			await generate(text, session: session, settings: settings,
-							fontSize: fontSize, explicit: explicit, live: false, allowRequest: allowRequest)
+							fontSize: fontSize, explicit: explicit, live: false, allowRequest: allowRequest, selected: selected, allowRecovery: allowRecovery)
 			if !Task.isCancelled { task = nil }
 		}
 	}
 
 	private func generate(_ text: String, session: EditorSession,
-							settings: AppSettings, fontSize: CGFloat, explicit: Bool, live: Bool, allowRequest: Bool = false) async {
+							settings: AppSettings, fontSize: CGFloat, explicit: Bool, live: Bool, allowRequest: Bool = false, selected: DocumentAssets.Images = [:], allowRecovery: Bool = false) async {
 		let file = session.url
 		let details = session.details
 		let selection = details.style ?? settings.defaultStyle
@@ -139,20 +148,21 @@ import Observation
 			var style = selection
 			let css = try style.resolve()
 			try Task.checkCancellation()
-			let resources = external.map { ProjectRenderResources(document: $0, folders: folders, websiteRoot: websiteRoot) }
+			let resources = file.map { ProjectRenderResources(document: $0, folders: folders, websiteRoot: websiteRoot, library: external == nil, selected: selected) }
 			let body = MarkdownRenderer.html(from: text, title: title,
 				sourceDirectory: file?.deletingLastPathComponent(), embedLocalImages: true, project: resources)
 			try Task.checkCancellation()
 			let html = HTMLTemplate.document(title: title, language: language, body: body,
 											baseFontPointSize: fontSize, baseStyle: css)
-			return (html, style, resources?.links ?? [:], resources?.needsAccess, resources?.renewed ?? [:])
+			return (html, style, resources?.links ?? [:], resources?.needsAccess, resources?.renewed ?? [:], resources?.missing ?? [])
 		}
 		do {
-			let (html, renewed, links, missing, bookmarks) = try await withTaskCancellationHandler {
+			let (html, renewed, links, missing, bookmarks, unavailable) = try await withTaskCancellationHandler {
 				try await worker.value
 			} onCancel: { worker.cancel() }
 			guard !Task.isCancelled, !session.closed, file == session.url,
 					!live || (settings.liveRendering && isShowing && session.sheet == nil) else { return }
+			var skipped = false
 			if external != nil {
 				guard folders == settings.projectFolders.folders, websiteRoot == settings.websiteRoots.root(for: external) else {
 					render(session, settings: settings, fontSize: fontSize, explicit: explicit, allowRequest: allowRequest)
@@ -167,7 +177,7 @@ import Observation
 					case .retry:
 						render(session, settings: settings, fontSize: fontSize, explicit: true, allowRequest: false)
 						return
-					case .skip: break
+					case .skip: skipped = true
 					case .cancel:
 						if page == nil { attached = false }
 						return
@@ -176,6 +186,21 @@ import Observation
 				settings.projectFolders.renew(bookmarks, from: folders)
 				lastFolders = settings.projectFolders.folders
 				lastWebsiteRoot = websiteRoot
+			}
+			if explicit, allowRecovery, !skipped, !unavailable.isEmpty, let recoverImages {
+				requestingAccess = true
+				defer { requestingAccess = false }
+				let found = try await recoverImages(unavailable, text)
+				guard !Task.isCancelled, !session.closed, file == session.url else { return }
+				guard let found else {
+					if page == nil { attached = false }
+					return
+				}
+				if !found.isEmpty || session.buffer.currentText != text {
+					render(session, settings: settings, fontSize: fontSize, explicit: true,
+						allowRequest: false, selected: found, allowRecovery: false)
+					return
+				}
 			}
 			// A default or override may have changed during a long parse.
 			let current = session.details.style
