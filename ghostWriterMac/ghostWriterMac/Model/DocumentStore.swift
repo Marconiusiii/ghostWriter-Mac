@@ -321,6 +321,26 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
+	func importDocuments(_ sources: [URL], into folder: URL, settings: AppSettings, includeImages: Bool,
+						progress: (Int, URL) -> Void, review: DocumentImporter.Review) async throws -> DocumentImporter.Report {
+		guard !working, !disconnected, directories.contains(folder) else { throw DocumentAvailability.unavailable }
+		working = true
+		defer { working = false }
+		let report = await DocumentImporter.run(sources, destination: folder, settings: settings,
+			includeImages: includeImages, progress: progress, review: review,
+			canWrite: { !self.disconnected && self.directories.contains(folder) })
+		if !report.imported.isEmpty && !disconnected {
+			do {
+				try reload()
+				reveal(folder)
+				if let first = report.imported.first { select(first) }
+			} catch {
+				failure = "The Library could not refresh after import. Reopen the Library to see the imported files."
+			}
+		}
+		return report
+	}
+
 	func saveToLibrary(_ session: EditorSession, name: String, parent: URL, assets: DocumentAssets.Plan? = nil) throws {
 		guard !working, !disconnected, directories.contains(parent),
 				!session.closed, session.libraryURL == nil else { throw LibraryError.invalidLocation }

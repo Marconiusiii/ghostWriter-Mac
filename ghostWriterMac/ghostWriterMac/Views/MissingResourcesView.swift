@@ -23,6 +23,20 @@ import UniformTypeIdentifiers
 
 	typealias Images = DocumentAssets.Images
 
+	static func reviewImport(_ resources: DocumentAssets.Collection, source: URL, window: NSWindow,
+							settings: AppSettings) async -> Images? {
+		if !resources.outside.isEmpty {
+			let alert = NSAlert()
+			alert.messageText = "Include images outside the document folder or website for \(source.lastPathComponent)?"
+			alert.informativeText = resources.outside.sorted().joined(separator: "\n")
+			alert.addButton(withTitle: "Include Images")
+			alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+			guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return nil }
+		}
+		guard !resources.missing.isEmpty else { return [:] }
+		return await locate(resources.missing, window: window, settings: settings, document: source, external: true)
+	}
+
 	// No file is changed by locating an image. The writer chooses separately
 	// whether the selection should become a permanent Library attachment.
 	static func locate(_ missing: Set<String>, window: NSWindow, settings: AppSettings,

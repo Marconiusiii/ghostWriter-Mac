@@ -1,0 +1,55 @@
+import Foundation
+
+// The conversion result contains no destination paths. Placement happens only
+// after the user has reviewed any missing or out-of-folder images.
+nonisolated struct MarkdownDocumentImport: Sendable {
+	let markdown: String
+	let resources: DocumentAssets.Collection
+
+	init(source: URL, project: ProjectResourceResolver.Project, includeImages: Bool) throws {
+		guard DocumentImportFormat(source: source) != nil else { throw DocumentImporter.Failure.unsupported }
+		try DocumentAvailability.requireLocal(source)
+		let coordinator = NSFileCoordinator()
+		var error: NSError?
+		var result: Result<Data, Error>?
+		coordinator.coordinate(readingItemAt: source, options: [], error: &error) { url in
+			result = Result {
+				guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+					throw DocumentImporter.Failure.unsupported
+				}
+				return try BoundedFile.read(url, maximumBytes: 128 * 1024 * 1024)
+			}
+		}
+		if let error { throw error }
+		guard let result else { throw DocumentImporter.Failure.read }
+		let data = try result.get()
+		try Task.checkCancellation()
+		// Preserve an authored UTF-8 byte order mark along with the original line endings.
+		let text = String(decoding: data, as: UTF8.self)
+		guard !data.contains(0), text.utf8.elementsEqual(data) else {
+			throw DocumentImporter.Failure.encoding
+		}
+		markdown = text
+		if includeImages && (text.contains("![") || text.localizedCaseInsensitiveContains("<img")) {
+			resources = DocumentAssets.collect(DocumentAssets.localSources(text), project: project)
+		} else {
+			resources = DocumentAssets.Collection()
+		}
+	}
+
+	func place(source: URL, in directory: URL, located: DocumentAssets.Images) throws -> URL {
+		try Task.checkCancellation()
+		let images = resources.images.merging(located) { _, replacement in replacement }
+		let plan = try DocumentAssets.Plan(markdown, images: images)
+		let target = try DocumentStorage.importDestination(for: source, in: directory)
+		try Task.checkCancellation()
+		try plan.install(beside: target) { text in
+			try Task.checkCancellation()
+			try CoordinatedFileAccess.write(target) { file in
+				try Task.checkCancellation()
+				try Data(text.utf8).write(to: file, options: .withoutOverwriting)
+			}
+		}
+		return target
+	}
+}

@@ -5,6 +5,15 @@ import Observation
 	let store: DocumentStore
 	let settings: AppSettings
 	private(set) var active: EditorSession?
+	private(set) var importController: DocumentImportController?
+
+	func importDocuments(showLibrary: @escaping () -> Void) {
+		guard importController == nil, active?.sheet == nil else { return }
+		let controller = DocumentImportController(editors: self, showLibrary: showLibrary)
+		importController = controller
+		controller.start { [weak self] in self?.importController = nil }
+	}
+
 	private var focusedInsertion: EditorInsertionController?
 	var insertion: EditorInsertionController? {
 		guard let active, active.sheet == nil, !active.cloudDisconnected else { return nil }

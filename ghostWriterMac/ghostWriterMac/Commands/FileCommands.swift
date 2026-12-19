@@ -29,6 +29,7 @@ extension DocumentCommands {
 }
 
 struct FileCommands: DocumentCommands {
+	@Environment(\.openWindow) private var openWindow
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.movingDocument) private var movingDocument
@@ -49,6 +50,11 @@ struct FileCommands: DocumentCommands {
 			.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
 			Button("Open...") { editors.openPanel() }
 				.keyboardShortcut("o")
+			Button("Import...") {
+				editors.importDocuments { openWindow(id: "library") }
+			}
+			.keyboardShortcut("i", modifiers: [.command, .option])
+			.disabled(editors.importController != nil || editors.active?.sheet != nil || library?.sheet != nil)
 			Button("Allow Folder Access...") {
 				if let file = active?.externalURL {
 					editors.settings.projectFolders.chooseFolder(containing: file)

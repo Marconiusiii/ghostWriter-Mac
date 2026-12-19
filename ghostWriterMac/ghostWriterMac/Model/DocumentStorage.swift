@@ -96,6 +96,27 @@ struct DocumentStorage {
 		return result
 	}
 
+	// Imported files always get a new name, even when the source folder is the destination.
+	nonisolated static func importDestination(for source: URL, in folder: URL) throws -> URL {
+		guard folder.isFileURL, folder.resolvingSymlinksInPath().standardizedFileURL.pathComponents == folder.standardizedFileURL.pathComponents,
+			try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw DocumentImporter.Failure.write }
+		var stem = source.deletingPathExtension().lastPathComponent
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+			.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+			.replacingOccurrences(of: ":", with: "-")
+		if stem.isEmpty { stem = "Untitled" }
+		while stem.utf8.count > 240 { stem.removeLast() }
+		var number = 1
+		while true {
+			try Task.checkCancellation()
+			let suffix = number == 1 ? "" : " \(number)"
+			let file = folder.appendingPathComponent(stem + suffix + ".md", isDirectory: false)
+			if !FileManager.default.fileExists(atPath: file.path),
+				(try? FileManager.default.destinationOfSymbolicLink(atPath: file.path)) == nil { return file }
+			number += 1
+		}
+	}
+
 	func destination(_ name: String, in parent: URL, folder: Bool, unique: Bool = false) throws -> URL {
 		var stem = name.trimmingCharacters(in: .whitespacesAndNewlines)
 		if !folder && stem.lowercased().hasSuffix(".md") { stem.removeLast(3) }

@@ -135,7 +135,17 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 
 	// Recheck the grant at save time, including after a folder was removed.
 	func writeAccess(for file: URL) -> ProjectFolder.Access? {
-		let directory = file.deletingLastPathComponent().pathComponents
+		writableFolder(containing: file.deletingLastPathComponent()) { $0.permitsSaving(file) }
+	}
+
+	func writeAccess(in folder: URL) -> ProjectFolder.Access? {
+		writableFolder(containing: folder) { _ in
+			folder.isFileURL && folder.resolvingSymlinksInPath().standardizedFileURL.pathComponents == folder.pathComponents
+		}
+	}
+
+	private func writableFolder(containing folder: URL, permits: (ProjectFolder.Access) -> Bool) -> ProjectFolder.Access? {
+		let directory = folder.pathComponents
 		let candidates = folders.filter { $0.allowsWriting && directory.starts(with: $0.components) }
 			.sorted { $0.components.count > $1.components.count }
 		for folder in candidates {
@@ -144,7 +154,7 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 				continue
 			}
 			update(folder, to: access.current)
-			if access.permitsSaving(file) { return access }
+			if directory.starts(with: access.root.pathComponents), permits(access) { return access }
 		}
 		return nil
 	}

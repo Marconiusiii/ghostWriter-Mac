@@ -10,6 +10,16 @@ import UniformTypeIdentifiers
 		return panel.runModal() == .OK ? panel.urls : []
 	}
 
+	static func chooseImports() -> [URL] {
+		let panel = NSOpenPanel()
+		panel.title = "Import"
+		panel.prompt = "Choose"
+		panel.allowedContentTypes = DocumentImportFormat.contentTypes
+		panel.allowsMultipleSelection = true
+		panel.canChooseDirectories = false
+		return panel.runModal() == .OK ? panel.urls : []
+	}
+
 	static func report(_ failures: [String]) {
 		guard !failures.isEmpty else { return }
 		let alert = NSAlert()

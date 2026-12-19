@@ -74,6 +74,7 @@ nonisolated enum DocumentAssets {
 			try CoordinatedFileAccess.write(folder) { try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: false) }
 			do {
 				for (name, data) in files {
+					try Task.checkCancellation()
 					try CoordinatedFileAccess.write(folder.appendingPathComponent(name)) {
 						try data.write(to: $0, options: .withoutOverwriting)
 					}
@@ -151,6 +152,7 @@ nonisolated enum DocumentAssets {
 		let boundary = project.websiteRoot ?? project.document.deletingLastPathComponent()
 		var scopes: [UUID: ProjectFolder.Access] = [:]
 		for source in sources.sorted() {
+			if Task.isCancelled { break }
 			if let image = selected[source], budget.include(image.data) {
 				result.images[source] = image
 				continue
@@ -303,6 +305,7 @@ nonisolated extension DocumentAssets {
 		var result: Images = [:]
 		let names = Dictionary(grouping: sources) { ProjectResourceResolver.Reference($0)?.filename }
 		for source in sources.sorted() {
+			if Task.isCancelled { break }
 			guard let ref = ProjectResourceResolver.Reference(source) else { continue }
 			let path = String(source.prefix { $0 != "#" && $0 != "?" })
 			var candidates = [path]
