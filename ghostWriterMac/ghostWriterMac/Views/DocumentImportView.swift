@@ -11,6 +11,7 @@ struct DocumentImportView: View {
 				ProgressView(value: controller.sources.count == 1 ? nil : Double(controller.completed),
 					total: Double(controller.sources.count)) {
 					Text(controller.cancelling ? "Canceling Import..." : "Importing \(controller.currentFile)")
+						.fixedSize(horizontal: false, vertical: true)
 				} currentValueLabel: {
 					Text("File \(controller.completed + 1) of \(controller.sources.count)")
 				}
@@ -18,6 +19,7 @@ struct DocumentImportView: View {
 			} else {
 				if controller.sources.count == 1, let file = controller.sources.first {
 					Text(verbatim: file.lastPathComponent)
+						.fixedSize(horizontal: false, vertical: true)
 				} else {
 					Text("\(controller.sources.count) files selected")
 				}

@@ -36,6 +36,7 @@ import SwiftUI
 		let sheet = NSWindow(contentViewController: host)
 		sheet.title = "Import"
 		sheet.styleMask = [.titled, .closable]
+		sheet.setContentSize(host.view.fittingSize)
 		sheet.isReleasedWhenClosed = false
 		sheet.delegate = self
 		window = sheet
