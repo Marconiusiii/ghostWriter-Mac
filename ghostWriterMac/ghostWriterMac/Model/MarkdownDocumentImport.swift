@@ -55,8 +55,8 @@ nonisolated struct MarkdownDocumentImport: Sendable {
 	func place(source: URL, in directory: URL, located: DocumentAssets.Images) throws -> URL {
 		try Task.checkCancellation()
 		let images = resources.images.merging(located) { _, replacement in replacement }
-		let plan = try DocumentAssets.Plan(markdown, images: images)
 		let target = try DocumentStorage.importDestination(for: source, in: directory)
+		let plan = try DocumentAssets.Plan(markdown, images: images).named(for: target)
 		try Task.checkCancellation()
 		try plan.install(beside: target) { text in
 			try Task.checkCancellation()

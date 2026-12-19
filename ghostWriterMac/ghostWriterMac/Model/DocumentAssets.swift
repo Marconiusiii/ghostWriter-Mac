@@ -17,8 +17,8 @@ nonisolated enum DocumentAssets {
 
 	struct Plan: Sendable {
 		let original: String
-		let edits: [Edit]
-		let directory: String
+		private(set) var edits: [Edit]
+		private(set) var directory: String
 		let files: [String: Data]
 
 		init(_ text: String, images: Images) throws {
@@ -31,13 +31,7 @@ nonisolated enum DocumentAssets {
 				for (range, source) in try destinations(text) {
 					guard let image = images[source] else { continue }
 					if names[source] == nil {
-						let file = safeName(image.fileName)
-						var name = file
-						var index = 2
-						while contents.keys.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
-							name = (file as NSString).deletingPathExtension + "-\(index)." + (file as NSString).pathExtension
-							index += 1
-						}
+						let name = DocumentAssetNaming.filename(image.fileName, used: Set(contents.keys))
 						names[source] = name
 						contents[name] = image.data
 					}
@@ -47,6 +41,21 @@ nonisolated enum DocumentAssets {
 			}
 			edits = changes
 			files = contents
+		}
+
+		func named(for document: URL) -> Plan {
+			guard !files.isEmpty else { return self }
+			var plan = self
+			plan.directory = DocumentAssetNaming.available(for: document)
+			plan.edits = edits.map { Edit(range: $0.range, value: plan.directory + $0.value.dropFirst(directory.count)) }
+			return plan
+		}
+
+		init(original: String, changes: [Edit]) {
+			self.original = original
+			edits = changes
+			directory = ""
+			files = [:]
 		}
 
 		var text: String {
@@ -79,6 +88,8 @@ nonisolated enum DocumentAssets {
 						try data.write(to: $0, options: .withoutOverwriting)
 					}
 				}
+				let record = try DocumentAssetNaming.record(Array(files.keys))
+				try record.write(to: folder.appendingPathComponent(DocumentAssetNaming.marker), options: .withoutOverwriting)
 				try commit(text)
 			} catch {
 				try? remove(folder)
@@ -96,12 +107,6 @@ nonisolated enum DocumentAssets {
 			case .unsafe: "Could not transfer the images. Check the attachment folder and try again."
 			}
 		}
-	}
-
-	private static func safeName(_ file: String) -> String {
-		let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-"))
-		let name = String(file.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
-		return name.hasPrefix(".") || name.utf8.count > 220 ? "image." + (file as NSString).pathExtension : name
 	}
 
 	static func sources(_ text: String) -> [String] {
@@ -173,15 +178,15 @@ nonisolated enum DocumentAssets {
 
 nonisolated extension DocumentAssets {
 	private static func folders(in text: String, beside file: URL) -> [URL] {
-		guard text.contains(prefix) else { return [] }
-		let names = Set(sources(text).compactMap { source -> String? in
-			guard let ref = ProjectResourceResolver.Reference(source), ref.path.hasPrefix(prefix) else { return nil }
-			let parts = ref.path.split(separator: "/")
-			guard parts.count > 1, !parts.contains(".."), let first = parts.first,
-				UUID(uuidString: String(first.dropFirst(prefix.count))) != nil else { return nil }
-			return String(first)
-		})
-		return names.map { file.deletingLastPathComponent().appendingPathComponent($0, isDirectory: true) }
+		guard text.contains(prefix) || text.contains("-images") else { return [] }
+		let parent = file.deletingLastPathComponent()
+		return Array(Set(sources(text).compactMap { source -> URL? in
+			guard let ref = ProjectResourceResolver.Reference(source), !ref.path.hasPrefix("/") else { return nil }
+			let parts = ref.path.components(separatedBy: "/")
+			guard parts.count >= 2, !parts.contains(".."), DocumentAssetNaming.candidate(parts[0]) else { return nil }
+			let folder = parent.appendingPathComponent(parts[0], isDirectory: true)
+			return DocumentAssetNaming.managed(folder) ? folder : nil
+		})).sorted { $0.path < $1.path }
 	}
 
 	private static func validate(_ folder: URL) throws {
@@ -196,11 +201,12 @@ nonisolated extension DocumentAssets {
 	}
 
 	private static func shared(_ folder: URL, excluding document: URL) throws -> Bool {
+		if try DocumentAssetNaming.hasExtras(folder) { return true }
 		let parent = document.deletingLastPathComponent()
 		let siblings = try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)
 		for sibling in siblings where sibling.standardizedFileURL.path != document.standardizedFileURL.path {
 			if sibling.lastPathComponent.hasSuffix(".icloud") { return true }
-			guard ["md", "markdown", "txt"].contains(sibling.pathExtension.lowercased()) else { continue }
+			guard ["md", "markdown", "mdown", "txt"].contains(sibling.pathExtension.lowercased()) else { continue }
 			guard (try? sibling.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
 				let data = try? CoordinatedFileAccess.read(sibling), let text = String(data: data, encoding: .utf8)
 			else { return true }
@@ -214,65 +220,64 @@ nonisolated extension DocumentAssets {
 	}
 
 	static func duplicate(_ source: URL, to destination: URL) throws {
-		let data = try CoordinatedFileAccess.read(source)
-		let text = String(decoding: data, as: UTF8.self)
-		var renames = [String: String]()
-		var created = [URL]()
-		do {
-			for folder in folders(in: text, beside: source) {
-				guard FileManager.default.fileExists(atPath: folder.path) else { continue }
-				try validate(folder)
-				let name = newName()
-				let copy = destination.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
-				try FileManager.default.copyItem(at: folder, to: copy)
-				created.append(copy)
-				renames[folder.lastPathComponent] = name
-			}
-			var contents = data
-			if !created.isEmpty {
-				let rewritten = NSMutableString(string: text)
-				var used = Set<String>()
-				for (range, source) in try destinations(text).reversed() {
-					guard let first = source.split(separator: "/").first, let newName = renames[String(first)] else { continue }
-					used.insert(String(first))
-					rewritten.replaceCharacters(in: range, with: newName + source.dropFirst(first.count))
-				}
-				guard used.count == created.count else { throw Failure.syntax }
-				contents = Data((rewritten as String).utf8)
-			}
-			try CoordinatedFileAccess.write(destination) { try contents.write(to: $0, options: .withoutOverwriting) }
-		} catch {
-			for folder in created { try? remove(folder) }
-			throw error
-		}
+		try transfer(source, to: destination, duplicate: true)
 	}
 
-	static func move(_ source: URL, to target: URL) throws {
+	static func move(_ source: URL, to target: URL, changed: (Plan) -> Void = { _ in }) throws {
+		if source.hasDirectoryPath { return try CoordinatedFileAccess.move(source, to: target) }
+		try transfer(source, to: target, duplicate: false, changed: changed)
+	}
+
+	private static func transfer(_ source: URL, to target: URL, duplicate: Bool, changed: (Plan) -> Void = { _ in }) throws {
+		let data = try CoordinatedFileAccess.read(source)
+		let text = String(decoding: data, as: UTF8.self)
 		let parent = target.deletingLastPathComponent()
-		guard !source.hasDirectoryPath, source.deletingLastPathComponent().path != parent.path else {
-			return try CoordinatedFileAccess.move(source, to: target)
-		}
-		let text = String(decoding: try CoordinatedFileAccess.read(source), as: UTF8.self)
+		var renames = [String: String]()
 		var transfers: [(URL, URL, Bool)] = []
-		var redundant = [URL]()
 		do {
 			for folder in folders(in: text, beside: source) {
 				guard FileManager.default.fileExists(atPath: folder.path) else { continue }
 				try validate(folder)
-				let next = parent.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
-				let copy = try shared(folder, excluding: source)
-				if FileManager.default.fileExists(atPath: next.path) {
-					try validate(next)
-					guard FileManager.default.contentsEqual(atPath: folder.path, andPath: next.path) else { throw Failure.unsafe }
-					if !copy { redundant.append(folder) }
-					continue
-				}
-				if copy { try FileManager.default.copyItem(at: folder, to: next) }
+				let old = folder.lastPathComponent
+				let legacy = DocumentAssetNaming.legacy(old)
+				let name = legacy && !duplicate && !DocumentAssetNaming.exists(parent.appendingPathComponent(old))
+					? old : DocumentAssetNaming.available(for: target)
+				let next = parent.appendingPathComponent(name, isDirectory: true)
+				let copy = try duplicate || shared(folder, excluding: source)
+				if copy { try DocumentAssetNaming.copyOwned(folder, to: next) }
 				else { try CoordinatedFileAccess.move(folder, to: next) }
 				transfers.append((folder, next, copy))
+				if legacy && old != name {
+					let files = try FileManager.default.contentsOfDirectory(atPath: next.path)
+					try DocumentAssetNaming.record(files).write(to: next.appendingPathComponent(DocumentAssetNaming.marker), options: .withoutOverwriting)
+				}
+				if old != name { renames[old] = name }
 			}
-			try CoordinatedFileAccess.move(source, to: target)
-			for folder in redundant { try? remove(folder) }
+			var edits = [Edit]()
+			if !renames.isEmpty {
+				var used = Set<String>()
+				for (range, value) in try destinations(text) {
+					guard let slash = value.firstIndex(of: "/"), let old = String(value[..<slash]).removingPercentEncoding,
+						let name = renames[old] else { continue }
+					used.insert(old)
+					edits.append(Edit(range: range, value: name + value[slash...]))
+				}
+				guard used.count == renames.count else { throw Failure.syntax }
+			}
+			let plan = Plan(original: text, changes: edits)
+			if duplicate {
+				try CoordinatedFileAccess.write(target) { try Data(plan.text.utf8).write(to: $0, options: .withoutOverwriting) }
+			} else {
+				try CoordinatedFileAccess.move(source, to: target)
+				if !edits.isEmpty {
+					do { _ = try CoordinatedFileAccess.save(plan.text, replacing: data, at: target) }
+					catch {
+						try? CoordinatedFileAccess.move(target, to: source)
+						throw error
+					}
+					changed(plan)
+				}
+			}
 		} catch {
 			for (old, new, copied) in transfers.reversed() {
 				if copied { try? remove(new) }

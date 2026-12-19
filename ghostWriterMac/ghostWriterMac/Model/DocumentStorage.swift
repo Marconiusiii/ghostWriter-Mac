@@ -78,7 +78,7 @@ struct DocumentStorage {
 		return try entries.map(\.standardizedFileURL).filter { url in
 			let values = try url.resourceValues(forKeys: keys)
 			guard values.isSymbolicLink != true, url.path != trash.path else { return false }
-			return values.isDirectory == true ||
+			return (values.isDirectory == true && !DocumentAssetNaming.managed(url)) ||
 				(values.isRegularFile == true && ["md", "markdown"].contains(url.pathExtension.lowercased()))
 		}.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
 	}
@@ -145,10 +145,10 @@ struct DocumentStorage {
 		return url
 	}
 
-	func relocate(_ url: URL, to parent: URL, name: String, unique: Bool = false) throws -> URL {
+	func relocate(_ url: URL, to parent: URL, name: String, unique: Bool = false, changed: (DocumentAssets.Plan) -> Void = { _ in }) throws -> URL {
 		guard !parent.pathComponents.starts(with: url.pathComponents) else { throw LibraryError.invalidLocation }
 		let target = try destination(name, in: parent, folder: url.hasDirectoryPath, unique: unique)
-		try DocumentAssets.move(url, to: target)
+		try DocumentAssets.move(url, to: target, changed: changed)
 		return target
 	}
 

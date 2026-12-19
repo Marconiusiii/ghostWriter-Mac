@@ -52,7 +52,7 @@ enum DocumentAssetsChecks {
 		try store.saveToLibrary(editor, name: "Article", parent: store.root)
 		guard let copy = editor.libraryURL else { throw CheckFailure() }
 		let updated = try String(contentsOf: copy, encoding: .utf8)
-		try verify(updated.contains(".ghostwriter-assets-") && updated.contains("Plan") && updated.contains("alt=\"Overview\""), updated)
+		try verify(updated.contains("Article-images/") && updated.contains("Plan") && updated.contains("alt=\"Overview\""), updated)
 		try verify(updated.contains("[Ordinary](map.svg)") && updated.contains("![Example](map.svg)") && updated.contains("https://example.org/owl.jpg"))
 		try verify(editor.buffer.currentText == updated && editor.buffer.selection.location == updated.utf16.count)
 		try verify(try String(contentsOf: page, encoding: .utf8) == markdown)
@@ -87,7 +87,7 @@ enum DocumentAssetsChecks {
 		}
 		try verify(!once.review.required && String(decoding: once.data, as: UTF8.self).contains(encoded))
 		try verify(try String(contentsOf: older, encoding: .utf8) == lost)
-		let plan = try DocumentAssets.Plan(lost, images: found)
+		let plan = try DocumentAssets.Plan(lost, images: found).named(for: older)
 		var requests = 0
 		draft.render.recoverImages = { missing, _ in
 			requests += 1
@@ -125,7 +125,7 @@ enum DocumentAssetsChecks {
 		try check(copy)
 		store.restore(discarded)
 		try check(sibling)
-		try verify(try !fm.contentsOfDirectory(atPath: store.storage.trash.path).contains { $0.hasPrefix(DocumentAssets.prefix) })
+		try verify(try !fm.contentsOfDirectory(atPath: store.storage.trash.path).contains { $0.contains("-images") || $0.hasPrefix(DocumentAssets.prefix) })
 		store.discard(sibling)
 		guard let toDelete = store.deleted.first else { throw CheckFailure() }
 		store.purge(toDelete)
@@ -151,7 +151,7 @@ enum DocumentAssetsChecks {
 		store.discard(moved)
 		guard let last = store.deleted.first else { throw CheckFailure() }
 		store.purge(last)
-		try verify(try !fm.contentsOfDirectory(atPath: store.storage.trash.path).contains { $0.hasPrefix(DocumentAssets.prefix) })
+		try verify(try !fm.contentsOfDirectory(atPath: store.storage.trash.path).contains { $0.contains("-images") || $0.hasPrefix(DocumentAssets.prefix) })
 		try check(duplicate)
 		try check(older)
 		print("One-time recovery, permanent repair, duplication, rename, move, restore, purge and migration passed")

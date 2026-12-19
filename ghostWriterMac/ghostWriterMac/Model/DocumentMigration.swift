@@ -43,8 +43,8 @@ nonisolated struct DocumentMigration: Sendable {
 				try Task.checkCancellation()
 				let name = item.lastPathComponent
 				if folder == from && name == "Recently Deleted" { continue }
-				let assetFolder = name.hasPrefix(".ghostwriter-assets-")
-				if name.hasPrefix(".") && !assetFolder {
+				let assetFolder = name.hasPrefix(".ghostwriter-assets-") || DocumentAssetNaming.managed(item)
+				if name.hasPrefix(".") && !assetFolder && !(assets && name == DocumentAssetNaming.marker) {
 					if name.hasSuffix(".icloud") {
 						let original = String(name.dropFirst().dropLast(7))
 						try files.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(original))

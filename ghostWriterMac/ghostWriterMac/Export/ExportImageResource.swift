@@ -60,12 +60,7 @@ nonisolated enum ExportImageResource {
 			return nil
 		}
 
-		let components = decoded.split(separator: "/", omittingEmptySubsequences: true)
-		guard let assetDirectory = components.first,
-				assetDirectory.hasPrefix(".ghostwriter-assets-") else {
-			return nil
-		}
-
+		guard DocumentAssetNaming.readable(decoded, beside: sourceDirectory) else { return nil }
 		let root = sourceDirectory.standardizedFileURL.resolvingSymlinksInPath()
 		let url = root.appendingPathComponent(decoded).standardizedFileURL
 			.resolvingSymlinksInPath()

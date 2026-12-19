@@ -22,6 +22,7 @@ import Foundation
 		try await ProjectFolderChecks.run(root: root.appendingPathComponent(".projects", isDirectory: true), defaults: defaults)
 		try await ProjectRenderingChecks.run(root: root.appendingPathComponent(".project-render", isDirectory: true), defaults: defaults)
 		try await DocumentAssetsChecks.run(root: root.appendingPathComponent(".assets", isDirectory: true), defaults: defaults)
+		try DocumentAssetNamingChecks.run(root: root.appendingPathComponent(".attachment-names", isDirectory: true), defaults: defaults)
 		try await DocumentImportChecks.run(root: root.appendingPathComponent(".imports", isDirectory: true), defaults: defaults)
 		try await WordImportChecks.run(root: root.appendingPathComponent(".word", isDirectory: true), defaults: defaults)
 		try await PowerPointImportChecks.run(root: root.appendingPathComponent(".presentations", isDirectory: true), defaults: defaults)

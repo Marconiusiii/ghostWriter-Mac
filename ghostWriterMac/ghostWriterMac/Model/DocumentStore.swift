@@ -347,7 +347,7 @@ enum LibrarySheet: Identifiable {
 		let target = try storage.destination(name, in: parent, folder: false)
 		guard editorSessions.existing(at: target) == nil else { throw LibraryError.exists }
 		let text = session.buffer.currentText
-		let plan: DocumentAssets.Plan
+		var plan: DocumentAssets.Plan
 		if let assets {
 			plan = assets
 		} else if let source = session.externalURL {
@@ -363,6 +363,7 @@ enum LibrarySheet: Identifiable {
 		guard plan.original.utf8.elementsEqual(text.utf8), session.markdownEditor?.hasMarkedText() != true else {
 			throw DocumentAssets.Failure.changed
 		}
+		plan = plan.named(for: target)
 		try plan.install(beside: target) { updated in
 			try CoordinatedFileAccess.write(target) { try Data(updated.utf8).write(to: $0, options: .withoutOverwriting) }
 		}
@@ -382,6 +383,7 @@ enum LibrarySheet: Identifiable {
 				owner.buffer.currentText.utf8.elementsEqual(plan.original.utf8),
 				owner.save() else { throw DocumentAssets.Failure.changed }
 		}
+		let plan = plan.named(for: file)
 		try plan.install(beside: file) { updated in
 			_ = try CoordinatedFileAccess.save(updated, replacing: Data(plan.original.utf8), at: file)
 		}
@@ -433,11 +435,19 @@ enum LibrarySheet: Identifiable {
 		guard !disconnected, !working, flush(url) else { return nil }
 		var moved: URL?
 		perform(from: owner) {
-			let target = try storage.relocate(url, to: parent, name: name)
+			var updates: DocumentAssets.Plan?
+			let target = try storage.relocate(url, to: parent, name: name) { updates = $0 }
 			positions.relocateTree(url, to: target)
 			metadata.relocateTree(url, to: target)
 			for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
-				session.buffer.location = .library(file.replacingAncestor(url, with: target))
+				if let updates, file == url {
+					session.applyImageReferences(updates)
+					session.buffer.adoptFile(.library(target), text: updates.text)
+					positions.save(position: session.buffer.position, for: target)
+					session.render.sourceChanged(session)
+				} else {
+					session.buffer.location = .library(file.replacingAncestor(url, with: target))
+				}
 				updateTitle?(session)
 			}
 			if case .folder(let folder) = location {

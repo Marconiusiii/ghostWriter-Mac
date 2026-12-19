@@ -382,7 +382,7 @@ nonisolated final class PowerPointDocumentReader {
 					fileName = existing
 				} else {
 					guard result.assets.count < 128 else { throw PowerPointImportError.limitExceeded(.imageCount) }
-					fileName = "image-\(result.assets.count + 1).\(ext)"
+					fileName = DocumentAssetNaming.filename(imagePath, used: Set(result.assets.values.map(\.fileName)))
 					namesByContent[bytes] = fileName
 					result.assets[assetDirectory + "/" + fileName] = .init(data: bytes, mediaType: mediaType, fileName: fileName)
 				}

@@ -120,7 +120,7 @@ import UniformTypeIdentifiers
 		case .alertFirstButtonReturn:
 			let plan = try await Task.detached(priority: .userInitiated) { try DocumentAssets.Plan(text, images: images) }.value
 			try store.repairImages(plan, in: library)
-			return plan.text
+			return try String(contentsOf: library, encoding: .utf8)
 		case .alertSecondButtonReturn: return text
 		default: return nil
 		}

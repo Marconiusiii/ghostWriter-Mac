@@ -9,6 +9,9 @@ struct DocumentContextMenu: View {
 		Button("Open") { store.open(url) }
 		Button("Open in New Window") { store.open(url, in: .windows) }
 		Button("Open in New Tab") { store.open(url, in: .tabs) }
+		Button("Show in Finder") {
+			NSWorkspace.shared.activateFileViewerSelecting([url])
+		}
 		Divider()
 		Button("Word Count") { store.sheet = .wordCount(url) }
 		DocumentMetadataActions(store: store, url: url)
