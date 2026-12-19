@@ -46,11 +46,36 @@ nonisolated enum WordToMarkdownConverter {
 	}
 
 	static func markdown(from document: WordDocumentModel) -> String {
-		var sections = render(blocks: document.blocks)
+		let images = ImageReferences()
+		let body = markdown(from: document, images: images)
+		return images.finish(body)
+	}
+
+	// A presentation shares one set of definitions across slides and notes.
+	nonisolated final class ImageReferences {
+		private var labels: [String: String] = [:]
+		private var definitions: [String] = []
+
+		func label(for destination: String) -> String {
+			if let existing = labels[destination] { return existing }
+			let label = "image-\(definitions.count + 1)"
+			labels[destination] = label
+			definitions.append("[\(label)]: \(destination)")
+			return label
+		}
+
+		func finish(_ body: String) -> String {
+			guard !definitions.isEmpty else { return body }
+			return body + "\n\n" + definitions.joined(separator: "\n")
+		}
+	}
+
+	static func markdown(from document: WordDocumentModel, images: ImageReferences) -> String {
+		var sections = render(blocks: document.blocks, images: images)
 		if !document.footnotes.isEmpty {
 			let notes = document.footnotes.keys.sorted(by: noteOrder).compactMap { key -> String? in
 				guard let blocks = document.footnotes[key] else { return nil }
-				let body = render(blocks: blocks)
+				let body = render(blocks: blocks, images: images)
 					.joined(separator: "\n")
 					.replacingOccurrences(of: "\n", with: "\n\t")
 				return "[^\(key)]: \(body)"
@@ -60,7 +85,7 @@ nonisolated enum WordToMarkdownConverter {
 		return sections.joined(separator: "\n").trimmingCharacters(in: .newlines)
 	}
 
-	private static func render(blocks: [WordBlock]) -> [String] {
+	private static func render(blocks: [WordBlock], images: ImageReferences) -> [String] {
 		var result: [String] = []
 		var previousWasList = false
 		var listCounters: [String: Int] = [:]
@@ -92,7 +117,7 @@ nonisolated enum WordToMarkdownConverter {
 				}
 				let rendered = render(
 					paragraph: paragraph,
-					numberedValue: numberedValue
+					numberedValue: numberedValue, images: images
 				)
 				guard !rendered.isEmpty else {
 					if result.last != "" { result.append("") }
@@ -114,7 +139,7 @@ nonisolated enum WordToMarkdownConverter {
 				}
 			case .table(let table):
 				if !result.isEmpty, result.last != "" { result.append("") }
-				result += render(table: table)
+				result += render(table: table, images: images)
 				result.append("")
 				previousWasList = false
 				listCounters.removeAll()
@@ -127,9 +152,9 @@ nonisolated enum WordToMarkdownConverter {
 
 	private static func render(
 		paragraph: WordParagraph,
-		numberedValue: Int?
+		numberedValue: Int?, images: ImageReferences
 	) -> String {
-		let text = render(paragraph.runs)
+		let text = render(paragraph.runs, images: images)
 		if let level = paragraph.headingLevel {
 			return String(repeating: "#", count: level) + " " + text
 		}
@@ -154,7 +179,7 @@ nonisolated enum WordToMarkdownConverter {
 		)
 	}
 
-	private static func render(_ runs: [WordRun]) -> String {
+	private static func render(_ runs: [WordRun], images: ImageReferences) -> String {
 		var result = ""
 		var index = 0
 		while index < runs.count {
@@ -162,7 +187,7 @@ nonisolated enum WordToMarkdownConverter {
 				let alternativeText = image.isDecorative
 					? ""
 					: image.alternativeText ?? ""
-				result += "![\(escapeImageText(alternativeText))](\(escapeDestination(image.fileName)))"
+				result += "![\(escapeImageText(alternativeText))][\(images.label(for: escapeDestination(image.fileName)))]"
 				index += 1
 				continue
 			}
@@ -350,27 +375,27 @@ nonisolated enum WordToMarkdownConverter {
 		styles.removeAll(keepingCapacity: true)
 	}
 
-	private static func render(table: WordTable) -> [String] {
+	private static func render(table: WordTable, images: ImageReferences) -> [String] {
 		guard !table.rows.isEmpty else { return [] }
 		let columnCount = table.rows.map(\.cells.count).max() ?? 0
 		guard columnCount > 0 else { return [] }
 
 		let hasHeader = table.rows.first?.isHeader == true
 		let header = hasHeader
-			? cells(from: table.rows[0], count: columnCount)
+			? cells(from: table.rows[0], count: columnCount, images: images)
 			: Array(repeating: "", count: columnCount)
 		let bodyStart = hasHeader ? 1 : 0
 		var lines = [row(header), row(Array(repeating: "---", count: columnCount))]
 		for tableRow in table.rows.dropFirst(bodyStart) {
-			lines.append(row(cells(from: tableRow, count: columnCount)))
+			lines.append(row(cells(from: tableRow, count: columnCount, images: images)))
 		}
 		return lines
 	}
 
-	private static func cells(from row: WordTableRow, count: Int) -> [String] {
+	private static func cells(from row: WordTableRow, count: Int, images: ImageReferences) -> [String] {
 		(0..<count).map { index in
 			guard index < row.cells.count else { return "" }
-			return render(blocks: row.cells[index])
+			return render(blocks: row.cells[index], images: images)
 				.joined(separator: " ")
 				.replacingOccurrences(of: "|", with: "\\|")
 				.replacingOccurrences(of: "\n", with: " ")

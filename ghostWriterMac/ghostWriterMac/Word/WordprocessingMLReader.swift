@@ -349,12 +349,37 @@ nonisolated enum WordprocessingMLReader {
 		let decodedName = relationship.target.removingPercentEncoding
 			?? relationship.target
 		return WordImage(
-			fileName: URL(fileURLWithPath: decodedName).lastPathComponent,
+			fileName: pictureFileName(in: node, target: decodedName),
 			data: relationship.data,
 			alternativeText: alternativeText,
 			isDecorative: isDecorative,
 			externalTarget: relationship.isExternal ? relationship.target : nil
 		)
+	}
+
+	private static func pictureFileName(in node: WordXMLNode, target: String) -> String {
+		let embedded = URL(fileURLWithPath: target).lastPathComponent as NSString
+		let ext = embedded.pathExtension
+		guard !ext.isEmpty else { return embedded as String }
+
+		// Word can store the source filename separately from the media part.
+		// Only the media part determines the format of the extracted bytes.
+		func meaningful(_ stem: String) -> Bool {
+			!stem.isEmpty && stem.range(of: #"^(image|picture|photo|graphic)([ _-]?[0-9]+)?$"#,
+				options: [.regularExpression, .caseInsensitive]) == nil
+		}
+		var pictureName: String?
+		for tag in ["cNvPr", "docPr"] {
+			guard let name = node.descendants(named: tag).first?.attribute("name")?
+				.trimmingCharacters(in: .whitespacesAndNewlines) else { continue }
+			let leaf = (name.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent as NSString
+			let stem = leaf.deletingPathExtension
+			guard meaningful(stem) else { continue }
+			if !leaf.pathExtension.isEmpty { return stem + "." + ext }
+			if pictureName == nil { pictureName = stem + "." + ext }
+		}
+		if meaningful(embedded.deletingPathExtension) { return embedded as String }
+		return pictureName ?? (embedded as String)
 	}
 
 	private static func imagePlaceholder(from node: WordXMLNode) -> String {

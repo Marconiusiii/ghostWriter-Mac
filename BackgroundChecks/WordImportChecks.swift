@@ -17,7 +17,7 @@ enum WordImportChecks {
 		<w:document xmlns:w="urn:word" xmlns:r="urn:rels" xmlns:a="urn:drawing"><w:body>
 		<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Trip</w:t></w:r></w:p>
 		<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Bold</w:t></w:r>
-		<w:r><w:drawing><a:docPr descr="Map"/><a:blip r:embed="map"/></w:drawing></w:r></w:p>
+		<w:r><w:drawing><a:docPr name="Picture 1" descr="Map"/><a:cNvPr name="Trip map.png"/><a:blip r:embed="map"/></w:drawing></w:r></w:p>
 		<w:p><w:r><w:drawing><a:docPr descr="Linked"/><a:blip r:link="linked"/></w:drawing></w:r></w:p>
 		<w:p><w:r><w:drawing><a:docPr descr="Remote"/><a:blip r:link="remote"/></w:drawing></w:r></w:p>
 		<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>Italic</w:t></w:r></w:p>
@@ -72,7 +72,8 @@ enum WordImportChecks {
 		let copy = try String(contentsOf: batch.imported[0], encoding: .utf8)
 		for expected in [
 			"*Italic*", "<u>Under</u>", "~~Old~~", "`inline`",
-			"## Trip", "**Bold**![Map]", "![Linked]", "![Remote](https://example.org/map.jpg)",
+			"## Trip", "**Bold**![Map][image-1]", "![Linked][image-2]", "![Remote][image-3]",
+			"[image-1]: Draft-images/Trip-map.svg", "[image-3]: https://example.org/map.jpg",
 			"[Site](https://example.org/)", "> Quote", "```\nsample", "1. First", "\t- Sub",
 			"| Cell |", "[^1]: Note", "[^endnote-2]: End"
 		] {

@@ -91,7 +91,7 @@ enum PowerPointImportChecks {
 		try verify(batch.notices.count == 1 && batch.notices.first?.name == source.lastPathComponent)
 		let url = batch.imported[0]
 		let md = try String(contentsOf: url, encoding: .utf8)
-		try verify(md.hasPrefix("# Weather") && md.hasSuffix("Closing\n"), md)
+		try verify(md.hasPrefix("# Weather") && md.contains("Closing\n\n[image-1]: ") && md.hasSuffix("\n"), md)
 		for string in ["[**Forecast**](https://example.org/)", "3. Spring\n\t- April", "| Paris |", "July rainfall", "***\n\nSpeaker reminder"] {
 			try verify(md.contains(string), md)
 		}
@@ -102,7 +102,7 @@ enum PowerPointImportChecks {
 		options.decorativeImages = true
 		options.slideText = false
 		let withDecorations = try PowerPointDocumentImport(source: source, project: project, options: options)
-		try verify(withDecorations.markdown.contains("![](") && withDecorations.resources.images.count == 1)
+		try verify(withDecorations.markdown.contains("![][image-") && withDecorations.resources.images.count == 1)
 		try verify(withDecorations.markdown.contains("Paris") && !withDecorations.markdown.contains("Forecast"))
 		let interrupted = Task {
 			await DocumentImporter.run([text, source], destination: output, settings: settings, includeImages: true,
