@@ -69,11 +69,11 @@ struct FileCommands: Commands {
 			Divider()
 			Button("Save") { if let active { editors.save(active) } }
 				.keyboardShortcut("s").disabled(active == nil)
-			if let active, active.libraryURL == nil {
-				Button("Save to Library...") { editors.saveToLibrary(active) }
-					.keyboardShortcut("s", modifiers: [.command, .option])
-					.disabled(editors.store.disconnected || editors.store.working)
+			Button("Save to Library...") {
+				if let active, active.libraryURL == nil { editors.saveToLibrary(active) }
 			}
+			.keyboardShortcut("s", modifiers: [.command, .option])
+			.disabled(active == nil || active?.libraryURL != nil || editors.store.disconnected || editors.store.working)
 			if let active, let url = active.libraryURL {
 				Button("Rename...") { active.present(.rename, inRender: editors.renderActive) }
 				Button("Duplicate") { editors.store.duplicate(url, from: active) }
