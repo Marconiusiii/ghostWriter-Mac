@@ -12,13 +12,18 @@ struct DocumentImportResultView: View {
 				.ghostHeading()
 			Text("\(report.imported.count) of \(total) imported into \(destination).")
 				.fixedSize(horizontal: false, vertical: true)
-			if !report.failures.isEmpty {
-				List(report.failures) { issue in
-					Text("\(issue.name), \(issue.reason)")
-						.fixedSize(horizontal: false, vertical: true)
-						.ghostRow()
+			if !report.failures.isEmpty || !report.notices.isEmpty {
+				List {
+					if !report.failures.isEmpty {
+						Text("Files That Could Not Be Imported").ghostHeading().ghostRow()
+						rows(report.failures)
+					}
+					if !report.notices.isEmpty {
+						Text("Imported with Changes").ghostHeading().ghostRow()
+						rows(report.notices)
+					}
 				}
-				.ghostList("Files That Could Not Be Imported")
+				.ghostList("Import Details")
 				.frame(height: GhostSize.list)
 			}
 			HStack {
@@ -30,5 +35,13 @@ struct DocumentImportResultView: View {
 		}
 		.frame(width: GhostSize.settings)
 		.ghostSheet("Import")
+	}
+
+	private func rows(_ items: [DocumentImporter.Report.Problem]) -> some View {
+		ForEach(items) { item in
+			Text("\(item.name), \(item.reason)")
+				.fixedSize(horizontal: false, vertical: true)
+				.ghostRow()
+		}
 	}
 }

@@ -3,8 +3,11 @@ import SwiftUI
 struct DocumentImportView: View {
 	@Bindable var controller: DocumentImportController
 
+	@State private var showingPowerPointOptions = false
+
 	var body: some View {
 		let store = controller.editors.store
+		let hasPresentation = controller.sources.contains { DocumentImportFormat(source: $0) == .pptx }
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
 			Text("Import").ghostHeading()
 			if controller.running {
@@ -39,9 +42,19 @@ struct DocumentImportView: View {
 					.pickerStyle(.menu)
 					.ghostControl()
 				}
-				Toggle("Include Local Images", isOn: $controller.includeImages)
-					.toggleStyle(.checkbox)
-					.ghostControl()
+				if controller.sources.contains(where: { DocumentImportFormat(source: $0) != .pptx }) {
+					Toggle(hasPresentation ? "Include Local Images in Other Documents" : "Include Local Images",
+						isOn: $controller.includeImages)
+						.toggleStyle(.checkbox)
+						.ghostControl()
+				}
+				if hasPresentation {
+					Button("PowerPoint Options...") { showingPowerPointOptions = true }
+						.ghostSecondary()
+						.sheet(isPresented: $showingPowerPointOptions) {
+							PowerPointImportOptionsView(settings: controller.editors.settings)
+						}
+				}
 			}
 			HStack(spacing: GhostSpace.row) {
 				Spacer()

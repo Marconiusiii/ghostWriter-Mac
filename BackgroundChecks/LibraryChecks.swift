@@ -24,6 +24,7 @@ import Foundation
 		try await DocumentAssetsChecks.run(root: root.appendingPathComponent(".assets", isDirectory: true), defaults: defaults)
 		try await DocumentImportChecks.run(root: root.appendingPathComponent(".imports", isDirectory: true), defaults: defaults)
 		try await WordImportChecks.run(root: root.appendingPathComponent(".word", isDirectory: true), defaults: defaults)
+		try await PowerPointImportChecks.run(root: root.appendingPathComponent(".presentations", isDirectory: true), defaults: defaults)
 		try await UntitledDocumentChecks.run(root: root.appendingPathComponent(".drafts", isDirectory: true), defaults: defaults)
 		try await ExternalDocumentChecks.run(root: root.appendingPathComponent(".external", isDirectory: true), defaults: defaults)
 		try ProjectExportChecks.run(root: root.appendingPathComponent(".portable", isDirectory: true))

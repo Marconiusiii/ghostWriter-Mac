@@ -122,10 +122,21 @@ enum RenderLocation: String {
 	}
 	let projectFolders: ProjectFolderStore
 	let websiteRoots: WebsiteRootStore
+	var powerPointImportOptions: PowerPointImportOptions {
+		didSet {
+			if let data = try? JSONEncoder().encode(powerPointImportOptions) {
+				defaults.set(data, forKey: "powerPointImportOptions")
+			}
+		}
+	}
+
 	private let defaults: UserDefaults
 
 	init(defaults: UserDefaults = .standard) {
 		self.defaults = defaults
+		powerPointImportOptions = defaults.data(forKey: "powerPointImportOptions").flatMap {
+			try? JSONDecoder().decode(PowerPointImportOptions.self, from: $0)
+		} ?? PowerPointImportOptions()
 		projectFolders = ProjectFolderStore(defaults: defaults)
 		websiteRoots = WebsiteRootStore(defaults: defaults)
 		editorAppearance = defaults.data(forKey: "editorAppearance").flatMap {

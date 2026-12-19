@@ -5,7 +5,7 @@ enum DocumentImporter {
 		case unsupported, encoding, read, write, tooLarge
 		var errorDescription: String? {
 			switch self {
-			case .unsupported: "Choose a Markdown, plain text or Word (.docx) file."
+			case .unsupported: "Choose a Markdown, plain text, Word (.docx) or PowerPoint (.pptx) file."
 			case .encoding: "Save the text as UTF-8 and import it again."
 			case .read: "Check that the file is available and you have permission to read it."
 			case .write: "Check available space and write access, or choose another folder."
@@ -21,6 +21,7 @@ enum DocumentImporter {
 			let reason: String
 		}
 		var imported: [URL] = []
+		var notices: [Problem] = []
 		var failures: [Problem] = []
 		var cancelled = false
 	}
@@ -31,6 +32,7 @@ enum DocumentImporter {
 	static func run(_ sources: [URL], destination: URL, settings: AppSettings, includeImages: Bool,
 					progress: (Int, URL) -> Void, review: Review,
 					canWrite: () -> Bool = { true }) async -> Report {
+		let options = settings.powerPointImportOptions
 		var report = Report()
 		for (index, source) in sources.enumerated() {
 			if Task.isCancelled { report.cancelled = true; break }
@@ -40,7 +42,8 @@ enum DocumentImporter {
 			var writing = false
 			do {
 				let conversion = try await background {
-					try MarkdownDocumentImport(source: source, project: project, includeImages: includeImages)
+					try MarkdownDocumentImport(source: source, project: project, includeImages: includeImages,
+						powerPointOptions: options)
 				}
 				try Task.checkCancellation()
 				let resources = conversion.resources
@@ -58,12 +61,15 @@ enum DocumentImporter {
 					try conversion.place(source: source, in: destination, located: located)
 				}
 				report.imported.append(url)
+				if !conversion.notices.isEmpty {
+					report.notices.append(.init(name: source.lastPathComponent, reason: conversion.notices.joined(separator: " ")))
+				}
 			} catch is CancellationError {
 				report.cancelled = true
 				break
 			} catch {
 				let reason: String
-				if error is Failure || error is WordConversionError || error is DocumentAvailability || error is DocumentAssets.Failure {
+				if error is Failure || error is WordConversionError || error is PowerPointImportError || error is DocumentAvailability || error is DocumentAssets.Failure {
 					reason = error.localizedDescription
 				} else if (error as? CocoaError)?.code == .fileReadTooLarge {
 					reason = Failure.tooLarge.localizedDescription

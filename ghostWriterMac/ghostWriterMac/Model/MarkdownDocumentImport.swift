@@ -4,11 +4,20 @@ import Foundation
 // after the user has reviewed any missing or out-of-folder images.
 nonisolated struct MarkdownDocumentImport: Sendable {
 	let markdown: String
+	private(set) var notices: [String] = []
 	let resources: DocumentAssets.Collection
 
-	init(source: URL, project: ProjectResourceResolver.Project, includeImages: Bool) throws {
+	init(source: URL, project: ProjectResourceResolver.Project, includeImages: Bool,
+		powerPointOptions: PowerPointImportOptions = .init()) throws {
 		guard let format = DocumentImportFormat(source: source) else { throw DocumentImporter.Failure.unsupported }
 		try DocumentAvailability.requireLocal(source)
+		if format == .pptx {
+			let presentation = try PowerPointDocumentImport(source: source, project: project, options: powerPointOptions)
+			markdown = presentation.markdown
+			resources = presentation.resources
+			notices = presentation.notices
+			return
+		}
 		let coordinator = NSFileCoordinator()
 		var error: NSError?
 		var result: Result<Data, Error>?

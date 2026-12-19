@@ -136,7 +136,7 @@ import SwiftUI
 		running = false
 		cancelling = false
 		result = report
-		if sources.count == 1 && report.failures.isEmpty {
+		if sources.count == 1 && report.failures.isEmpty && report.notices.isEmpty {
 			finish()
 		} else {
 			let name = destination == .library ? store.folderName(folder) : folder.path
