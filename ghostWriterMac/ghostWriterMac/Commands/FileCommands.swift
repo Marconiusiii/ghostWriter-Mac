@@ -11,19 +11,27 @@ extension FocusedValues {
 	}
 }
 
-struct FileCommands: Commands {
-	let editors: EditorWindowManager
-	private var active: EditorSession? {
+protocol DocumentCommands: Commands {
+	var editors: EditorWindowManager { get }
+	var library: DocumentStore? { get }
+}
+
+extension DocumentCommands {
+	var active: EditorSession? {
 		guard let session = editors.active, session.sheet == nil else { return nil }
 		return session
 	}
-	@FocusedValue(\.library) private var library
-	@FocusedValue(\.movingDocument) private var movingDocument
 
-	private var store: DocumentStore? {
+	var store: DocumentStore? {
 		guard editors.active == nil, let library, !library.working, !library.disconnected, library.sheet == nil else { return nil }
 		return library
 	}
+}
+
+struct FileCommands: DocumentCommands {
+	let editors: EditorWindowManager
+	@FocusedValue(\.library) var library
+	@FocusedValue(\.movingDocument) private var movingDocument
 
 	var body: some Commands {
 		CommandGroup(replacing: .newItem) {
@@ -41,7 +49,7 @@ struct FileCommands: Commands {
 			.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
 			Button("Open...") { editors.openPanel() }
 				.keyboardShortcut("o")
-			Button("Choose Project Folder...") {
+			Button("Allow Folder Access...") {
 				if let file = active?.externalURL {
 					editors.settings.projectFolders.chooseFolder(containing: file)
 				}
@@ -102,11 +110,6 @@ struct FileCommands: Commands {
 				}
 			}
 			Divider()
-			Button("Word Count") {
-				if let active { active.present(.wordCount, inRender: editors.renderActive) }
-				else if let store, let url = store.selected { store.sheet = .wordCount(url) }
-			}
-			.disabled(active == nil && store?.selected == nil)
 			Button("Export...") {
 				if let active { active.present(.export, inRender: editors.renderActive) }
 				else if let store, let url = store.selected { store.sheet = .export(url) }

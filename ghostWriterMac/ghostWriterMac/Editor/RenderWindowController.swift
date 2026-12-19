@@ -197,6 +197,9 @@ private struct RenderWindowContent: View {
 				.onChange(of: session.sheet == nil) { _, dismissed in
 					if dismissed { session.render.scheduleUpdate(session) }
 				}
+				.onChange(of: settings.websiteRoots.root(for: session.externalURL)) {
+					session.render.scheduleUpdate(session)
+				}
 				.onChange(of: settings.projectFolders.folders) {
 					guard session.externalURL != nil, !session.render.requestingAccess else { return }
 					session.render.scheduleUpdate(session)

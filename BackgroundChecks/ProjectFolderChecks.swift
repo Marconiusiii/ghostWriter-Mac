@@ -77,6 +77,34 @@ enum ProjectFolderChecks {
 		try verify(AppSettings(defaults: defaults).projectFolders.folders.isEmpty)
 		// An unreadable bookmark must not grant access just because the saved path matches.
 		let key = "projectFolderBookmarks"
+		// Recreate the old on-disk shape with a real read-only bookmark.
+		let legacy = try ProjectFolder(chapters, writable: false)
+		let data = try PropertyListEncoder().encode([legacy])
+		guard var entries = try PropertyListSerialization.propertyList(from: data, format: nil) as? [[String: Any]] else {
+			throw CheckFailure()
+		}
+		entries[0].removeValue(forKey: "writeAccess")
+		defaults.set(try PropertyListSerialization.data(fromPropertyList: entries, format: .binary, options: 0), forKey: key)
+		let migrated = ProjectFolderStore(defaults: defaults)
+		await migrated.refresh()
+		try verify(migrated.folders.first?.allowsWriting == false && migrated.writeAccess(for: first) == nil)
+		try verify(try migrated.folders.first?.access().current.allowsWriting == false)
+		let parent = try await migrated.add(project)
+		try verify(migrated.writeAccess(for: first)?.current.id == parent)
+		try verify(migrated.writeAccess(for: outside) == nil)
+		try verify(migrated.writeAccess(for: chapters.appendingPathComponent("Linked.md")) == nil)
+		migrated.remove(parent)
+		try verify(migrated.writeAccess(for: first) == nil)
+		try await migrated.add(chapters)
+		let upgraded = ProjectFolderStore(defaults: defaults)
+		try verify(upgraded.folders.count == 1 && upgraded.writeAccess(for: first) != nil)
+		for name in ["Documents", "Desktop", "Downloads"] {
+			let directory = URL(fileURLWithPath: "/Users/Writer/\(name)", isDirectory: true)
+			let file = directory.appendingPathComponent("Book/Chapters/File.md", isDirectory: false)
+			try verify(ProjectFolderStore.suggestedParent(for: file) == directory)
+		}
+		try verify(ProjectFolderStore.suggestedParent(for: first) == nil)
+		print("Read-only bookmark compatibility, explicit upgrades, permission removal and parent suggestions passed")
 		let invalid = [["id": nested.uuidString, "path": chapters.standardizedFileURL.path, "bookmark": Data()] as [String: Any]]
 		defaults.set(try PropertyListSerialization.data(fromPropertyList: invalid, format: .binary, options: 0), forKey: key)
 		let damaged = ProjectFolderStore(defaults: defaults)

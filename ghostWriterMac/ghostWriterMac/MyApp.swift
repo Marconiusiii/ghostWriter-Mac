@@ -16,6 +16,7 @@ import SwiftUI
 			EditorCommands(editors: delegate.editors)
 			SidebarCommands()
 			InsertionCommands(editors: delegate.editors)
+			ToolsCommands(editors: delegate.editors)
 			ViewCommands(settings: delegate.editors.settings, editors: delegate.editors)
 		}
 

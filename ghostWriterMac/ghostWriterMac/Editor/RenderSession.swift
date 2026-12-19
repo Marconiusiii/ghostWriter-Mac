@@ -11,6 +11,7 @@ import Observation
 
 	enum AccessChoice { case retry, skip, cancel }
 	@ObservationIgnored var requestAccess: ((String) async -> AccessChoice)?
+	@ObservationIgnored private var lastWebsiteRoot: URL?
 	@ObservationIgnored private var lastFolders: [ProjectFolder] = []
 	private(set) var requestingAccess = false
 
@@ -28,6 +29,11 @@ import Observation
 	@ObservationIgnored private var lastLanguage: String?
 	@ObservationIgnored private weak var settings: AppSettings?
 	@ObservationIgnored private var fontSize: CGFloat = 0
+
+	private func projectChanged(_ session: EditorSession, settings: AppSettings) -> Bool {
+		lastFolders != settings.projectFolders.folders ||
+			lastWebsiteRoot != settings.websiteRoots.root(for: session.externalURL)
+	}
 
 	func cancelUpdate() {
 		update?.cancel()
@@ -47,7 +53,7 @@ import Observation
 					settings.liveRendering else { return }
 			// Selection changes also schedule autosave. Only parse changed content.
 			let text = session.buffer.readText?() ?? session.buffer.text
-			guard text != lastSource || lastFile != session.url || (session.externalURL != nil && lastFolders != settings.projectFolders.folders) else { return }
+			guard text != lastSource || lastFile != session.url || (session.externalURL != nil && projectChanged(session, settings: settings)) else { return }
 			await generate(text, session: session, settings: settings,
 							fontSize: fontSize, explicit: false, live: true)
 		}
@@ -69,7 +75,7 @@ import Observation
 		let style = details.style ?? settings.defaultStyle
 		let text = session.buffer.readText?() ?? session.buffer.text
 		if page != nil, lastFile == session.url, lastSource == text,
-			(session.externalURL == nil || lastFolders == settings.projectFolders.folders),
+			(session.externalURL == nil || !projectChanged(session, settings: settings)),
 			lastLanguage == DocumentLanguage.resolvedTag(details.language),
 			lastStyle == style, style.choice != .custom, self.fontSize == fontSize { return }
 		render(session, settings: settings, fontSize: fontSize, explicit: false)
@@ -91,6 +97,7 @@ import Observation
 	func closePreview() {
 		suspendPreview()
 		lastFolders = []
+		lastWebsiteRoot = nil
 		lastSource = nil
 		lastFile = nil
 		lastStyle = nil
@@ -126,12 +133,13 @@ import Observation
 		let title = session.title
 		let language = DocumentLanguage.resolvedTag(details.language)
 		let external = session.externalURL
+		let websiteRoot = settings.websiteRoots.root(for: external)
 		let folders = external == nil ? [] : settings.projectFolders.folders
 		let worker = Task.detached(priority: .userInitiated) {
 			var style = selection
 			let css = try style.resolve()
 			try Task.checkCancellation()
-			let resources = external.map { ProjectRenderResources(document: $0, folders: folders) }
+			let resources = external.map { ProjectRenderResources(document: $0, folders: folders, websiteRoot: websiteRoot) }
 			let body = MarkdownRenderer.html(from: text, title: title,
 				sourceDirectory: file?.deletingLastPathComponent(), embedLocalImages: true, project: resources)
 			try Task.checkCancellation()
@@ -146,7 +154,7 @@ import Observation
 			guard !Task.isCancelled, !session.closed, file == session.url,
 					!live || (settings.liveRendering && isShowing && session.sheet == nil) else { return }
 			if external != nil {
-				guard folders == settings.projectFolders.folders else {
+				guard folders == settings.projectFolders.folders, websiteRoot == settings.websiteRoots.root(for: external) else {
 					render(session, settings: settings, fontSize: fontSize, explicit: explicit, allowRequest: allowRequest)
 					return
 				}
@@ -167,6 +175,7 @@ import Observation
 				}
 				settings.projectFolders.renew(bookmarks, from: folders)
 				lastFolders = settings.projectFolders.folders
+				lastWebsiteRoot = websiteRoot
 			}
 			// A default or override may have changed during a long parse.
 			let current = session.details.style

@@ -5,21 +5,27 @@ import AppKit
 						window: NSWindow, image: Bool) async -> RenderSession.AccessChoice {
 		guard window.attachedSheet == nil, window.isKeyWindow else { return .cancel }
 		let alert = NSAlert()
-		alert.messageText = "Project Folder Access"
+		alert.messageText = "File Access"
 		let target = ProjectResourceResolver.Reference(reference)
 		let absolute = target?.fileURL == true
 		alert.informativeText = absolute
 			? "Choose the folder containing \(target?.filename ?? "the referenced file")."
 			: "Choose the folder containing this document and its referenced files."
-		alert.addButton(withTitle: "Choose Project Folder...")
+		let file = absolute ? URL(fileURLWithPath: target?.path ?? "", isDirectory: false) : document
+		let suggested = ProjectFolderStore.suggestedParent(for: file)
+		if let suggested {
+			alert.addButton(withTitle: "Allow Access to \(suggested.lastPathComponent)...")
+		}
+		alert.addButton(withTitle: suggested == nil ? "Choose Folder..." : "Choose Another Folder...")
 		if image { alert.addButton(withTitle: "Continue Without Local Files") }
 		alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
 		let response = await alert.beginSheetModal(for: window)
-		guard response == .alertFirstButtonReturn else {
-			return image && response == .alertSecondButtonReturn ? .skip : .cancel
-		}
-		let file = absolute ? URL(fileURLWithPath: target?.path ?? "", isDirectory: false) : document
-		return await store.pickFolder(containing: file, in: window) ? .retry : .cancel
+		let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+		let choose = suggested == nil ? 0 : 1
+		if image && index == choose + 1 { return .skip }
+		guard index == 0 || index == choose else { return .cancel }
+		let start = index == 0 ? suggested : nil
+		return await store.pickFolder(containing: file, in: window, startingAt: start) ? .retry : .cancel
 	}
 
 	static func open(_ destination: String, session: EditorSession, manager: EditorWindowManager,
@@ -27,11 +33,13 @@ import AppKit
 		guard let document = session.externalURL, let ref = ProjectResourceResolver.Reference(destination) else { return }
 		let store = manager.settings.projectFolders
 		for attempt in 0...1 {
-			let project = ProjectResourceResolver.Project(document: document, folders: store.folders)
+			let project = ProjectResourceResolver.Project(document: document, folders: store.folders,
+				websiteRoot: manager.settings.websiteRoots.root(for: document))
 			do {
 				let file = try await Task.detached(priority: .userInitiated) { try project.file(ref) }.value
 				guard !session.closed, session.externalURL == document, window.isKeyWindow,
-						manager.active === session, project.folders == store.folders else { return }
+						manager.active === session, project.folders == store.folders,
+						project.websiteRoot == manager.settings.websiteRoots.root(for: document) else { return }
 				defer { withExtendedLifetime(file) {} }
 				let url = file.url
 				switch url.pathExtension.lowercased() {
@@ -60,8 +68,7 @@ import AppKit
 		}
 	}
 
-	// The project bookmark permits reading only. Ask for the individual file
-	// when the writer first saves an edit to a document opened through a link.
+	// A linked document without a writable folder still needs an individual grant.
 	static func authorizeSave(_ session: EditorSession) -> Bool {
 		guard let file = session.externalDocument, file.fromProject, session.buffer.dirty else { return true }
 		let panel = NSOpenPanel()

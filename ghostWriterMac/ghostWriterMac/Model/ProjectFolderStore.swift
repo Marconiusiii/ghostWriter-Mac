@@ -5,19 +5,22 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 	let id: UUID
 	let path: String
 	private let bookmark: Data
+	// Bookmarks saved before File Access were always read-only.
+	private let writeAccess: Bool?
+	var allowsWriting: Bool { writeAccess == true }
 
 	enum Failure: LocalizedError {
 		case unrelated, unavailable, noFolder
 		var errorDescription: String? {
 			switch self {
 			case .unrelated: "Choose the folder containing this document or one of its parent folders."
-			case .unavailable: "Could not access the project folder. Choose the folder again."
-			case .noFolder: "Choose a project folder for this document."
+			case .unavailable: "Could not access the folder. Choose the folder again."
+			case .noFolder: "Choose a folder for this document."
 			}
 		}
 	}
 
-	init(_ url: URL, containing document: URL? = nil, id: UUID = UUID()) throws {
+	init(_ url: URL, containing document: URL? = nil, id: UUID = UUID(), writable: Bool = true) throws {
 		guard url.isFileURL, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
 		else { throw Failure.unavailable }
 		let root = url.resolvingSymlinksInPath().standardizedFileURL
@@ -27,9 +30,10 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 			}
 		}
 		self.id = id
+		writeAccess = writable
 		path = root.path
 		do {
-			bookmark = try url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+			bookmark = try url.bookmarkData(options: writable ? [.withSecurityScope] : [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
 											includingResourceValuesForKeys: nil, relativeTo: nil)
 		} catch { throw Failure.unavailable }
 	}
@@ -48,6 +52,12 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 			self.grant = grant
 		}
 
+		func permitsSaving(_ file: URL) -> Bool {
+			current.allowsWriting && file.isFileURL &&
+				file.deletingLastPathComponent().pathComponents.starts(with: root.pathComponents) &&
+				file.resolvingSymlinksInPath().standardizedFileURL.pathComponents == file.pathComponents
+		}
+
 		deinit { grant?.stopAccessingSecurityScopedResource() }
 	}
 
@@ -64,7 +74,7 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 				FileManager.default.isReadableFile(atPath: url.path)
 		else { throw Failure.unavailable }
 		let root = url.resolvingSymlinksInPath().standardizedFileURL
-		let current = stale || root.path != path ? try ProjectFolder(url, id: id) : self
+		let current = stale || root.path != path ? try ProjectFolder(url, id: id, writable: allowsWriting) : self
 		transferred = true
 		return Access(root: root, current: current, grant: granted ? url : nil)
 	}
@@ -88,6 +98,18 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 		} ?? []
 	}
 
+	// Use the actual document path. The sandbox's home directory can point into the app container.
+	static func suggestedParent(for file: URL) -> URL? {
+		let parts = file.deletingLastPathComponent().pathComponents
+		guard parts.count >= 4, parts[1] == "Users" else { return nil }
+		var index = 3
+		if parts.count >= 7, parts[3...5].elementsEqual(["Library", "Mobile Documents", "com~apple~CloudDocs"]) {
+			index = 6
+		}
+		guard ["Desktop", "Documents", "Downloads"].contains(parts[index]) else { return nil }
+		return URL(fileURLWithPath: NSString.path(withComponents: Array(parts[...index])), isDirectory: true)
+	}
+
 	private func persist() {
 		if folders.isEmpty {
 			defaults.removeObject(forKey: Self.key)
@@ -109,6 +131,22 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 		}
 		persist()
 		return folder.id
+	}
+
+	// Recheck the grant at save time, including after a folder was removed.
+	func writeAccess(for file: URL) -> ProjectFolder.Access? {
+		let directory = file.deletingLastPathComponent().pathComponents
+		let candidates = folders.filter { $0.allowsWriting && directory.starts(with: $0.components) }
+			.sorted { $0.components.count > $1.components.count }
+		for folder in candidates {
+			guard let access = try? folder.access() else {
+				update(folder, to: nil)
+				continue
+			}
+			update(folder, to: access.current)
+			if access.permitsSaving(file) { return access }
+		}
+		return nil
 	}
 
 	func remove(_ id: UUID) {

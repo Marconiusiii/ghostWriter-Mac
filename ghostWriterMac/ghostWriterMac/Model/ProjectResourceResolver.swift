@@ -77,22 +77,42 @@ nonisolated struct ProjectResourceResolver: Sendable {
 	struct Project: Sendable {
 		let document: URL
 		let folders: [ProjectFolder]
+		var websiteRoot: URL? = nil
 
 		func file(_ reference: Reference, accessFor: (ProjectFolder) throws -> ProjectFolder.Access = { try $0.access() }) throws -> File {
 			let directory = document.deletingLastPathComponent()
+			let rooted = reference.path.hasPrefix("/")
+			let parts = reference.path.split(separator: "/").map(String.init)
+			let absolute = rooted ? folders.filter { parts.starts(with: $0.components.dropFirst()) } : []
+			guard !reference.fileURL || !absolute.isEmpty else { throw Failure.outsideProject }
 			let containing = folders.filter { directory.pathComponents.starts(with: $0.components) }
-			let website = containing.max { $0.components.count < $1.components.count }
-			let absolute = reference.path.hasPrefix("/") ? folders.filter {
-				reference.path.split(separator: "/").map(String.init).starts(with: $0.components.dropFirst())
-			}.max { $0.components.count < $1.components.count } : nil
-			guard !reference.fileURL || absolute != nil else { throw Failure.outsideProject }
-			let relativeRoot = containing.min { $0.components.count < $1.components.count }
-			guard let selected = absolute ?? (reference.path.hasPrefix("/") ? website : relativeRoot)
-			else { throw Failure.outsideProject }
-			let access = try accessFor(selected)
-			guard access.root.pathComponents == selected.components else { throw Failure.outsideProject }
-			let url = try resolve(reference, directory: directory, root: access.root, website: access.root)
-			return File(url: url, access: access)
+			let site: URL?
+			if rooted && absolute.isEmpty {
+				// Keep the previous most-specific folder behavior until a site is specified.
+				let fallback = containing.max { $0.components.count < $1.components.count }
+				site = websiteRoot ?? fallback.map { URL(fileURLWithPath: $0.path, isDirectory: true) }
+			} else {
+				site = nil
+			}
+			let candidates = absolute.isEmpty ? containing : absolute
+			let eligible = candidates.filter { folder in
+				guard let site else { return true }
+				return site.pathComponents.starts(with: folder.components) &&
+					directory.pathComponents.starts(with: site.pathComponents)
+			}
+			guard !eligible.isEmpty else { throw Failure.outsideProject }
+			for folder in eligible.sorted(by: { $0.components.count < $1.components.count }) {
+				guard let access = try? accessFor(folder), access.root.pathComponents == folder.components else { continue }
+				if let site {
+					guard site.resolvingSymlinksInPath().standardizedFileURL.pathComponents == site.pathComponents else {
+						throw Failure.invalidReference
+					}
+				}
+				let boundary = site ?? access.root
+				let url = try resolve(reference, directory: directory, root: boundary, website: boundary)
+				return File(url: url, access: access)
+			}
+			throw ProjectFolder.Failure.unavailable
 		}
 	}
 

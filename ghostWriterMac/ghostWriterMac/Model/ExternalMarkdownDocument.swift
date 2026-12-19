@@ -13,7 +13,8 @@ final class ExternalMarkdownDocument {
 		guard selected.isFileURL, ["md", "markdown"].contains(selected.pathExtension.lowercased()) else {
 			throw CocoaError(.fileReadUnsupportedScheme)
 		}
-		let access = selected.startAccessingSecurityScopedResource()
+		// Linked files use the folder grant only for the duration of each operation.
+		let access = !fromProject && selected.startAccessingSecurityScopedResource()
 		do {
 			let file = selected.resolvingSymlinksInPath().standardizedFileURL
 			let exists = FileManager.default.fileExists(atPath: file.path)

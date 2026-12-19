@@ -7,15 +7,17 @@ struct ProjectFoldersView: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
-			Text("Project Folders").ghostHeading()
+			Text("File Access").ghostHeading()
 			List(store.folders, selection: $selection) { folder in
 				let path = (folder.path as NSString).abbreviatingWithTildeInPath
-				Text(verbatim: store.unavailable.contains(folder.id) ? "\(path), Unavailable" : path)
+				let access = folder.allowsWriting ? "Read and Write" : "Read Only"
+				let status = store.unavailable.contains(folder.id) ? "Unavailable" : access
+				Text(verbatim: "\(path), \(status)")
 					.lineLimit(2)
 					.truncationMode(.middle)
 					.ghostRow()
 			}
-			.ghostList("Project Folders")
+			.ghostList("File Access")
 			.frame(width: GhostSize.settings, height: GhostSize.list)
 			HStack(spacing: GhostSpace.row) {
 				Button("Add Folder...") { store.chooseFolder() }
@@ -32,7 +34,7 @@ struct ProjectFoldersView: View {
 					.ghostPrimary()
 			}
 		}
-		.ghostSheet("Project Folders")
+		.ghostSheet("File Access")
 		.task { await store.refresh() }
 	}
 }
@@ -43,15 +45,9 @@ extension ProjectFolderStore {
 		Task { _ = await pickFolder(containing: document, in: window) }
 	}
 
-	func pickFolder(containing document: URL?, in window: NSWindow) async -> Bool {
-		let panel = NSOpenPanel()
-		panel.title = "Choose Project Folder"
-		panel.prompt = "Choose"
-		panel.canChooseDirectories = true
-		panel.canChooseFiles = false
-		panel.allowsMultipleSelection = false
-		panel.canCreateDirectories = false
-		if let document { panel.directoryURL = document.deletingLastPathComponent() }
+	func pickFolder(containing document: URL?, in window: NSWindow, startingAt folderURL: URL? = nil) async -> Bool {
+		let panel = folderPanel(title: "File Access", prompt: "Allow Read and Write Access",
+								directory: folderURL ?? document?.deletingLastPathComponent())
 		guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return false }
 		defer { folder.stopAccessingSecurityScopedResource() }
 		do {
@@ -64,4 +60,36 @@ extension ProjectFolderStore {
 			return false
 		}
 	}
+}
+
+extension WebsiteRootStore {
+	func chooseRoot(for document: URL) {
+		guard let window = NSApp.keyWindow, window.attachedSheet == nil else { return }
+		let panel = folderPanel(title: "Set Website Root", prompt: "Set Website Root",
+								directory: root(for: document) ?? document.deletingLastPathComponent())
+		panel.beginSheetModal(for: window) { response in
+			guard response == .OK, let folder = panel.url else { return }
+			defer { folder.stopAccessingSecurityScopedResource() }
+			do {
+				try self.set(folder, for: document)
+			} catch {
+				let alert = NSAlert()
+				alert.messageText = "Could not set the website root."
+				alert.informativeText = "Choose the folder containing this document or one of its parent folders."
+				alert.beginSheetModal(for: window)
+			}
+		}
+	}
+}
+
+private func folderPanel(title: String, prompt: String, directory: URL?) -> NSOpenPanel {
+	let panel = NSOpenPanel()
+	panel.title = title
+	panel.prompt = prompt
+	panel.canChooseDirectories = true
+	panel.canChooseFiles = false
+	panel.allowsMultipleSelection = false
+	panel.canCreateDirectories = false
+	panel.directoryURL = directory
+	return panel
 }

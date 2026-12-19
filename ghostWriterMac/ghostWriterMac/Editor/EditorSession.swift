@@ -123,18 +123,20 @@ enum EditorSheet: Identifiable {
 	}
 
 	@discardableResult
-	func save() -> Bool {
+	func save(using access: ProjectFolder.Access? = nil) -> Bool {
 		guard !closed else { return true }
 		autosave.cancel()
 		guard let url else { return !buffer.dirty }
-		if externalDocument?.fromProject == true && buffer.dirty { return false }
+		if externalDocument?.fromProject == true && buffer.dirty {
+			guard access?.permitsSaving(url) == true else { return false }
+		}
 		if cloudDisconnected && buffer.dirty {
 			failure = "The iCloud account changed. Choose Save a Copy to save your edits on this Mac."
 			return false
 		}
 		do {
 			if buffer.dirty { refresh?.cancel() }
-			try buffer.save()
+			try withExtendedLifetime(access) { try buffer.save() }
 			editedStateChanged?(false)
 			positions?.save(position: buffer.position, for: url)
 			return true

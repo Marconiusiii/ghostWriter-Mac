@@ -54,7 +54,13 @@ import Observation
 			return
 		}
 		if session.url != nil {
-			let result = ProjectLinkController.authorizeSave(session) && session.save()
+			let result: Bool
+			if let file = session.externalDocument, file.fromProject, session.buffer.dirty,
+				let access = settings.projectFolders.writeAccess(for: file.url) {
+				result = session.save(using: access)
+			} else {
+				result = ProjectLinkController.authorizeSave(session) && session.save()
+			}
 			completion?(result)
 			return
 		}

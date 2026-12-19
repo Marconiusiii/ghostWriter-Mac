@@ -10,8 +10,8 @@ nonisolated final class ProjectRenderResources {
 	private(set) var needsAccess: String?
 	private(set) var renewed: [UUID: ProjectFolder] = [:]
 
-	init(document: URL, folders: [ProjectFolder]) {
-		project = .init(document: document, folders: folders)
+	init(document: URL, folders: [ProjectFolder], websiteRoot: URL? = nil) {
+		project = .init(document: document, folders: folders, websiteRoot: websiteRoot)
 	}
 
 	func link(_ destination: String) -> String? {

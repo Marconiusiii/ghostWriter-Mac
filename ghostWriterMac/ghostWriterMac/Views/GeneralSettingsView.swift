@@ -16,7 +16,7 @@ struct GeneralSettingsView: View {
 				Text("Ask Where to Save").tag(NewDocumentDestination.ask)
 				Text("ghostWriter Library").tag(NewDocumentDestination.library)
 			}
-			Button("Project Folders...") { showingFolders = true }
+			Button("File Access...") { showingFolders = true }
 				.ghostSecondary()
 		}
 		.pickerStyle(.menu)

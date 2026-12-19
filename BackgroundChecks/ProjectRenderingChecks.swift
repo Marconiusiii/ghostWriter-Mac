@@ -83,6 +83,42 @@ enum ProjectRenderingChecks {
 		render.scheduleUpdate(session)
 		try await wait { render.page?.live == true }
 		try verify(requests == 3 && render.page?.html.contains(encoded) == false)
+		// One broad grant covers the document and multiple sites.
+		let broad = try await folders.add(root)
+		render.scheduleUpdate(session)
+		let previous = render.page?.id
+		try await wait { render.page?.id != previous }
+		try verify(render.page?.html.contains(encoded) == false)
+		try settings.websiteRoots.set(site, for: page)
+		try verify(AppSettings(defaults: defaults).websiteRoots.root(for: page)?.path == site.path)
+		try verify(settings.websiteRoots.root(for: other) == nil)
+		try verify(folders.folders.count == 1)
+		render.scheduleUpdate(session)
+		try await wait { render.page?.html.contains(encoded) == true }
+		try verify(requests == 3)
+		try settings.websiteRoots.set(docs, for: page)
+		try verify(settings.websiteRoots.root(for: page)?.path == docs.path)
+		render.scheduleUpdate(session)
+		try await wait { render.page?.html.contains(encoded) == false }
+		do {
+			try settings.websiteRoots.set(docs, for: other)
+			throw CheckFailure()
+		} catch ProjectFolder.Failure.unrelated {}
+		let sibling = site.appendingPathComponent("Second Site", isDirectory: true)
+		try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+		let siblingPage = sibling.appendingPathComponent("Index.md")
+		try Data("Sibling".utf8).write(to: siblingPage)
+		try settings.websiteRoots.set(sibling, for: siblingPage)
+		try settings.websiteRoots.set(site, for: page)
+		let reopened = AppSettings(defaults: defaults)
+		try verify(reopened.websiteRoots.root(for: page)?.path == site.path)
+		try verify(reopened.websiteRoots.root(for: siblingPage)?.path == sibling.path)
+		render.scheduleUpdate(session)
+		try await wait { render.page?.html.contains(encoded) == true }
+		folders.remove(broad)
+		let denied = ProjectRenderResources(document: page, folders: [], websiteRoot: site)
+		try verify(denied.image("/map.svg", budget: .init()) == nil && denied.needsAccess == "/map.svg")
+		print("Independent website roots, nested sites, relaunch, live updates and access boundaries passed")
 		let linked = root.appendingPathComponent("Chapter.md")
 		let original = Data("Chapter".utf8)
 		try original.write(to: linked)
@@ -91,6 +127,14 @@ enum ProjectRenderingChecks {
 		chapter.buffer.dirty = true
 		try verify(!chapter.save() && chapter.buffer.dirty)
 		try verify(try Data(contentsOf: linked) == original)
+		let grant = try await folders.add(root)
+		try verify(chapter.save(using: folders.writeAccess(for: linked)))
+		try verify(try Data(contentsOf: linked) == Data("Modified".utf8))
+		folders.remove(grant)
+		chapter.buffer.dirty = true
+		chapter.buffer.readText = { "After removal" }
+		try verify(!chapter.save(using: folders.writeAccess(for: linked)) && chapter.buffer.dirty)
+		try verify(try Data(contentsOf: linked) == Data("Modified".utf8))
 		print("Project image paths, HTML links, fallbacks, permission choices, live removal and linked file protection passed")
 	}
 
