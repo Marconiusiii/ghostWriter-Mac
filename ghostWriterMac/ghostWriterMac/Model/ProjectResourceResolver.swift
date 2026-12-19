@@ -1,10 +1,27 @@
 import Foundation
 
-// Use only while the project's security scope is open. The document determines
-// the starting directory; the authorized folder determines the outer boundary.
 nonisolated struct ProjectResourceResolver: Sendable {
 	enum Failure: Error {
 		case invalidReference, outsideProject, unavailable
+	}
+
+	// Split query and fragment before decoding. A percent-encoded # belongs to the filename.
+	struct Reference: Sendable {
+		let path: String
+		let fileURL: Bool
+
+		init?(_ source: String) {
+			let raw = source.prefix { $0 != "#" && $0 != "?" }
+			fileURL = raw.lowercased().hasPrefix("file:///")
+			let value = fileURL ? raw.dropFirst(7) : raw[...]
+			guard !value.isEmpty, let decoded = String(value).removingPercentEncoding,
+					!decoded.hasPrefix("//"), !decoded.contains("\\"), !decoded.contains(":"),
+					decoded.hasPrefix("/") == value.hasPrefix("/"),
+					decoded.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+			path = decoded
+		}
+
+		var filename: String { (path as NSString).lastPathComponent }
 	}
 
 	private let root: URL
@@ -21,28 +38,66 @@ nonisolated struct ProjectResourceResolver: Sendable {
 	}
 
 	func resolve(_ reference: String) throws -> URL {
-		// Separate URL syntax before decoding so encoded # and ? remain filename characters.
-		let path = reference.prefix { $0 != "#" && $0 != "?" }
-		guard let decoded = String(path).removingPercentEncoding, !decoded.isEmpty,
-				!decoded.hasPrefix("/"), !decoded.contains("\\"), !decoded.hasSuffix("/"),
-				!decoded.contains(":"), decoded.rangeOfCharacter(from: .controlCharacters) == nil
-		else { throw Failure.invalidReference }
+		guard let ref = Reference(reference) else { throw Failure.invalidReference }
+		return try Self.resolve(ref, directory: directory, root: root, website: root)
+	}
 
+	private static func resolve(_ ref: Reference, directory: URL, root: URL, website: URL) throws -> URL {
+		var parts = ref.path.split(separator: "/").map(String.init)
 		var current = directory
-		for part in decoded.split(separator: "/") {
+		if ref.path.hasPrefix("/") {
+			let prefix = root.pathComponents.dropFirst()
+			if parts.starts(with: prefix) {
+				current = root
+				parts.removeFirst(prefix.count)
+			} else {
+				guard !ref.fileURL else { throw Failure.outsideProject }
+				current = website
+			}
+		}
+		if ref.path.hasSuffix("/") { parts.append("index.html") }
+		for part in parts {
 			if part == "." { continue }
 			if part == ".." {
 				guard current.pathComponents.count > root.pathComponents.count else { throw Failure.outsideProject }
 				current.deleteLastPathComponent()
 			} else {
-				current.appendPathComponent(String(part))
+				current.appendPathComponent(part)
 				current = current.resolvingSymlinksInPath().standardizedFileURL
 			}
-			guard current.pathComponents.starts(with: root.pathComponents) else { throw Failure.outsideProject }
+			guard current.pathComponents.starts(with: root.pathComponents) else { throw Failure.invalidReference }
 		}
 		guard (try? current.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
 			throw Failure.unavailable
 		}
 		return current
+	}
+
+	// An outer authorization can cover ../ without changing the website root.
+	struct Project: Sendable {
+		let document: URL
+		let folders: [ProjectFolder]
+
+		func file(_ reference: Reference, accessFor: (ProjectFolder) throws -> ProjectFolder.Access = { try $0.access() }) throws -> File {
+			let directory = document.deletingLastPathComponent()
+			let containing = folders.filter { directory.pathComponents.starts(with: $0.components) }
+			let website = containing.max { $0.components.count < $1.components.count }
+			let absolute = reference.path.hasPrefix("/") ? folders.filter {
+				reference.path.split(separator: "/").map(String.init).starts(with: $0.components.dropFirst())
+			}.max { $0.components.count < $1.components.count } : nil
+			guard !reference.fileURL || absolute != nil else { throw Failure.outsideProject }
+			let relativeRoot = containing.min { $0.components.count < $1.components.count }
+			guard let selected = absolute ?? (reference.path.hasPrefix("/") ? website : relativeRoot)
+			else { throw Failure.outsideProject }
+			let access = try accessFor(selected)
+			guard access.root.pathComponents == selected.components else { throw Failure.outsideProject }
+			let url = try resolve(reference, directory: directory, root: access.root, website: access.root)
+			return File(url: url, access: access)
+		}
+	}
+
+	struct File: Sendable {
+		let url: URL
+		let access: ProjectFolder.Access
 	}
 }

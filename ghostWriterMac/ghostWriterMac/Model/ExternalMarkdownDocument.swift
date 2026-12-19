@@ -6,8 +6,10 @@ final class ExternalMarkdownDocument {
 	static let type = UTType(importedAs: "net.daringfireball.markdown", conformingTo: .plainText)
 	private let grant: URL?
 	let url: URL
+	let fromProject: Bool
 
-	init(_ selected: URL, creating: Bool = false) throws {
+	init(_ selected: URL, creating: Bool = false, fromProject: Bool = false) throws {
+		self.fromProject = fromProject
 		guard selected.isFileURL, ["md", "markdown"].contains(selected.pathExtension.lowercased()) else {
 			throw CocoaError(.fileReadUnsupportedScheme)
 		}

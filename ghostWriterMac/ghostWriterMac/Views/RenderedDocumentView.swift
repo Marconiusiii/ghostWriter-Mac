@@ -3,6 +3,7 @@ import WebKit
 
 @Observable final class RenderSurface {
 	weak var web: WKWebView?
+	var openProjectLink: ((String, NSWindow) -> Void)?
 	var followSelection: (() -> Void)?
 	var focusOnLoad = false
 
@@ -113,6 +114,7 @@ struct RenderedDocumentView: NSViewRepresentable {
 		let surface: RenderSurface
 		init(surface: RenderSurface) { self.surface = surface }
 
+		private var links: [String: String] = [:]
 		var pageID: UUID?
 		var navigation: WKNavigation?
 		private var enteringRender = true
@@ -120,6 +122,7 @@ struct RenderedDocumentView: NSViewRepresentable {
 		func display(_ page: RenderSession.Page, in web: WKWebView) {
 			guard pageID != page.id else { return }
 			pageID = page.id
+			links = page.links
 			guard page.live, !enteringRender, !web.isLoading else {
 				navigation = web.loadHTMLString(page.html, baseURL: nil)
 				return
@@ -188,6 +191,10 @@ struct RenderedDocumentView: NSViewRepresentable {
 				return
 			}
 			decisionHandler(.cancel)
+			if let destination = links[url.absoluteString], let window = webView.window {
+				surface.openProjectLink?(destination, window)
+				return
+			}
 			if MarkdownRenderer.safeLinkDestination(url.absoluteString) != nil, url.scheme != nil {
 				NSWorkspace.shared.open(url)
 			}

@@ -17,9 +17,12 @@ nonisolated enum MarkdownRenderer {
 		embedLocalImages: Bool = false,
 		includesTableOfContents: Bool = false,
 		identifiesHeadings: Bool = false,
+		project: ProjectRenderResources? = nil,
 		export: HTMLExportOutput? = nil
 	) -> String {
-		let document = MarkdownDocumentParser.parse(markdown, preservingHTML: true)
+		let document = AuthoredHTML.$projectPreview.withValue(project != nil && export == nil) {
+			MarkdownDocumentParser.parse(markdown, preservingHTML: true)
+		}
 		var styles = ""
 		var blocks = document.blocks.compactMap { block -> ExportBlock? in
 			if case .html(let html, let fallback) = block {
@@ -39,7 +42,7 @@ nonisolated enum MarkdownRenderer {
 
 		var renderer = Renderer(
 			referenceCounts: FootnoteMark.referenceCounts(in: document),
-			sourceDirectory: sourceDirectory, embedLocalImages: embedLocalImages,
+			project: export == nil ? project : nil, sourceDirectory: sourceDirectory, embedLocalImages: embedLocalImages,
 			identifiesHeadings: identifiesHeadings || includesTableOfContents,
 			formatted: export != nil
 		)
@@ -129,6 +132,7 @@ nonisolated enum MarkdownRenderer {
 	private struct Renderer {
 		let imageBudget = ExportImageResource.Budget()
 		let referenceCounts: [Int: Int]
+		let project: ProjectRenderResources?
 		var sourceDirectory: URL?
 		var embedLocalImages: Bool
 		var identifiesHeadings = false
@@ -152,12 +156,7 @@ nonisolated enum MarkdownRenderer {
 			switch block {
 			case .html(let html, _):
 				var counter = headingCounter
-				let result = AuthoredHTML.rendered(html, headingCounter: &counter, identifiesHeadings: identifiesHeadings, imageSource: { source in
-					if let resource = ExportImageResource.resolveManagedAsset(source: source, sourceDirectory: sourceDirectory, budget: imageBudget) {
-						return embedLocalImages ? "data:\(resource.mediaType);base64,\(resource.data.base64EncodedString())" : source
-					}
-					return MarkdownRenderer.safeRemoteImageSource(source)
-				})
+				let result = AuthoredHTML.rendered(html, headingCounter: &counter, identifiesHeadings: identifiesHeadings, project: project, imageSource: imageSource)
 				headingCounter = counter
 				return result
 			case .heading(let level, let content):
@@ -259,12 +258,7 @@ nonisolated enum MarkdownRenderer {
 				switch span {
 				case .html(let html, _):
 					var count = 0
-					return AuthoredHTML.rendered(html, headingCounter: &count, identifiesHeadings: false, imageSource: { source in
-						if let resource = ExportImageResource.resolveManagedAsset(source: source, sourceDirectory: sourceDirectory, budget: imageBudget) {
-							return embedLocalImages ? "data:\(resource.mediaType);base64,\(resource.data.base64EncodedString())" : source
-						}
-						return MarkdownRenderer.safeRemoteImageSource(source)
-					})
+					return AuthoredHTML.rendered(html, headingCounter: &count, identifiesHeadings: false, project: project, imageSource: imageSource)
 				case .text(let value):
 					return MarkdownRenderer.escape(value)
 				case .emphasis(let children):
@@ -279,7 +273,7 @@ nonisolated enum MarkdownRenderer {
 					return "<code>\(MarkdownRenderer.escape(value))</code>"
 				case .link(let destination, let content):
 					let label = inline(content)
-					guard let href = MarkdownRenderer.safeLinkDestination(destination) else {
+					guard let href = project?.link(destination) ?? MarkdownRenderer.safeLinkDestination(destination) else {
 						return label
 					}
 					return "<a href=\"\(MarkdownRenderer.escape(href))\">\(label)</a>"
@@ -292,19 +286,21 @@ nonisolated enum MarkdownRenderer {
 			}.joined()
 		}
 
-		private func renderImage(_ image: ExportImage) -> String {
-			let source: String?
+		private func imageSource(_ source: String) -> String? {
+			if let project { return project.image(source, budget: imageBudget) }
 			if let resource = ExportImageResource.resolveManagedAsset(
-				source: image.source,
-				sourceDirectory: sourceDirectory, budget: imageBudget
+				source: source, sourceDirectory: sourceDirectory, budget: imageBudget
 			) {
-				source = embedLocalImages
-					? "data:\(resource.mediaType);base64,\(resource.data.base64EncodedString())"
-					: image.source
-			} else {
-				source = MarkdownRenderer.safeRemoteImageSource(image.source)
+				return embedLocalImages ? "data:\(resource.mediaType);base64,\(resource.data.base64EncodedString())" : source
 			}
+			return MarkdownRenderer.safeRemoteImageSource(source)
+		}
 
+		private func renderImage(_ image: ExportImage) -> String {
+			let source = imageSource(image.source)
+			if source == nil, let fallback = project?.fallback(image.source, alt: image.alternativeText, tactile: image.isTactile) {
+				return fallback
+			}
 			if image.isTactile {
 				return renderTactileGraphic(image, source: source)
 			}

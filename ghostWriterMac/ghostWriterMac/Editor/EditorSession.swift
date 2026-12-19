@@ -127,6 +127,7 @@ enum EditorSheet: Identifiable {
 		guard !closed else { return true }
 		autosave.cancel()
 		guard let url else { return !buffer.dirty }
+		if externalDocument?.fromProject == true && buffer.dirty { return false }
 		if cloudDisconnected && buffer.dirty {
 			failure = "The iCloud account changed. Choose Save a Copy to save your edits on this Mac."
 			return false

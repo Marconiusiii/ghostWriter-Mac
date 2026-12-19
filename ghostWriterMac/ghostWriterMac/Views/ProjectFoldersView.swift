@@ -40,6 +40,10 @@ struct ProjectFoldersView: View {
 extension ProjectFolderStore {
 	func chooseFolder(containing document: URL? = nil) {
 		guard let window = NSApp.keyWindow, window.attachedSheet == nil else { return }
+		Task { _ = await pickFolder(containing: document, in: window) }
+	}
+
+	func pickFolder(containing document: URL?, in window: NSWindow) async -> Bool {
 		let panel = NSOpenPanel()
 		panel.title = "Choose Project Folder"
 		panel.prompt = "Choose"
@@ -48,19 +52,16 @@ extension ProjectFolderStore {
 		panel.allowsMultipleSelection = false
 		panel.canCreateDirectories = false
 		if let document { panel.directoryURL = document.deletingLastPathComponent() }
-		panel.beginSheetModal(for: window) { response in
-			guard response == .OK, let folder = panel.url else { return }
-			Task {
-				// Release the panel's temporary grant once the read-only bookmark exists.
-				defer { folder.stopAccessingSecurityScopedResource() }
-				do {
-					try await self.add(folder, containing: document)
-				} catch {
-					let alert = NSAlert()
-					alert.messageText = error.localizedDescription
-					_ = await alert.beginSheetModal(for: window)
-				}
-			}
+		guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return false }
+		defer { folder.stopAccessingSecurityScopedResource() }
+		do {
+			try await add(folder, containing: document)
+			return true
+		} catch {
+			let alert = NSAlert()
+			alert.messageText = error.localizedDescription
+			_ = await alert.beginSheetModal(for: window)
+			return false
 		}
 	}
 }

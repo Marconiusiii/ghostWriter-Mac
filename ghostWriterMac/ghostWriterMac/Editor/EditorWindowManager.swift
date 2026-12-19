@@ -54,7 +54,7 @@ import Observation
 			return
 		}
 		if session.url != nil {
-			let result = session.save()
+			let result = ProjectLinkController.authorizeSave(session) && session.save()
 			completion?(result)
 			return
 		}
@@ -91,11 +91,11 @@ import Observation
 		openFiles(ExternalDocumentController.chooseFiles())
 	}
 
-	func openFiles(_ urls: [URL]) {
+	func openFiles(_ urls: [URL], fromProject: Bool = false) {
 		var failures: [String] = []
 		for url in urls {
 			do {
-				let document = try ExternalMarkdownDocument(url)
+				let document = try ExternalMarkdownDocument(url, fromProject: fromProject)
 				if store.containsLibraryFile(document.url) {
 					guard !store.working, !store.disconnected, store.documents.contains(where: { $0.path == document.url.path }) else {
 						failures.append("Open \(url.lastPathComponent) from the Library.")
@@ -108,6 +108,7 @@ import Observation
 					}
 				} else {
 					let session = try store.editorSessions.openExternal(document)
+					if !fromProject, session.externalDocument?.fromProject == true { session.externalDocument = document }
 					show(session, mode: nil)
 				}
 			} catch {
@@ -157,6 +158,12 @@ import Observation
 			window.tabGroup?.selectedWindow = window
 			window.makeKeyAndOrderFront(nil)
 			return
+		}
+		session.render.requestAccess = { [weak self, weak session] source in
+			guard let self, let session, active === session, let file = session.externalURL,
+					let window = NSApp.keyWindow else { return .cancel }
+			return await ProjectLinkController.request(source, document: file, store: settings.projectFolders,
+														window: window, image: true)
 		}
 		let controller = EditorWindowController(session: session, manager: self)
 		guard let window = controller.window else { return }

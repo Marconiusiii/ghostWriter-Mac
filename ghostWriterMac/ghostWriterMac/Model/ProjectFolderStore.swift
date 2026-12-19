@@ -34,20 +34,44 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 		} catch { throw Failure.unavailable }
 	}
 
-	func withAccess<T>(_ work: (URL, ProjectFolder) throws -> T) throws -> T {
+	var components: [String] { (path as NSString).pathComponents }
+
+	// Keep the scope alive through the file read or the handoff to AppKit.
+	final class Access: Sendable {
+		let root: URL
+		let current: ProjectFolder
+		private let grant: URL?
+
+		init(root: URL, current: ProjectFolder, grant: URL?) {
+			self.root = root
+			self.current = current
+			self.grant = grant
+		}
+
+		deinit { grant?.stopAccessingSecurityScopedResource() }
+	}
+
+	func access() throws -> Access {
 		var stale = false
 		guard let url = try? URL(resolvingBookmarkData: bookmark,
 								options: [.withSecurityScope, .withoutUI, .withoutMounting],
 								relativeTo: nil, bookmarkDataIsStale: &stale)
 		else { throw Failure.unavailable }
 		let granted = url.startAccessingSecurityScopedResource()
-		defer { if granted { url.stopAccessingSecurityScopedResource() } }
+		var transferred = false
+		defer { if granted && !transferred { url.stopAccessingSecurityScopedResource() } }
 		guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
 				FileManager.default.isReadableFile(atPath: url.path)
 		else { throw Failure.unavailable }
 		let root = url.resolvingSymlinksInPath().standardizedFileURL
 		let current = stale || root.path != path ? try ProjectFolder(url, id: id) : self
-		return try work(root, current)
+		transferred = true
+		return Access(root: root, current: current, grant: granted ? url : nil)
+	}
+
+	func withAccess<T>(_ work: (URL, ProjectFolder) throws -> T) throws -> T {
+		let access = try access()
+		return try withExtendedLifetime(access) { try work(access.root, access.current) }
 	}
 }
 
@@ -104,6 +128,12 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 		if old != current {
 			folders[index] = current
 			persist()
+		}
+	}
+
+	func renew(_ bookmarks: [UUID: ProjectFolder], from snapshot: [ProjectFolder]) {
+		for old in snapshot {
+			if let current = bookmarks[old.id] { update(old, to: current) }
 		}
 	}
 

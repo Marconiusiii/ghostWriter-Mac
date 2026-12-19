@@ -20,6 +20,7 @@ import Foundation
 		try await CustomStylesheetChecks.run(root: root.appendingPathComponent(".styles", isDirectory: true))
 		try MarkdownRendererChecks.run(root: root.appendingPathComponent(".renderer", isDirectory: true))
 		try await ProjectFolderChecks.run(root: root.appendingPathComponent(".projects", isDirectory: true), defaults: defaults)
+		try await ProjectRenderingChecks.run(root: root.appendingPathComponent(".project-render", isDirectory: true), defaults: defaults)
 		try await UntitledDocumentChecks.run(root: root.appendingPathComponent(".drafts", isDirectory: true), defaults: defaults)
 		try await ExternalDocumentChecks.run(root: root.appendingPathComponent(".external", isDirectory: true), defaults: defaults)
 		try DocumentExportChecks.run(root: root.appendingPathComponent(".exports", isDirectory: true))

@@ -66,8 +66,12 @@ nonisolated enum ExportImageResource {
 			.resolvingSymlinksInPath()
 		let rootPrefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
 
-		guard url.path.hasPrefix(rootPrefix),
-				let mediaType = mediaType(for: url.pathExtension),
+		guard url.path.hasPrefix(rootPrefix) else { return nil }
+		return readImage(url, budget: budget)
+	}
+
+	static func readImage(_ url: URL, budget: Budget?) -> Resolved? {
+		guard let mediaType = mediaType(for: url.pathExtension),
 				let data = try? BoundedFile.read(url, maximumBytes: maximumBytes),
 				!data.isEmpty,
 				budget?.include(data) != false,

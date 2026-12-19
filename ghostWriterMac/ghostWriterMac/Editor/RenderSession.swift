@@ -6,7 +6,13 @@ import Observation
 		let id = UUID()
 		let html: String
 		let live: Bool
+		let links: [String: String]
 	}
+
+	enum AccessChoice { case retry, skip, cancel }
+	@ObservationIgnored var requestAccess: ((String) async -> AccessChoice)?
+	@ObservationIgnored private var lastFolders: [ProjectFolder] = []
+	private(set) var requestingAccess = false
 
 	private(set) var page: Page?
 	private(set) var attached = false
@@ -41,7 +47,7 @@ import Observation
 					settings.liveRendering else { return }
 			// Selection changes also schedule autosave. Only parse changed content.
 			let text = session.buffer.readText?() ?? session.buffer.text
-			guard text != lastSource else { return }
+			guard text != lastSource || lastFile != session.url || (session.externalURL != nil && lastFolders != settings.projectFolders.folders) else { return }
 			await generate(text, session: session, settings: settings,
 							fontSize: fontSize, explicit: false, live: true)
 		}
@@ -63,6 +69,7 @@ import Observation
 		let style = details.style ?? settings.defaultStyle
 		let text = session.buffer.readText?() ?? session.buffer.text
 		if page != nil, lastFile == session.url, lastSource == text,
+			(session.externalURL == nil || lastFolders == settings.projectFolders.folders),
 			lastLanguage == DocumentLanguage.resolvedTag(details.language),
 			lastStyle == style, style.choice != .custom, self.fontSize == fontSize { return }
 		render(session, settings: settings, fontSize: fontSize, explicit: false)
@@ -83,6 +90,7 @@ import Observation
 
 	func closePreview() {
 		suspendPreview()
+		lastFolders = []
 		lastSource = nil
 		lastFile = nil
 		lastStyle = nil
@@ -93,7 +101,7 @@ import Observation
 	}
 
 	func render(_ session: EditorSession, settings: AppSettings,
-				fontSize: CGFloat, explicit: Bool = true) {
+				fontSize: CGFloat, explicit: Bool = true, allowRequest: Bool = true) {
 		guard !session.closed, session.sheet == nil else { return }
 		attached = true
 		cancelUpdate()
@@ -105,40 +113,66 @@ import Observation
 		task = Task { [weak self, weak session] in
 			guard let self, let session, !Task.isCancelled else { return }
 			await generate(text, session: session, settings: settings,
-							fontSize: fontSize, explicit: explicit, live: false)
+							fontSize: fontSize, explicit: explicit, live: false, allowRequest: allowRequest)
 			if !Task.isCancelled { task = nil }
 		}
 	}
 
 	private func generate(_ text: String, session: EditorSession,
-							settings: AppSettings, fontSize: CGFloat, explicit: Bool, live: Bool) async {
+							settings: AppSettings, fontSize: CGFloat, explicit: Bool, live: Bool, allowRequest: Bool = false) async {
 		let file = session.url
 		let details = session.details
 		let selection = details.style ?? settings.defaultStyle
 		let title = session.title
 		let language = DocumentLanguage.resolvedTag(details.language)
+		let external = session.externalURL
+		let folders = external == nil ? [] : settings.projectFolders.folders
 		let worker = Task.detached(priority: .userInitiated) {
 			var style = selection
 			let css = try style.resolve()
 			try Task.checkCancellation()
+			let resources = external.map { ProjectRenderResources(document: $0, folders: folders) }
 			let body = MarkdownRenderer.html(from: text, title: title,
-				sourceDirectory: file?.deletingLastPathComponent(), embedLocalImages: true)
+				sourceDirectory: file?.deletingLastPathComponent(), embedLocalImages: true, project: resources)
 			try Task.checkCancellation()
 			let html = HTMLTemplate.document(title: title, language: language, body: body,
 											baseFontPointSize: fontSize, baseStyle: css)
-			return (html, style)
+			return (html, style, resources?.links ?? [:], resources?.needsAccess, resources?.renewed ?? [:])
 		}
 		do {
-			let (html, renewed) = try await withTaskCancellationHandler {
+			let (html, renewed, links, missing, bookmarks) = try await withTaskCancellationHandler {
 				try await worker.value
 			} onCancel: { worker.cancel() }
 			guard !Task.isCancelled, !session.closed, file == session.url,
 					!live || (settings.liveRendering && isShowing && session.sheet == nil) else { return }
+			if external != nil {
+				guard folders == settings.projectFolders.folders else {
+					render(session, settings: settings, fontSize: fontSize, explicit: explicit, allowRequest: allowRequest)
+					return
+				}
+				if explicit, allowRequest, let missing, let requestAccess {
+					requestingAccess = true
+					let choice = await requestAccess(missing)
+					requestingAccess = false
+					guard !Task.isCancelled, !session.closed, file == session.url else { return }
+					switch choice {
+					case .retry:
+						render(session, settings: settings, fontSize: fontSize, explicit: true, allowRequest: false)
+						return
+					case .skip: break
+					case .cancel:
+						if page == nil { attached = false }
+						return
+					}
+				}
+				settings.projectFolders.renew(bookmarks, from: folders)
+				lastFolders = settings.projectFolders.folders
+			}
 			// A default or override may have changed during a long parse.
 			let current = session.details.style
 			guard (current ?? settings.defaultStyle) == selection else {
 				if live { return }
-				render(session, settings: settings, fontSize: fontSize, explicit: explicit)
+				render(session, settings: settings, fontSize: fontSize, explicit: explicit, allowRequest: allowRequest)
 				return
 			}
 			if renewed != selection {
@@ -152,7 +186,7 @@ import Observation
 			lastFile = file
 			lastStyle = renewed
 			lastLanguage = language
-			page = Page(html: html, live: live || (!explicit && page != nil))
+			page = Page(html: html, live: live || (!explicit && page != nil), links: links)
 			if explicit { presentWindow?() }
 			if explicit && settings.renderSound { await RenderSound.shared.play() }
 		} catch {

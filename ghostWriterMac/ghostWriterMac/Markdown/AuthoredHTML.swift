@@ -61,7 +61,11 @@ nonisolated enum AuthoredHTML {
 		}
 	}
 
-	nonisolated static func nodes(_ source: String) -> [Node] {
+	// The shared parser serializes allowed HTML before the renderer sees it.
+	// Preserve local attributes only for a project preview, never for exports.
+	@TaskLocal static var projectPreview = false
+
+	nonisolated static func nodes(_ source: String, preservingLocal: Bool = projectPreview) -> [Node] {
 		// NONET prevents external document loading; we only read an in-memory fragment.
 		let wrapped = "<html><body><div>" + source + "</div></body></html>"
 		let options = Int32(HTML_PARSE_RECOVER.rawValue | HTML_PARSE_NOERROR.rawValue | HTML_PARSE_NOWARNING.rawValue | HTML_PARSE_NONET.rawValue)
@@ -94,8 +98,9 @@ nonisolated enum AuthoredHTML {
 					guard global.contains(name) || specific[tag, default: []].contains(name) else { continue }
 					guard let raw = xmlNodeListGetString(doc, attr.pointee.children, 1) else { continue }
 					let val = value(UnsafePointer(raw)); xmlFree(raw)
-					if name == "href", MarkdownRenderer.safeLinkDestination(val) == nil { continue }
-					if name == "src", MarkdownRenderer.safeRemoteImageSource(val) == nil,
+					let local = preservingLocal && (name == "href" || name == "src") && ProjectResourceResolver.Reference(val) != nil
+					if name == "href", !local, MarkdownRenderer.safeLinkDestination(val) == nil { continue }
+					if name == "src", !local, MarkdownRenderer.safeRemoteImageSource(val) == nil,
 						(val.contains(":") || val.hasPrefix("/") || val.split(separator: "/").contains("..")) { continue }
 					attrs[name] = val
 				}
@@ -261,13 +266,18 @@ extension AuthoredHTML {
 	}
 
 	nonisolated static func rendered(_ html: String, headingCounter: inout Int, identifiesHeadings: Bool,
-						xhtml: Bool = false, imageSource: (String) -> String? = { $0 }) -> String {
+						xhtml: Bool = false, project: ProjectRenderResources? = nil, imageSource: (String) -> String? = { $0 }) -> String {
 		func render(_ nodes: [Node]) -> String {
 			nodes.map { source in
 				var node = source
+				if node.tag == "a", let project, let href = node.attributes["href"] {
+					node.attributes["href"] = project.link(href)
+				}
 				if node.tag == "img", let src = node.attributes["src"] {
 					if let resolved = imageSource(src) { node.attributes["src"] = resolved }
-					else { return MarkdownRenderer.escape(node.attributes["alt"] ?? "") }
+					else {
+						return project?.fallback(src, alt: node.attributes["alt"]) ?? MarkdownRenderer.escape(node.attributes["alt"] ?? "")
+					}
 				}
 				var anchor = ""
 				if node.tag.count == 2, node.tag.first == "h", Int(node.tag.dropFirst()) != nil, !node.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -285,7 +295,7 @@ extension AuthoredHTML {
 				return anchor + "<\(node.tag)\(attrs)>" + render(node.children) + "</\(node.tag)>"
 			}.joined()
 		}
-		return render(nodes(html))
+		return render(nodes(html, preservingLocal: project != nil))
 	}
 }
 

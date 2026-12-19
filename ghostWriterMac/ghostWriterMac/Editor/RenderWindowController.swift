@@ -157,6 +157,10 @@ final class RenderDocument {
 
 	init(session: EditorSession, manager: EditorWindowManager) {
 		self.session = session
+		surface.openProjectLink = { [weak manager, weak session] destination, window in
+			guard let manager, let session else { return }
+			Task { await ProjectLinkController.open(destination, session: session, manager: manager, window: window) }
+		}
 		let content = RenderWindowContent(session: session, store: manager.store, surface: surface)
 			.ghostTheme(manager.settings)
 		let host = NSHostingController(rootView: content)
@@ -192,6 +196,10 @@ private struct RenderWindowContent: View {
 				}
 				.onChange(of: session.sheet == nil) { _, dismissed in
 					if dismissed { session.render.scheduleUpdate(session) }
+				}
+				.onChange(of: settings.projectFolders.folders) {
+					guard session.externalURL != nil, !session.render.requestingAccess else { return }
+					session.render.scheduleUpdate(session)
 				}
 				.onChange(of: style) { _, _ in
 					guard session.render.attached else { return }
