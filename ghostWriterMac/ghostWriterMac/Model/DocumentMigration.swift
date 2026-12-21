@@ -37,6 +37,7 @@ nonisolated struct DocumentMigration: Sendable {
 		var published = false
 		defer { if !published { try? files.removeItem(at: stage) } }
 		var documents: [String] = []
+		var styles: URL?
 		func visit(_ folder: URL, into output: URL, assets: Bool) throws {
 			let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .isPackageKey]
 			for item in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) {
@@ -54,6 +55,10 @@ nonisolated struct DocumentMigration: Sendable {
 				}
 				let values = try item.resourceValues(forKeys: keys)
 				guard values.isSymbolicLink != true else { throw Failure.invalid(name) }
+				if folder == from, WordStylesheetLoader.managed(item) {
+					styles = item
+					continue
+				}
 				let directory = values.isDirectory == true
 				let target = output.appendingPathComponent(name, isDirectory: directory)
 				if directory {
@@ -82,8 +87,39 @@ nonisolated struct DocumentMigration: Sendable {
 			count += 1
 			target = to.appendingPathComponent("\(folderName) \(count)", isDirectory: true)
 		}
+		if let styles { try copyStylesheets(styles, to: to) }
 		try CoordinatedFileAccess.move(stage, to: target)
 		published = true
 		return Transfer(folder: target, paths: documents)
+	}
+
+	private func copyStylesheets(_ source: URL, to root: URL) throws {
+		let files = FileManager.default
+		let inputs = try files.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+		var output: URL?
+		for file in inputs {
+			try Task.checkCancellation()
+			let name = file.lastPathComponent
+			if name.hasPrefix("."), name.hasSuffix(".icloud") {
+				let original = String(name.dropFirst().dropLast(7))
+				try files.startDownloadingUbiquitousItem(at: source.appendingPathComponent(original))
+				throw DocumentAvailability.downloading(original)
+			}
+			guard file.pathExtension.lowercased() == "json" || name == ".large-print-installed" else { continue }
+			guard try file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else { throw Failure.invalid(name) }
+			let data = try CoordinatedFileAccess.read(file)
+			if output == nil { output = try WordStylesheetLoader.prepare(in: root) }
+			guard let output else { throw Failure.invalid(name) }
+			var target = output.appendingPathComponent(name)
+			var number = 1
+			while files.fileExists(atPath: target.path) {
+				if name.hasPrefix(".") || (try? CoordinatedFileAccess.read(target)) == data { break }
+				number += 1
+				target = output.appendingPathComponent("\(file.deletingPathExtension().lastPathComponent) \(number).json")
+			}
+			if files.fileExists(atPath: target.path) { continue }
+			try data.write(to: target, options: .withoutOverwriting)
+			guard try Data(contentsOf: target) == data else { throw Failure.verification(name) }
+		}
 	}
 }

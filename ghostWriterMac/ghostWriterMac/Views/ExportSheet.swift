@@ -25,17 +25,14 @@ struct ExportSheet: View {
 			.pickerStyle(.menu)
 			.ghostControl()
 
+			@Bindable var settings = settings
 			switch options.format {
 			case .markdown:
 				EmptyView()
+			case .word:
+				WordExportOptions(root: store.disconnected ? nil : store.root, settings: settings)
 			case .plainText:
-				Picker("Thematic Separator", selection: $options.separator) {
-					ForEach(ThematicSeparator.allCases) { separator in
-						Text(separator.label).tag(separator)
-					}
-				}
-				.pickerStyle(.menu)
-				.ghostControl()
+				HorizontalSeparatorPicker(selection: $settings.thematicSeparator)
 			case .html:
 				HTMLExportOptions(options: $options, reportError: reportError)
 			}
@@ -57,7 +54,10 @@ struct ExportSheet: View {
 
 	private func export() {
 		guard !exporting, let window = NSApp.keyWindow else { return }
-		let request = options
+		var request = options
+		request.separator = settings.thematicSeparator
+		request.usesSmartPunctuation = settings.usesSmartPunctuation
+		let stylesheet = settings.wordStylesheet
 		let panel = NSSavePanel()
 		panel.allowedContentTypes = [request.format.contentType]
 		panel.nameFieldStringValue = request.format.filename(for: title)
@@ -76,6 +76,10 @@ struct ExportSheet: View {
 			Task {
 				defer { exporting = false }
 				do {
+					if request.format == .word && !stylesheet.isEmpty {
+						guard !store.disconnected else { throw DocumentAvailability.unavailable }
+						request.wordTheme = try await WordStylesheetLoader.loadSelection(stylesheet, in: store.root)
+					}
 					guard try await save(request, source: source, target: target, language: language,
 						name: name, snapshot: snapshot, external: session?.externalURL, window: window) else { return }
 					dismiss()
@@ -101,7 +105,7 @@ struct ExportSheet: View {
 		var handled = Set<String>()
 		var offeredAccess = false
 		while true {
-			let project = request.format == .html ? external.map {
+			let project = (request.format == .html || request.format == .word) ? external.map {
 				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
 			} : nil
 			let plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
@@ -121,7 +125,7 @@ struct ExportSheet: View {
 				handled.formUnion(missing)
 				if !found.isEmpty {
 					let text = String(decoding: original, as: UTF8.self)
-					if external == nil, let library = source {
+					if request.format == .html, external == nil, let library = source {
 						guard let updated = try await MissingResourcesView.repair(found, text: text, library: library,
 							store: store, window: window) else { return false }
 						current = Data(updated.utf8)
@@ -138,7 +142,7 @@ struct ExportSheet: View {
 				if let proposed = plan.folder, FileManager.default.fileExists(atPath: proposed.path) { continue }
 			}
 			var remaining = plan.review
-			remaining.missing.subtract(handled)
+			remaining.missing.subtract(handled.subtracting(recovered.keys))
 			if remaining.required {
 				switch await review(remaining, canRequest: !offeredAccess, window: window) {
 				case .cancel: return false

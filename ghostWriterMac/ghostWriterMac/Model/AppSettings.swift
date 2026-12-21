@@ -98,6 +98,15 @@ enum RenderLocation: String {
 			appearance.apply()
 		}
 	}
+	var thematicSeparator: ThematicSeparator {
+		didSet { defaults.set(thematicSeparator.rawValue, forKey: "thematicSeparator") }
+	}
+	var wordStylesheet: String {
+		didSet { defaults.set(wordStylesheet, forKey: "wordStylesheet") }
+	}
+	var usesSmartPunctuation: Bool {
+		didSet { defaults.set(usesSmartPunctuation, forKey: "usesSmartPunctuation") }
+	}
 	var defaultStyle: DocumentStyle {
 		didSet {
 			if let data = try? PropertyListEncoder().encode(defaultStyle) {
@@ -134,6 +143,9 @@ enum RenderLocation: String {
 
 	init(defaults: UserDefaults = .standard) {
 		self.defaults = defaults
+		thematicSeparator = defaults.string(forKey: "thematicSeparator").flatMap(ThematicSeparator.init(rawValue:)) ?? .none
+		wordStylesheet = defaults.string(forKey: "wordStylesheet") ?? ""
+		usesSmartPunctuation = defaults.bool(forKey: "usesSmartPunctuation")
 		powerPointImportOptions = defaults.data(forKey: "powerPointImportOptions").flatMap {
 			try? JSONDecoder().decode(PowerPointImportOptions.self, from: $0)
 		} ?? PowerPointImportOptions()

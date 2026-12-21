@@ -66,6 +66,7 @@ nonisolated struct WordTableRow: Equatable, Sendable {
 }
 
 nonisolated enum WordConversionError: LocalizedError, Equatable, Sendable {
+	case couldNotCreateDocument
 	case invalidPackage
 	case missingDocument
 	case oversizedDocument
@@ -74,6 +75,8 @@ nonisolated enum WordConversionError: LocalizedError, Equatable, Sendable {
 
 	var errorDescription: String? {
 		switch self {
+		case .couldNotCreateDocument:
+			"Could not create the Word document. Check available space and export again."
 		case .invalidPackage, .missingDocument, .invalidXML:
 			"Could not read the Word document. Save a new .docx copy in Word and import it again."
 		case .oversizedDocument:

@@ -6,6 +6,30 @@ nonisolated enum WordPackage {
 	static let maximumEntrySize: UInt32 = 32 * 1024 * 1024
 	static let maximumTotalSize: UInt64 = 96 * 1024 * 1024
 
+	static func create(entries: [String: Data], checkCancellation: () throws -> Void = { try Task.checkCancellation() }) throws -> Data {
+		try checkCancellation()
+		let archive = try Archive(accessMode: .create)
+		for path in entries.keys.sorted() {
+			try checkCancellation()
+			guard let data = entries[path] else { continue }
+			try archive.addEntry(
+				with: path,
+				type: .file,
+				uncompressedSize: Int64(data.count),
+				compressionMethod: .deflate,
+				provider: { position, size in
+					try checkCancellation()
+					let start = Int(position)
+					return data.subdata(in: start..<(start + size))
+				}
+			)
+		}
+		guard let data = archive.data else {
+			throw WordConversionError.couldNotCreateDocument
+		}
+		return data
+	}
+
 	static func entries(from data: Data, paths: Set<String>) throws -> [String: Data] {
 		guard data.count <= maximumFileSize else { throw WordConversionError.oversizedDocument }
 		try Task.checkCancellation()

@@ -10,15 +10,15 @@
       "Base",
     ],
   },
-	"packages": [
-		{
-			"kind": "remote",
-			"repository": "https://github.com/weichsel/ZIPFoundation.git",
-			"version": {
-				"version": "0.9.20",
-			},
-		},
-	],
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/weichsel/ZIPFoundation.git",
+      "version": {
+        "version": "0.9.20",
+      },
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "ghostWriterMac", "target-membership": [ "ghostWriterMac" ] },
     {
@@ -40,19 +40,19 @@
         "frameworks",
         "resources",
       ],
-			"package-product-members": [
-				{
-					"package": "ZIPFoundation",
-					"product-name": "ZIPFoundation",
-					"build-phase": { "build-phase": "frameworks" },
-				},
-			],
+      "package-product-members": [
+        {
+          "package": "ZIPFoundation",
+          "product-name": "ZIPFoundation",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_ENTITLEMENTS": "ghostWriterMac/ghostWriterMac.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "19",
+        "CURRENT_PROJECT_VERSION": "20",
         "DEVELOPMENT_TEAM": "4FL3XZDQ9P",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_PREVIEWS": "YES",

@@ -2,6 +2,8 @@ import Foundation
 
 nonisolated struct DocumentExporter: Sendable {
 	var format = DocumentExportFormat.markdown
+	var wordTheme: WordExportTheme?
+	var usesSmartPunctuation = false
 	var separator = ThematicSeparator.none
 	var output = HTMLExportOutput.completeDocument
 	var style = DocumentStyle.ghostWriter
@@ -93,6 +95,11 @@ nonisolated struct DocumentExporter: Sendable {
 		if data.contains(13) {
 			markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
 				.replacingOccurrences(of: "\r", with: "\n")
+		}
+		if format == .word {
+			return try MarkdownToWordConverter.convert(title: title, markdown: markdown, resources: resources,
+				documentLanguage: DocumentLanguage.resolvedTag(language), theme: wordTheme,
+				usesSmartPunctuation: usesSmartPunctuation, thematicSeparator: separator)
 		}
 		if format == .plainText {
 			return Data(PlainTextWriter.write(title: title, markdown: markdown, thematicSeparator: separator).utf8)

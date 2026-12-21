@@ -23,7 +23,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private let destination: URL
 
 	init(options: DocumentExporter, source: URL?, destination: URL, project: ProjectResourceResolver.Project?) {
-		images = options.localImages
+		images = options.format == .word ? .embed : options.localImages
 		includeLinks = options.includesLinkedFiles
 		self.project = project
 		directory = source?.deletingLastPathComponent()
@@ -52,7 +52,25 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		return result
 	}
 
-	private func collect(_ source: String, reference: Reference, budget: ExportImageResource.Budget?) -> String? {
+	func unavailableImage(_ source: String) {
+		guard Reference(source) != nil else { return }
+		review.missing.insert(source)
+		review.missingImages.insert(source)
+	}
+
+	func wordImage(_ source: String, budget: ExportImageResource.Budget) -> ExportImageResource.Resolved? {
+		guard let reference = Reference(source), budget.canLoad else { return nil }
+		if let image = DocumentAssets.selected[source] {
+			guard budget.include(image.data) else { return nil }
+			return .init(data: image.data, mediaType: image.mediaType, fileName: image.fileName)
+		}
+		var resolved: ExportImageResource.Resolved?
+		_ = collect(source, reference: reference, budget: budget) { resolved = $0 }
+		return resolved
+	}
+
+	private func collect(_ source: String, reference: Reference, budget: ExportImageResource.Budget?,
+						receiveImage: ((ExportImageResource.Resolved) -> Void)? = nil) -> String? {
 		do {
 			let file: URL
 			let access: ProjectFolder.Access?
@@ -86,13 +104,20 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 				return path + suffix
 			}
 			if budget != nil || ExportImageResource.mediaType(for: ext) != nil {
-				guard let image = ExportImageResource.readImage(file, budget: budget ?? linkedImageBudget) else {
-					throw ProjectResourceResolver.Failure.unavailable
-				}
-				if embedding {
-					result = "data:\(image.mediaType);base64,\(image.data.base64EncodedString())"
+				if let receiveImage, let budget {
+					guard let image = ExportImageResource.readWordImage(file, budget: budget) else {
+						throw ProjectResourceResolver.Failure.unavailable
+					}
+					receiveImage(image)
+					result = source
+				} else if let image = ExportImageResource.readImage(file, budget: budget ?? linkedImageBudget) {
+					if embedding {
+						result = "data:\(image.mediaType);base64,\(image.data.base64EncodedString())"
+					} else {
+						result = copy(file, contents: .image(image.data)) + suffix
+					}
 				} else {
-					result = copy(file, contents: .image(image.data)) + suffix
+					throw ProjectResourceResolver.Failure.unavailable
 				}
 			} else {
 				guard let access, Self.linkedExtensions.contains(ext), FileManager.default.isReadableFile(atPath: file.path) else {

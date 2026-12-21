@@ -70,6 +70,18 @@ nonisolated enum ExportImageResource {
 		return url
 	}
 
+	// Word supports additional raster formats. The writer checks the actual
+	// image type and dimensions for both located images and files read here.
+	static func readWordImage(_ url: URL, budget: Budget) -> Resolved? {
+		let ext = url.pathExtension.lowercased()
+		guard ["jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff", "heic"].contains(ext),
+			let mime = UTType(filenameExtension: ext)?.preferredMIMEType,
+			(try? DocumentAvailability.requireLocal(url)) != nil,
+			let data = try? BoundedFile.read(url, maximumBytes: maximumBytes),
+			budget.include(data) else { return nil }
+		return Resolved(data: data, mediaType: mime, fileName: url.lastPathComponent)
+	}
+
 	static func readImage(_ url: URL, budget: Budget?) -> Resolved? {
 		guard let mediaType = mediaType(for: url.pathExtension),
 				(try? DocumentAvailability.requireLocal(url)) != nil,

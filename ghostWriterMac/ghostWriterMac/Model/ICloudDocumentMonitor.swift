@@ -54,6 +54,7 @@ import Foundation
 				let components = url.pathComponents
 				let relative = components.dropFirst(rootComponents.count)
 				guard components.starts(with: rootComponents), !relative.isEmpty else { continue }
+				if relative.first == WordStylesheetLoader.folderName, url.pathExtension.lowercased() == "json" { continue }
 				guard !relative.contains(where: { $0.hasPrefix(".") }), Document.isLibraryFile(url) else {
 					// Empty folders and companion image inventories can change
 					// which folders belong in the sidebar without changing a file.

@@ -24,6 +24,12 @@ enum DocumentMigrationChecks {
 		let trash = local.trash.appendingPathComponent("Discarded.md")
 		try Data("First draft".utf8).write(to: trash)
 		try remote.prepare()
+		let localStyles = try WordStylesheetLoader.prepare(in: local.root)
+		let remoteStyles = try WordStylesheetLoader.prepare(in: remote.root)
+		let style = Data(WordStylesheetLoader.largePrint.utf8)
+		try style.write(to: localStyles.appendingPathComponent("Draft.json"))
+		let existing = Data(#"{"version":1}"#.utf8)
+		try existing.write(to: remoteStyles.appendingPathComponent("Draft.json"))
 		let other = try remote.create("Winter", in: remote.root, folder: false)
 		try Data("Existing manuscript".utf8).write(to: other)
 		session.sheet = .rename
@@ -71,6 +77,9 @@ enum DocumentMigrationChecks {
 		for editor in [writer, reader, draft, blank] { manager.finish(editor) }
 		print("Independent external cursors, duplicate opens, draft protection and Library isolation passed")
 		try verify(store.storage.cloud && session.closed && store.documents.count == 2)
+		try verify(try Data(contentsOf: remoteStyles.appendingPathComponent("Draft.json")) == existing)
+		try verify(try Data(contentsOf: remoteStyles.appendingPathComponent("Draft 2.json")) == style)
+		try verify(!store.directories.contains(remoteStyles))
 		let copy = remote.root.appendingPathComponent("From My Mac/Field journal/Winter.md")
 		let originalData = try Data(contentsOf: winter)
 		let copyData = try Data(contentsOf: copy)
