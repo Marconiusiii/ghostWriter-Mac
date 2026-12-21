@@ -41,8 +41,6 @@ From the repository root, run the following command.
 ```
 
 The script builds the Mac app and runs the checks without launching the app.
-The untitled and external document checks currently try to read Word exports
-as plain text, so the suite can stop with a file format error.
 
 ## Development
 

@@ -37,7 +37,10 @@ enum UntitledDocumentChecks {
 			exporter.format = format
 			let copy = root.appendingPathComponent(format.filename(for: "Copy"))
 			try exporter.write(source: nil, to: copy, language: "en", snapshot: buffer.exportData, title: draft.title)
-			try verify(try String(contentsOf: copy, encoding: .utf8).contains(text))
+			let contents = format == .word
+				? try WordExportChecks.documentXML(Data(contentsOf: copy))
+				: try String(contentsOf: copy, encoding: .utf8)
+			try verify(contents.contains(text))
 		}
 		try verify(draft.url == nil && buffer.dirty)
 		let file = root.appendingPathComponent("Saved.md")
