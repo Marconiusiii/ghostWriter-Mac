@@ -83,12 +83,15 @@ extension DocumentStore {
 	}
 
 	func currentOrder(for url: URL) -> ManualOrder? {
+		let url = url.standardizedFileURL
 		guard canReorder else { return nil }
 		let order = ManualOrder(visible, source: url, metadata: metadata)
 		return order.current == nil ? nil : order
 	}
 
 	func order(for url: URL, destination: URL) -> ManualOrder? {
+		let url = url.standardizedFileURL
+		let destination = destination.standardizedFileURL
 		guard !url.hasDirectoryPath else { return nil }
 		if url.deletingLastPathComponent().path == destination.path {
 			return currentOrder(for: url)
@@ -118,6 +121,8 @@ extension DocumentStore {
 
 	@discardableResult
 	func moveItem(_ url: URL, into folder: URL, position: Int? = nil) -> Bool {
+		let url = url.standardizedFileURL
+		let folder = folder.standardizedFileURL
 		guard !working, !disconnected, directories.contains(folder),
 				url.hasDirectoryPath ? directories.contains(url) : documents.contains(url) else { return false }
 		let order = order(for: url, destination: folder)

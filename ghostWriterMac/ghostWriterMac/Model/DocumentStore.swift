@@ -11,6 +11,7 @@ enum LibrarySheet: Identifiable {
 	private(set) var metadata: DocumentLibraryMetadataStore
 	private var fileDetails: [URL: Document] = [:]
 	private var cloudDetails: [URL: Document] = [:]
+	@ObservationIgnored private var needsCloudRescan = false
 	private var positions: EditorPositionStore
 	private let local: DocumentStorage
 	private let defaults: UserDefaults
@@ -27,16 +28,27 @@ enum LibrarySheet: Identifiable {
 	@ObservationIgnored var updateTitle: ((EditorSession) -> Void)?
 	private var pendingOpen: URL?
 	private(set) var folders: [LibraryFolder] = []
-	private(set) var documents: [URL] = []
+	private(set) var documents: [URL] = [] {
+		didSet { folderFiles = nil; listRevision &+= 1 }
+	}
 	private(set) var deleted: [URL] = []
-	private(set) var location: Location = .all
+	private(set) var location: Location = .all {
+		didSet { folderFiles = nil; listRevision &+= 1 }
+	}
 	var trashSelection: URL?
 	var sheet: LibrarySheet?
 	var permanentDeletion: URL?
 	var failure: String?
 	@ObservationIgnored private var searchIndex = DocumentSearchIndex()
 	@ObservationIgnored private var searchTask: Task<Void, Never>?
-	private var searchResults = Set<URL>()
+	private var searchResults = Set<URL>() {
+		didSet { listRevision &+= 1 }
+	}
+	// Cache only the current scope. Read the observed revisions even on cache
+	// hits so the list keeps tracking changes without observing cache writes.
+	private var listRevision = 0
+	@ObservationIgnored private var folderFiles: [URL]?
+	@ObservationIgnored private var prepared: (revision: Int, metadata: Int, opened: Int, sort: DocumentSort, filtering: Bool, files: [URL])?
 	private(set) var searching = false
 	var search = "" {
 		didSet { updateSearch() }
@@ -93,14 +105,26 @@ enum LibrarySheet: Identifiable {
 	private var scopedDocuments: [URL] {
 		if location == .all { return documents }
 		if location == .deleted { return [] }
+		if let folderFiles { return folderFiles }
 		let path = directory.path
-		return documents.filter { $0.deletingLastPathComponent().path == path }
+		let files = documents.filter { $0.deletingLastPathComponent().path == path }
+		folderFiles = files
+		return files
 	}
 
 	var visible: [URL] {
+		let revision = listRevision
+		let order = metadata.orderRevision
+		let sorting = sort
+		let opened = sorting.field == .lastOpened ? metadata.openedRevision : 0
+		let filtering = !query.isEmpty
+		if let prepared, prepared.revision == revision, prepared.metadata == order,
+			prepared.opened == opened, prepared.sort == sorting, prepared.filtering == filtering { return prepared.files }
 		let scope = scopedDocuments
-		let filtered = query.isEmpty ? scope : scope.filter(searchResults.contains)
-		return sort.sorted(filtered.compactMap { fileDetails[$0] }, metadata: metadata)
+		let filtered = filtering ? scope.filter(searchResults.contains) : scope
+		let files = sorting.sorted(filtered.compactMap { fileDetails[$0] }, metadata: metadata)
+		prepared = (revision, order, opened, sorting, filtering, files)
+		return files
 	}
 
 	func count(showing shown: Int) -> DocumentCount {
@@ -129,6 +153,9 @@ enum LibrarySheet: Identifiable {
 		// A fresh URL avoids reusing resource values cached during enumeration.
 		let current = Document.readMetadata(URL(fileURLWithPath: file.path), cloud: cloudDetails[file])
 		if current != fileDetails[file] {
+			if current.modified != fileDetails[file]?.modified || current.created != fileDetails[file]?.created {
+				listRevision &+= 1
+			}
 			fileDetails[file] = current
 			if !query.isEmpty { updateSearch() }
 		}
@@ -174,7 +201,7 @@ enum LibrarySheet: Identifiable {
 		}
 		fileDetails = details
 		folders = tree
-		documents = urls.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
+		documents = Document.nameOrder(urls)
 		deleted = trash
 		if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
 		if storage.cloud, let selected, !urls.contains(selected) { select(nil) }
@@ -262,6 +289,7 @@ enum LibrarySheet: Identifiable {
 
 	// Only flush documents affected by this particular file operation.
 	func flush(_ url: URL) -> Bool {
+		let url = url.standardizedFileURL
 		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
 			if !session.save() {
 				presentEditor?(session, nil)
@@ -298,13 +326,16 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func select(_ url: URL?) {
+		let url = url?.standardizedFileURL
 		guard url != selected, url.map({ fileDetails[$0] != nil && matches($0) }) ?? true else { return }
 		selected = url
 		metadata.lastDocument = url
 	}
 
 	func navigate(_ next: Location?) {
-		guard let next, location != next else { return }
+		guard var next else { return }
+		if case .folder(let url) = next { next = .folder(url.standardizedFileURL) }
+		guard location != next else { return }
 		location = next
 		search = ""
 		if next == .deleted { select(nil) }
@@ -323,6 +354,7 @@ enum LibrarySheet: Identifiable {
 
 	func importDocuments(_ sources: [URL], into folder: URL, settings: AppSettings, includeImages: Bool,
 						progress: (Int, URL) -> Void, review: DocumentImporter.Review) async throws -> DocumentImporter.Report {
+		let folder = folder.standardizedFileURL
 		guard !working, !disconnected, directories.contains(folder) else { throw DocumentAvailability.unavailable }
 		working = true
 		defer { working = false }
@@ -342,6 +374,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func saveToLibrary(_ session: EditorSession, name: String, parent: URL, assets: DocumentAssets.Plan? = nil) throws {
+		let parent = parent.standardizedFileURL
 		guard !working, !disconnected, directories.contains(parent),
 				!session.closed, session.libraryURL == nil else { throw LibraryError.invalidLocation }
 		let target = try storage.destination(name, in: parent, folder: false)
@@ -376,6 +409,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func repairImages(_ plan: DocumentAssets.Plan, in file: URL) throws {
+		let file = file.standardizedFileURL
 		guard !working, !disconnected, documents.contains(file), !plan.edits.isEmpty else { throw LibraryError.invalidLocation }
 		let owner = session(for: file)
 		if let owner {
@@ -414,6 +448,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func duplicate(_ url: URL, from owner: EditorSession? = nil) {
+		let url = url.standardizedFileURL
 		guard !disconnected, !working else { return }
 		guard flush(url) else { return }
 		perform(from: owner) {
@@ -432,6 +467,8 @@ enum LibrarySheet: Identifiable {
 
 	@discardableResult
 	func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil) -> URL? {
+		let url = url.standardizedFileURL
+		let parent = parent.standardizedFileURL
 		guard !disconnected, !working, flush(url) else { return nil }
 		var moved: URL?
 		perform(from: owner) {
@@ -467,6 +504,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func discard(_ url: URL) {
+		let url = url.standardizedFileURL
 		guard !disconnected, !working else { return }
 		guard flush(url) else { return }
 		perform {
@@ -484,6 +522,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func restore(_ url: URL) {
+		let url = url.standardizedFileURL
 		guard !disconnected, !working else { return }
 		guard deleted.contains(url) else { return }
 		perform {
@@ -496,6 +535,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func purge(_ url: URL) {
+		let url = url.standardizedFileURL
 		guard !disconnected, !working else { return }
 		guard deleted.contains(url) else { return }
 		perform {
@@ -599,15 +639,50 @@ extension DocumentStore {
 		}
 	}
 
-	private func startMonitor() {
-		monitor.onChange = { [weak self] items in
-			guard let self, storage.cloud else { return }
-			cloudDetails = items
+	func applyCloudSnapshot(_ items: [URL: Document], structureChanged: Bool) throws {
+		let previous = cloudDetails
+		let needsScan = needsCloudRescan || structureChanged || previous.count != items.count || items.contains { url, item in
+			previous[url]?.remoteOnly != item.remoteOnly
+		}
+		cloudDetails = items
+		if needsScan {
+			let oldRemote = remoteOnly
 			remoteOnly = Set(items.compactMap { $0.value.remoteOnly ? $0.key : nil })
-			perform { try self.reload() }
-			for (session, url) in editorSessions.library where !remoteOnly.contains(url) {
-				session.checkForExternalChanges()
+			do {
+				try reload()
+				needsCloudRescan = false
+			} catch {
+				needsCloudRescan = true
+				cloudDetails = previous
+				remoteOnly = oldRemote
+				throw error
 			}
+		} else {
+			var changedContent = false
+			for (url, item) in items {
+				guard let old = previous[url], old != item, var current = fileDetails[url] else { continue }
+				if old.modified != item.modified || old.byteCount != item.byteCount || old.created != item.created {
+					current = item.remoteOnly ? item : Document.readMetadata(URL(fileURLWithPath: url.path), cloud: item)
+					changedContent = true
+				} else {
+					current.sync = item.sync
+				}
+				if fileDetails[url] != current { fileDetails[url] = current }
+			}
+			if changedContent {
+				listRevision &+= 1
+				if !query.isEmpty { updateSearch() }
+			}
+		}
+		for (session, url) in editorSessions.library where !remoteOnly.contains(url) {
+			session.checkForExternalChanges()
+		}
+	}
+
+	private func startMonitor() {
+		monitor.onChange = { [weak self] items, structureChanged in
+			guard let self, storage.cloud else { return }
+			perform { try self.applyCloudSnapshot(items, structureChanged: structureChanged) }
 		}
 		monitor.onIdentityChange = { [weak self] in
 			guard let self, storage.cloud else { return }

@@ -1,8 +1,24 @@
 import Foundation
 nonisolated enum DocumentStorageKey {
+	// Foundation only folds /private/tmp and /private/var into their shorter
+	// paths when the item exists. A Library root may still need to be created.
+	static func normalized(_ url: URL) -> URL {
+		let standard = url.standardizedFileURL
+		guard standard.path.hasPrefix("/private/") else { return standard }
+		var ancestor = standard
+		var missing = [String]()
+		while ancestor.path != "/", !FileManager.default.fileExists(atPath: ancestor.path) {
+			missing.append(ancestor.lastPathComponent)
+			ancestor.deleteLastPathComponent()
+		}
+		guard !missing.isEmpty else { return standard }
+		return ancestor.standardizedFileURL.appendingPathComponent(missing.reversed().joined(separator: "/"),
+																isDirectory: url.hasDirectoryPath)
+	}
+
 	static func key(for url: URL, relativeTo root: URL) -> String {
-		let standardizedURL = url.standardizedFileURL
-		let standardizedRoot = root.standardizedFileURL
+		let standardizedURL = normalized(url)
+		let standardizedRoot = normalized(root)
 		let rootComponents = standardizedRoot.pathComponents
 		let urlComponents = standardizedURL.pathComponents
 		guard urlComponents.starts(with: rootComponents),
@@ -57,7 +73,7 @@ struct DocumentStorage {
 	init(root: URL, cloud: Bool = false) {
 		self.cloud = cloud
 		// Directory enumeration resolves aliases such as /var and /private/var.
-		self.root = root.standardizedFileURL
+		self.root = DocumentStorageKey.normalized(URL(fileURLWithPath: root.path, isDirectory: true))
 	}
 
 	private let files = FileManager.default
@@ -75,12 +91,13 @@ struct DocumentStorage {
 		let keys = Document.resourceKeys.union([.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey])
 		let entries = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
 													options: [.skipsHiddenFiles])
-		return try entries.map(\.standardizedFileURL).filter { url in
+		let visible = try entries.map(\.standardizedFileURL).filter { url in
 			let values = try url.resourceValues(forKeys: keys)
 			guard values.isSymbolicLink != true, url.path != trash.path else { return false }
 			return (values.isDirectory == true && !DocumentAssetNaming.managed(url)) ||
 				(values.isRegularFile == true && Document.isLibraryFile(url))
-		}.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
+		}
+		return Document.nameOrder(visible)
 	}
 
 	func scan(_ folder: URL, documents: inout [URL]) throws -> [LibraryFolder] {
@@ -119,6 +136,7 @@ struct DocumentStorage {
 
 	func destination(_ name: String, in parent: URL, folder: Bool, unique: Bool = false,
 					preserving source: URL? = nil) throws -> URL {
+		let parent = parent.standardizedFileURL
 		var stem = name.trimmingCharacters(in: .whitespacesAndNewlines)
 		let ending = folder ? "" : "." + (source?.pathExtension ?? "md")
 		if !folder, stem != source?.libraryTitle, stem.lowercased().hasSuffix(ending.lowercased()) {

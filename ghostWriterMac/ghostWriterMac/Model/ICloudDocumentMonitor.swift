@@ -5,7 +5,8 @@ import Foundation
 	private let query = NSMetadataQuery()
 	private var pending: Task<Void, Never>?
 	private var root: URL?
-	var onChange: (([URL: Document]) -> Void)?
+	private var otherPaths: Set<URL>?
+	var onChange: (([URL: Document], Bool) -> Void)?
 	var onIdentityChange: (() -> Void)?
 
 	func start(at root: URL) {
@@ -29,6 +30,7 @@ import Foundation
 		NotificationCenter.default.removeObserver(self)
 		if query.isStarted { query.stop() }
 		root = nil
+		otherPaths = nil
 	}
 
 	@objc nonisolated private func accountChanged() {
@@ -43,14 +45,21 @@ import Foundation
 			pending = nil
 			query.disableUpdates()
 			var documents: [URL: Document] = [:]
+			var other = Set<URL>()
+			let rootComponents = root.pathComponents
 			for index in 0..<query.resultCount {
 				guard let item = query.result(at: index) as? NSMetadataItem,
 						let file = item.value(forAttribute: NSMetadataItemURLKey) as? URL else { continue }
-				let url = file.standardizedFileURL
-				let relative = url.pathComponents.dropFirst(root.pathComponents.count)
-				guard url.pathComponents.starts(with: root.pathComponents), !relative.isEmpty,
-						!relative.contains(where: { $0.hasPrefix(".") }),
-						Document.isLibraryFile(url) else { continue }
+				let url = DocumentStorageKey.normalized(file)
+				let components = url.pathComponents
+				let relative = components.dropFirst(rootComponents.count)
+				guard components.starts(with: rootComponents), !relative.isEmpty else { continue }
+				guard !relative.contains(where: { $0.hasPrefix(".") }), Document.isLibraryFile(url) else {
+					// Empty folders and companion image inventories can change
+					// which folders belong in the sidebar without changing a file.
+					other.insert(url)
+					continue
+				}
 				let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
 				func number(_ key: String) -> NSNumber? { item.value(forAttribute: key) as? NSNumber }
 				let sync = DocumentSyncStatus.iCloudState(
@@ -73,7 +82,9 @@ import Foundation
 				)
 			}
 			query.enableUpdates()
-			onChange?(documents)
+			let structureChanged = otherPaths != other
+			otherPaths = other
+			onChange?(documents, structureChanged)
 		}
 	}
 }

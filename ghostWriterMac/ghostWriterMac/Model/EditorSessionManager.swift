@@ -40,6 +40,7 @@ enum EditorDocumentLocation: Equatable {
 	}
 
 	func openLibrary(_ url: URL, positions: EditorPositionStore, metadata: DocumentLibraryMetadataStore) throws -> EditorSession {
+		let url = url.standardizedFileURL
 		if let session = existing(at: url) {
 			guard session.libraryURL != nil else { throw DocumentAvailability.busy }
 			return session

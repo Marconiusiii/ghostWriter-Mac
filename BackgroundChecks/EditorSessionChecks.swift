@@ -2,6 +2,7 @@ import Foundation
 
 enum EditorSessionChecks {
 	@MainActor static func run(storage: DocumentStorage, defaults: UserDefaults) async throws {
+		try checkEquivalentPaths(storage.root, defaults: defaults)
 		let settings = AppSettings(defaults: defaults)
 		try OutlineNavigationChecks.run()
 		try MarkdownInsertionChecks.run(defaults: defaults)
@@ -73,6 +74,36 @@ enum EditorSessionChecks {
 		store.discard(draft)
 		try verify(reopened.closed && !preface.closed && store.sessions.count == 1)
 		print("Independent sessions, duplicate opens, Library creation, folder changes and quit protection passed")
+	}
+
+	@MainActor private static func checkEquivalentPaths(_ root: URL, defaults: UserDefaults) throws {
+		let path = root.standardizedFileURL.path
+		let alternate = URL(fileURLWithPath: path.hasPrefix("/var/") || path.hasPrefix("/tmp/")
+			? "/private" + path : path, isDirectory: true)
+		let raw = alternate.appendingPathComponent(".equivalent/Missing", isDirectory: true)
+		let storage = DocumentStorage(root: raw)
+		try storage.prepare()
+		let folder = try storage.create("Archive", in: raw, folder: true)
+		let original = try storage.create("Story", in: raw, folder: false)
+		let store = DocumentStore(storage: storage, defaults: defaults)
+		try verify(store.folders.map(\.id) == [folder])
+		let alias = raw.appendingPathComponent("Story.md")
+		guard let session = store.open(original) else { throw CheckFailure() }
+		try verify(store.open(alias) === session)
+		store.metadata.togglePin(alias)
+		let latest = "Last line 👻\n\n"
+		session.buffer.readText = { latest }
+		session.buffer.selection = NSRange(location: latest.utf16.count, length: 0)
+		session.buffer.dirty = true
+		session.changed()
+		guard let target = store.relocate(alias, parent: raw.appendingPathComponent("Archive", isDirectory: true),
+											name: "Moved") else { throw CheckFailure() }
+		try verify(try String(contentsOf: target, encoding: .utf8) == latest)
+		try verify(session.url == target && !session.buffer.dirty && store.metadata.details(for: target).pinned)
+		store.finish(session)
+		store.navigate(.folder(raw.appendingPathComponent("Archive", isDirectory: true)))
+		try verify(store.visible == [target] && store.open(target)?.buffer.position == latest.count)
+		print("Equivalent Library paths, pending edits, folder visibility, pin and cursor passed")
 	}
 
 	@MainActor private static func checkRendering(_ first: EditorSession, _ second: EditorSession,

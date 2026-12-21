@@ -28,7 +28,7 @@ final class EditorPositionStore {
 	}
 
 	func useLibraryRoot(_ root: URL?) {
-		libraryRoot = root?.standardizedFileURL
+		libraryRoot = root.map(DocumentStorageKey.normalized)
 	}
 
 	func position(for url: URL) -> Int? {

@@ -16,9 +16,12 @@ struct DocumentDetails: Codable, Equatable {
 
 @Observable final class DocumentLibraryMetadataStore {
 	private let root: URL
+	private let rootPrefix: String
 	private let defaults: UserDefaults
 	private let lastKey: String
 	private let detailsKey: String
+	private(set) var orderRevision = 0
+	private(set) var openedRevision = 0
 	private var sorts: [String: DocumentSort] {
 		didSet {
 			if let data = try? PropertyListEncoder().encode(sorts) {
@@ -50,7 +53,8 @@ struct DocumentDetails: Codable, Equatable {
 	}
 
 	init(root: URL, defaults: UserDefaults, lastKey: String = "lastLocalDocument") {
-		self.root = root
+		self.root = DocumentStorageKey.normalized(root)
+		rootPrefix = self.root.path + "/"
 		self.defaults = defaults
 		self.lastKey = lastKey
 		sorts = defaults.data(forKey: lastKey + ".sorts").flatMap {
@@ -64,7 +68,11 @@ struct DocumentDetails: Codable, Equatable {
 	}
 
 	func key(_ url: URL) -> String {
-		DocumentStorageKey.key(for: url, relativeTo: root)
+		let path = url.path
+		if path.hasPrefix(rootPrefix), !path.contains("/../"), !path.contains("/./") {
+			return String(path.dropFirst(rootPrefix.count))
+		}
+		return DocumentStorageKey.key(for: url, relativeTo: root)
 	}
 
 	var lastDocument: URL? {
@@ -76,7 +84,11 @@ struct DocumentDetails: Codable, Equatable {
 	}
 
 	func details(for url: URL) -> DocumentDetails {
-		records[key(url)] ?? DocumentDetails()
+		details(forKey: key(url))
+	}
+
+	func details(forKey key: String) -> DocumentDetails {
+		records[key] ?? DocumentDetails()
 	}
 
 	func setStyle(_ style: DocumentStyle?, for url: URL) {
@@ -85,6 +97,7 @@ struct DocumentDetails: Codable, Equatable {
 
 	func togglePin(_ url: URL) {
 		records[key(url), default: DocumentDetails()].pinned.toggle()
+		orderRevision &+= 1
 	}
 
 	func toggleInclusion(_ url: URL) {
@@ -93,6 +106,7 @@ struct DocumentDetails: Codable, Equatable {
 
 	func recordOpened(_ url: URL, at date: Date = .now) {
 		records[key(url), default: DocumentDetails()].lastOpened = date
+		openedRevision &+= 1
 	}
 
 	func relocateTree(_ url: URL, to destination: URL?, copying: Bool = false) {
@@ -120,7 +134,10 @@ struct DocumentDetails: Codable, Equatable {
 				next[new + path.dropFirst(old.count)] = destinationDetails
 			}
 		}
-		if next != records { records = next }
+		if next != records {
+			records = next
+			orderRevision &+= 1
+		}
 	}
 
 	func copyDetails(from other: DocumentLibraryMetadataStore, paths: [String], into folder: URL) {
@@ -131,5 +148,6 @@ struct DocumentDetails: Codable, Equatable {
 			}
 		}
 		records = next
+		orderRevision &+= 1
 	}
 }

@@ -53,8 +53,10 @@ struct DocumentSort: Equatable, Codable {
 	func sorted(_ files: [Document], metadata: DocumentLibraryMetadataStore) -> [URL] {
 		let ranks = Dictionary(manualOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
 		let rows = files.map { file in
-			(file: file, details: metadata.details(for: file.url),
-			rank: field == .manual ? ranks[metadata.key(file.url)] ?? Int.max : 0)
+			let key = metadata.key(file.url)
+			return (file: file, details: metadata.details(forKey: key),
+					title: field == .name ? file.title : "",
+					rank: field == .manual ? ranks[key] ?? Int.max : 0)
 		}
 		return rows.sorted { lhs, rhs in
 			if lhs.details.pinned != rhs.details.pinned { return lhs.details.pinned }
@@ -64,7 +66,7 @@ struct DocumentSort: Equatable, Codable {
 				// Input is already name-sorted, including new unranked files.
 				return lhs.rank < rhs.rank
 			case .name:
-				comparison = lhs.file.title.localizedStandardCompare(rhs.file.title)
+				comparison = lhs.title.localizedStandardCompare(rhs.title)
 			case .created:
 				comparison = (lhs.file.created ?? .distantPast).compare(rhs.file.created ?? .distantPast)
 			case .modified:

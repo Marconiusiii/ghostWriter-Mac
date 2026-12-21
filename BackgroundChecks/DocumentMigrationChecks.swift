@@ -2,6 +2,7 @@ import Foundation
 
 enum DocumentMigrationChecks {
 	@MainActor static func run(root: URL, defaults: UserDefaults) async throws {
+		try await checkCloudSnapshots(root.appendingPathComponent(".snapshots"), defaults: defaults)
 		let local = DocumentStorage(root: root.appendingPathComponent("Local", isDirectory: true))
 		let remote = DocumentStorage(root: root.appendingPathComponent("Remote", isDirectory: true), cloud: true)
 		let store = DocumentStore(storage: local, defaults: defaults)
@@ -121,5 +122,48 @@ enum DocumentMigrationChecks {
 		try verify(try Data(contentsOf: local.root.appendingPathComponent("Winter-copy-images/sky.svg")) == sky)
 		print("External edit detection and disconnected local recovery passed")
 		print("Isolated Library switching, copy verification, cursor migration, migration collisions and link rejection passed")
+	}
+
+	@MainActor private static func checkCloudSnapshots(_ root: URL, defaults: UserDefaults) async throws {
+		let storage = DocumentStorage(root: root, cloud: true)
+		try storage.prepare()
+		let file = try storage.create("Story", in: storage.root, folder: false)
+		let store = DocumentStore(storage: storage, defaults: defaults)
+		var snapshot = [file: Document.readMetadata(file)]
+		try store.applyCloudSnapshot(snapshot, structureChanged: true)
+		store.select(file)
+		store.search = "Story"
+		await store.waitForSearch()
+		try verify(store.visible == [file])
+		// A folder outside the snapshot is picked up only on a structural refresh.
+		let folder = try storage.create("New", in: storage.root, folder: true)
+		snapshot[file]?.sync = .uploading(percent: 50)
+		try store.applyCloudSnapshot(snapshot, structureChanged: false)
+		try verify(!store.searching && store.selected == file && store.visible == [file])
+		try verify(store.document(for: file).sync == .uploading(percent: 50) && !store.directories.contains(folder))
+		try store.applyCloudSnapshot(snapshot, structureChanged: true)
+		await store.waitForSearch()
+		try verify(store.directories.contains(folder))
+		store.search = "midnight"
+		await store.waitForSearch()
+		try verify(store.visible.isEmpty)
+		try Data("midnight".utf8).write(to: file)
+		snapshot[file] = Document.readMetadata(URL(fileURLWithPath: file.path))
+		try store.applyCloudSnapshot(snapshot, structureChanged: false)
+		await store.waitForSearch()
+		try verify(store.visible == [file])
+		store.search = ""
+		let renamed = try storage.relocate(file, to: folder, name: "Revised")
+		try store.applyCloudSnapshot([renamed: Document.readMetadata(renamed)], structureChanged: false)
+		try verify(store.visible == [renamed])
+		let remote = folder.appendingPathComponent("Unloaded.txt")
+		var next = [renamed: Document.readMetadata(renamed), remote: Document(url: remote, remoteOnly: true)]
+		try store.applyCloudSnapshot(next, structureChanged: false)
+		try verify(store.remoteOnly == [remote] && store.visible.contains(remote))
+		try Data("Local".utf8).write(to: remote)
+		next[remote] = Document.readMetadata(remote)
+		try store.applyCloudSnapshot(next, structureChanged: false)
+		try verify(store.remoteOnly.isEmpty && store.document(for: remote).byteCount == 5)
+		print("Status-only snapshots, structural reload, content search, rename and download passed")
 	}
 }

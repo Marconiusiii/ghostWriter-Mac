@@ -21,11 +21,20 @@ enum DocumentSortChecks {
 		try verify(store.sort.sorted(files, metadata: store.metadata) == [last, first])
 		store.sort = DocumentSort(field: .name, direction: .ascending)
 		try verify(store.visible == [first, last])
+		store.metadata.togglePin(last)
+		try verify(store.visible == [last, first])
+		store.metadata.togglePin(last)
+		try verify(store.visible == [first, last])
+		store.sort.direction = .descending
+		try verify(store.visible == [last, first])
+		store.sort.direction = .ascending
 		store.metadata.recordOpened(first, at: early)
 		store.metadata.recordOpened(last, at: late)
 		store.navigate(.folder(drafts))
 		store.sort.field = .lastOpened
 		try verify(store.visible == [last, first])
+		store.metadata.recordOpened(first, at: late.addingTimeInterval(1))
+		try verify(store.visible == [first, last])
 		store.sort.field = .manual
 		store.move(last, step: .up)
 		try verify(store.visible == [last, first])

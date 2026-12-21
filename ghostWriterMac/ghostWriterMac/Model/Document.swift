@@ -18,6 +18,12 @@ struct Document: Identifiable, Hashable {
 }
 
 extension Document {
+	static func nameOrder(_ urls: [URL]) -> [URL] {
+		urls.map { (url: $0, title: $0.libraryTitle) }
+			.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+			.map(\.url)
+	}
+
 	static let resourceKeys: Set<URLResourceKey> = [.creationDateKey, .contentModificationDateKey, .fileSizeKey]
 
 	static func readMetadata(_ url: URL, cloud: Document? = nil) -> Document {
