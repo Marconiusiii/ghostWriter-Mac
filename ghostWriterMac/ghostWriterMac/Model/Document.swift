@@ -1,6 +1,12 @@
 import Foundation
 
 struct Document: Identifiable, Hashable {
+	nonisolated static let libraryExtensions: Set<String> = ["md", "markdown", "mdown", "txt"]
+
+	nonisolated static func isLibraryFile(_ url: URL) -> Bool {
+		libraryExtensions.contains(url.pathExtension.lowercased())
+	}
+
 	let url: URL
 	var created: Date?
 	var modified: Date?

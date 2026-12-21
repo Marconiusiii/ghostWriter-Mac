@@ -49,6 +49,32 @@ enum DocumentAssetNamingChecks {
 		try DocumentAssets.duplicate(oldDoc, to: newDoc)
 		try verify(try String(contentsOf: newDoc, encoding: .utf8) == "![Map](New-Map-images/map.svg)")
 		try verify(try String(contentsOf: oldDoc, encoding: .utf8) == oldText)
+		let chapter = try library.create("Chapters", in: parent, folder: true)
+		let original = chapter.appendingPathComponent("Night.markdown")
+		let images = chapter.appendingPathComponent("Night-images", isDirectory: true)
+		try fm.createDirectory(at: images, withIntermediateDirectories: false)
+		try data.write(to: images.appendingPathComponent("moon.svg"))
+		try DocumentAssetNaming.record(["moon.svg", "fog.svg"]).write(to: images.appendingPathComponent(DocumentAssetNaming.marker))
+		try Data("Original".utf8).write(to: original)
+		let recoveryStore = DocumentStore(storage: library, defaults: defaults)
+		guard let session = recoveryStore.open(original) else { throw CheckFailure() }
+		let latest = "New text\n\n![Moon][m]\n\n![Fog](Night-images/fog.svg)\n\n[m]: Night-images/moon.svg"
+		session.buffer.readText = { latest }
+		session.buffer.selection = NSRange(location: latest.utf16.count, length: 0)
+		session.buffer.dirty = true
+		try Data("Another version".utf8).write(to: original)
+		try verify(!session.save())
+		recoveryStore.saveCopy(session)
+		session.buffer.readText = nil
+		let recovered = parent.appendingPathComponent("Night copy.markdown")
+		let expected = latest.replacingOccurrences(of: "Night-images/moon", with: "Night-copy-images/moon")
+		try verify(session.url == recovered && session.buffer.text == expected && !session.buffer.dirty)
+		try verify(session.buffer.selection.location == expected.utf16.count && session.failure != nil)
+		try verify(try Data(contentsOf: recovered) == Data(expected.utf8))
+		try verify(try Data(contentsOf: original) == Data("Another version".utf8))
+		try verify(try Data(contentsOf: images.appendingPathComponent("moon.svg")) == data)
+		try verify(try Data(contentsOf: parent.appendingPathComponent("Night-copy-images/moon.svg")) == data)
+		print("Recovery with pending edits, a reference image and a missing image passed")
 		print("Readable names, Unicode, collisions, open editor rename, legacy copies and unrelated file protection passed")
 	}
 }

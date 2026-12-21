@@ -9,7 +9,7 @@ enum DocumentImporter {
 			case .encoding: "Save the text as UTF-8 and import it again."
 			case .read: "Check that the file is available and you have permission to read it."
 			case .write: "Check available space and write access, or choose another folder."
-			case .tooLarge: "Choose a file of 128 MiB or less."
+			case .tooLarge: "Choose a file of 134 MB or less."
 			}
 		}
 	}

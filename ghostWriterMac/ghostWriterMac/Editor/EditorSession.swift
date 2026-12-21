@@ -125,6 +125,21 @@ enum EditorSheet: Identifiable {
 		editedStateChanged?(false)
 	}
 
+	func recoverCopy(to destination: URL) throws -> Bool {
+		guard let source = libraryURL else { throw LibraryError.invalidLocation }
+		let result = try DocumentAssets.recover(buffer.currentText, from: source, to: destination) { text in
+			try CoordinatedFileAccess.write(destination) {
+				try Data(text.utf8).write(to: $0, options: .withoutOverwriting)
+			}
+		}
+		refresh?.cancel()
+		reportedExternalChange = false
+		applyImageReferences(result.plan)
+		buffer.adoptFile(.library(destination), text: result.plan.text)
+		if !cloudDisconnected { render.sourceChanged(self) }
+		return result.incomplete
+	}
+
 	func renderDocument(settings: AppSettings, explicit: Bool = true) {
 		render.render(self, settings: settings,
 						fontSize: NSFont.preferredFont(forTextStyle: .body).pointSize, explicit: explicit)

@@ -273,25 +273,25 @@ enum LibrarySheet: Identifiable {
 
 	func saveCopy(_ session: EditorSession) {
 		let buffer = session.buffer
-		guard session.libraryURL != nil, !session.closed, buffer.dirty else { return }
+		guard let source = session.libraryURL, !session.closed, buffer.dirty else { return }
 		perform(from: session) {
+			let destination = session.cloudDisconnected ? local : storage
+			let copy = try destination.destination(session.title + " copy", in: destination.root,
+													folder: false, unique: true, preserving: source)
+			let incomplete = try session.recoverCopy(to: copy)
+			let warning = "Some images could not be copied to \(copy.lastPathComponent). Check the image links in the copy."
 			if session.cloudDisconnected {
-				let url = try local.destination(session.title + " copy", in: local.root,
-												folder: false, unique: true)
-				try buffer.writeCopy(to: url)
 				let localPositions = EditorPositionStore(defaults: defaults)
 				localPositions.useLibraryRoot(local.root)
-				localPositions.save(position: buffer.position, for: url)
+				localPositions.save(position: buffer.position, for: copy)
 				finish(session)
 				dismissEditor?(session)
+				if incomplete { failure = warning }
 				return
 			}
-			let copy = try storage.destination(session.title + " copy", in: root,
-												folder: false, unique: true)
-			try buffer.writeCopy(to: copy)
 			session.save()
 			updateTitle?(session)
-			session.failure = nil
+			session.failure = incomplete ? warning : nil
 			session.sheet = nil
 			try reload()
 		}
@@ -418,7 +418,7 @@ enum LibrarySheet: Identifiable {
 		guard flush(url) else { return }
 		perform(from: owner) {
 			let target = try storage.destination(url.libraryTitle + " copy", in: url.deletingLastPathComponent(),
-												folder: url.hasDirectoryPath, unique: true)
+												folder: url.hasDirectoryPath, unique: true, preserving: url)
 			if url.hasDirectoryPath {
 				try FileManager.default.copyItem(at: url, to: target)
 			} else {

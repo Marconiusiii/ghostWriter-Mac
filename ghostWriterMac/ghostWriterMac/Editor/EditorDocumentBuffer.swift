@@ -42,13 +42,6 @@ import Observation
 		return text[..<offset].count
 	}
 
-	func writeCopy(to destination: URL) throws {
-		let current = currentText
-		let data = Data(current.utf8)
-		try CoordinatedFileAccess.write(destination) { try data.write(to: $0, options: .withoutOverwriting) }
-		adoptFile(.library(destination), text: current)
-	}
-
 	func adoptFile(_ location: EditorDocumentLocation, text: String) {
 		self.text = text
 		saved = Data(text.utf8)

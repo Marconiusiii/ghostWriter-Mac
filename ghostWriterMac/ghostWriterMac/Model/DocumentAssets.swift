@@ -144,6 +144,43 @@ nonisolated enum DocumentAssets {
 		Set(sources(text).filter { ProjectResourceResolver.Reference($0) != nil })
 	}
 
+	// Recovery uses the unsaved editor text. Never read the conflicting file
+	// or request access to external projects to reconstruct its attachments.
+	static func recover(_ text: String, from source: URL, to target: URL,
+						write: (String) throws -> Void) throws -> (plan: Plan, incomplete: Bool) {
+		let parent = source.deletingLastPathComponent()
+		let budget = ExportImageResource.Budget()
+		var images = Images()
+		var incomplete = false
+		for reference in localSources(text).sorted() {
+			let decoded = reference.removingPercentEncoding ?? reference
+			let parts = decoded.components(separatedBy: "/")
+			guard parts.count == 2, DocumentAssetNaming.candidate(parts[0]) else { continue }
+			if let image = ExportImageResource.resolveManagedAsset(source: reference, sourceDirectory: parent, budget: budget) {
+				images[reference] = image
+			} else {
+				incomplete = true
+			}
+		}
+		if !images.isEmpty {
+			var writingDocument = false
+			do {
+				let plan = try Plan(text, images: images).named(for: target)
+				try plan.install(beside: target) { updated in
+					writingDocument = true
+					try write(updated)
+				}
+				return (plan, incomplete)
+			} catch {
+				// A failed document write is a save error, not a missing image.
+				if writingDocument { throw error }
+				incomplete = true
+			}
+		}
+		try write(text)
+		return (Plan(original: text, changes: []), incomplete)
+	}
+
 	struct Collection: Sendable {
 		var images: Images = [:]
 		var missing = Set<String>()
@@ -206,7 +243,7 @@ nonisolated extension DocumentAssets {
 		let siblings = try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)
 		for sibling in siblings where sibling.standardizedFileURL.path != document.standardizedFileURL.path {
 			if sibling.lastPathComponent.hasSuffix(".icloud") { return true }
-			guard ["md", "markdown", "mdown", "txt"].contains(sibling.pathExtension.lowercased()) else { continue }
+			guard Document.isLibraryFile(sibling) else { continue }
 			guard (try? sibling.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
 				let data = try? CoordinatedFileAccess.read(sibling), let text = String(data: data, encoding: .utf8)
 			else { return true }

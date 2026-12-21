@@ -50,7 +50,7 @@ import Foundation
 				let relative = url.pathComponents.dropFirst(root.pathComponents.count)
 				guard url.pathComponents.starts(with: root.pathComponents), !relative.isEmpty,
 						!relative.contains(where: { $0.hasPrefix(".") }),
-						["md", "markdown"].contains(url.pathExtension.lowercased()) else { continue }
+						Document.isLibraryFile(url) else { continue }
 				let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
 				func number(_ key: String) -> NSNumber? { item.value(forAttribute: key) as? NSNumber }
 				let sync = DocumentSyncStatus.iCloudState(

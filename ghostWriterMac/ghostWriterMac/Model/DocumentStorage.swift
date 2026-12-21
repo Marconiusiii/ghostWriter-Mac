@@ -79,7 +79,7 @@ struct DocumentStorage {
 			let values = try url.resourceValues(forKeys: keys)
 			guard values.isSymbolicLink != true, url.path != trash.path else { return false }
 			return (values.isDirectory == true && !DocumentAssetNaming.managed(url)) ||
-				(values.isRegularFile == true && ["md", "markdown"].contains(url.pathExtension.lowercased()))
+				(values.isRegularFile == true && Document.isLibraryFile(url))
 		}.sorted { $0.libraryTitle.localizedStandardCompare($1.libraryTitle) == .orderedAscending }
 	}
 
@@ -117,9 +117,13 @@ struct DocumentStorage {
 		}
 	}
 
-	func destination(_ name: String, in parent: URL, folder: Bool, unique: Bool = false) throws -> URL {
+	func destination(_ name: String, in parent: URL, folder: Bool, unique: Bool = false,
+					preserving source: URL? = nil) throws -> URL {
 		var stem = name.trimmingCharacters(in: .whitespacesAndNewlines)
-		if !folder && stem.lowercased().hasSuffix(".md") { stem.removeLast(3) }
+		let ending = folder ? "" : "." + (source?.pathExtension ?? "md")
+		if !folder, stem != source?.libraryTitle, stem.lowercased().hasSuffix(ending.lowercased()) {
+			stem.removeLast(ending.count)
+		}
 		guard !stem.isEmpty, !stem.hasPrefix("."), !stem.contains("/"), !stem.contains(":"),
 				stem.rangeOfCharacter(from: .controlCharacters) == nil else { throw LibraryError.invalidName }
 		let resolved = parent.resolvingSymlinksInPath().standardizedFileURL
@@ -128,7 +132,7 @@ struct DocumentStorage {
 		var number = 1
 		while true {
 			let suffix = number == 1 ? "" : " \(number)"
-			let url = parent.appendingPathComponent(stem + suffix + (folder ? "" : ".md"), isDirectory: folder)
+			let url = parent.appendingPathComponent(stem + suffix + ending, isDirectory: folder)
 			if !files.fileExists(atPath: url.path) { return url }
 			guard unique else { throw LibraryError.exists }
 			number += 1
@@ -147,13 +151,13 @@ struct DocumentStorage {
 
 	func relocate(_ url: URL, to parent: URL, name: String, unique: Bool = false, changed: (DocumentAssets.Plan) -> Void = { _ in }) throws -> URL {
 		guard !parent.pathComponents.starts(with: url.pathComponents) else { throw LibraryError.invalidLocation }
-		let target = try destination(name, in: parent, folder: url.hasDirectoryPath, unique: unique)
+		let target = try destination(name, in: parent, folder: url.hasDirectoryPath, unique: unique, preserving: url)
 		try DocumentAssets.move(url, to: target, changed: changed)
 		return target
 	}
 
 	func discard(_ url: URL) throws -> URL {
-		let target = try destination(url.libraryTitle, in: trash, folder: url.hasDirectoryPath, unique: true)
+		let target = try destination(url.libraryTitle, in: trash, folder: url.hasDirectoryPath, unique: true, preserving: url)
 		let record = DeletedItemRecord(originalRelativePath: DocumentStorageKey.key(for: url, relativeTo: root))
 		let sidecar = DeletedItemRecord.file(for: target)
 		try JSONEncoder().encode(record).write(to: sidecar, options: .atomic)

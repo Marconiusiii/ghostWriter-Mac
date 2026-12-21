@@ -97,11 +97,51 @@ import Foundation
 		try await EditorSessionChecks.run(storage: storage, defaults: defaults)
 		try EditorPositionChecks.run(storage: storage, defaults: defaults)
 		try await DocumentMigrationChecks.run(root: root, defaults: defaults)
+		try checkLibraryExtensions(root: root.appendingPathComponent(".extensions", isDirectory: true), defaults: defaults)
 		try DocumentMetadataChecks.run(root: root)
 		try await DocumentSearchChecks.run(root: root)
 		try DocumentSortChecks.run(root: root)
 		try DocumentMovementChecks.run(root: root)
 		try await SupportStoreChecks.run(defaults: defaults)
+	}
+
+	@MainActor private static func checkLibraryExtensions(root: URL, defaults: UserDefaults) throws {
+		let storage = DocumentStorage(root: root)
+		try storage.prepare()
+		let folder = try storage.create("Chapters", in: storage.root, folder: true)
+		let extensions = ["md", "markdown", "mDown", "TXT"]
+		for ext in extensions + ["json"] {
+			try Data(ext.utf8).write(to: folder.appendingPathComponent("Original." + ext))
+		}
+		let store = DocumentStore(storage: storage, defaults: defaults)
+		try verify(store.documents.count == extensions.count)
+		for ext in extensions {
+			let file = folder.appendingPathComponent("Original." + ext)
+			try verify(store.documents.contains(file))
+			store.duplicate(file)
+			try verify(store.selected?.lastPathComponent == "Original copy." + ext)
+			guard let renamed = store.relocate(file, parent: folder, name: "New." + ext),
+				let moved = store.relocate(renamed, parent: storage.root, name: renamed.libraryTitle)
+			else { throw CheckFailure() }
+			try verify(moved.lastPathComponent == "New." + ext)
+			store.discard(moved)
+			guard let deleted = store.deleted.first else { throw CheckFailure() }
+			try verify(deleted.lastPathComponent == "New." + ext)
+			try Data("Existing".utf8).write(to: moved)
+			store.restore(deleted)
+			guard let restored = store.selected else { throw CheckFailure() }
+			try verify(restored.lastPathComponent == "New 2." + ext)
+			try verify(try String(contentsOf: restored, encoding: .utf8) == ext)
+		}
+		let destination = root.deletingLastPathComponent().appendingPathComponent(".extension-copy", isDirectory: true)
+		try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+		let transfer = try DocumentMigration(source: storage.root, destination: destination, folderName: "Copy").copy()
+		try verify(transfer.paths.count == extensions.count * 3)
+		for ext in extensions {
+			let file = transfer.folder.appendingPathComponent("Chapters/Original copy." + ext)
+			try verify(try Data(contentsOf: file) == Data(ext.utf8))
+		}
+		print("Library extensions, moves, duplicates, restore collisions and migration passed")
 	}
 }
 

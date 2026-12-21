@@ -104,7 +104,12 @@ enum DocumentMigrationChecks {
 		}
 		try verify(cloudSession.failure != nil && cloudSession.buffer.text == unchanged)
 		cloudSession.failure = nil
-		cloudSession.buffer.text = "Unsent changes after disconnect"
+		let sky = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>"#.utf8)
+		let skyFolder = remote.root.appendingPathComponent("Winter-images", isDirectory: true)
+		try files.createDirectory(at: skyFolder, withIntermediateDirectories: false)
+		try sky.write(to: skyFolder.appendingPathComponent("sky.svg"))
+		try DocumentAssetNaming.record(["sky.svg"]).write(to: skyFolder.appendingPathComponent(DocumentAssetNaming.marker))
+		cloudSession.buffer.text = "Unsent changes after disconnect\n\n![Sky](Winter-images/sky.svg)"
 		cloudSession.buffer.dirty = true
 		cloudSession.cloudDisconnected = true
 		try verify(!cloudSession.save())
@@ -112,7 +117,8 @@ enum DocumentMigrationChecks {
 		let recovery = try String(contentsOf: cloudSession.url!, encoding: .utf8)
 		let untouched = try String(contentsOf: other, encoding: .utf8)
 		try verify(cloudSession.closed && cloudSession.url?.deletingLastPathComponent().path == local.root.path)
-		try verify(recovery == "Unsent changes after disconnect" && untouched == update)
+		try verify(recovery == "Unsent changes after disconnect\n\n![Sky](Winter-copy-images/sky.svg)" && untouched == update)
+		try verify(try Data(contentsOf: local.root.appendingPathComponent("Winter-copy-images/sky.svg")) == sky)
 		print("External edit detection and disconnected local recovery passed")
 		print("Isolated Library switching, copy verification, cursor migration, migration collisions and link rejection passed")
 	}

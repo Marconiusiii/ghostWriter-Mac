@@ -131,7 +131,7 @@ enum PowerPointImportChecks {
 		try handle.close()
 		let rejected = await DocumentImporter.run([large], destination: output, settings: settings,
 			includeImages: true, progress: { _, _ in }, review: noReview)
-		try verify(rejected.failures.first?.reason.contains("512") == true)
+		try verify(rejected.failures.first?.reason.contains("537 MB") == true)
 		try files.moveItem(at: input, to: root.appendingPathComponent("Offline"))
 		var exporter = DocumentExporter()
 		exporter.format = .html

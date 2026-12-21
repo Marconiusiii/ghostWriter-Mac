@@ -62,7 +62,7 @@ nonisolated struct DocumentMigration: Sendable {
 					try visit(item, into: target, assets: assets || assetFolder)
 				} else {
 					let ext = item.pathExtension.lowercased()
-					let markdown = ["md", "markdown"].contains(ext)
+					let markdown = Document.isLibraryFile(item)
 					guard markdown || assets || ["jpg", "jpeg", "png", "gif", "webp", "svg", "heic", "avif"].contains(ext) else { continue }
 					guard values.isRegularFile == true else { throw Failure.invalid(name) }
 					let contents = try CoordinatedFileAccess.read(item)

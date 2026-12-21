@@ -45,19 +45,19 @@ nonisolated enum PowerPointImportLimit: Equatable, Sendable {
 	var description: String {
 		switch self {
 		case .fileSize:
-			return String(localized: "The presentation exceeds the 512 MiB file-size limit.")
+			return String(localized: "The presentation exceeds the file-size limit of about 537 MB.")
 		case .packageEntries:
 			return String(localized: "The presentation exceeds the limit of 4,096 internal files and folders.")
 		case .slides:
 			return String(localized: "The presentation exceeds the limit of 500 slides, including hidden slides.")
 		case .documentPart:
-			return String(localized: "An internal document part exceeds the 8 MiB limit.")
+			return String(localized: "An internal document part exceeds the limit of about 8 MB.")
 		case .documentContent:
-			return String(localized: "The unpacked document content exceeds the 96 MiB limit, excluding images.")
+			return String(localized: "The unpacked document content exceeds the limit of about 101 MB, excluding images.")
 		case .imageSize:
-			return String(localized: "An image exceeds the 10 MiB limit.")
+			return String(localized: "An image exceeds the limit of about 10 MB.")
 		case .imageContent:
-			return String(localized: "The unpacked images exceed the separate 96 MiB image limit.")
+			return String(localized: "The unpacked images exceed the separate image limit of about 101 MB.")
 		case .imageCount:
 			return String(localized: "The presentation exceeds the import limit of 128 unique images.")
 		case .imageDimensions:
@@ -67,7 +67,7 @@ nonisolated enum PowerPointImportLimit: Equatable, Sendable {
 		case .xmlDepth:
 			return String(localized: "A section of the presentation has too many nested groups.")
 		case .xmlText:
-			return String(localized: "A section of the presentation contains more than 8 MiB of text.")
+			return String(localized: "A section of the presentation contains more than about 8 MB of text.")
 		}
 	}
 }
