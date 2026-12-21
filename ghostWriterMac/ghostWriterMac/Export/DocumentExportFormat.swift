@@ -5,6 +5,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 	case plainText = "txt"
 	case html = "html"
 	case word = "docx"
+	case pdf = "pdf"
 
 	var label: String {
 		switch self {
@@ -12,6 +13,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .plainText: String(localized: "Plain Text")
 		case .html: "HTML"
 		case .word: "Microsoft Word"
+		case .pdf: "PDF"
 		}
 	}
 
@@ -20,6 +22,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .markdown: UTType(filenameExtension: rawValue) ?? .plainText
 		case .plainText: .plainText
 		case .html: .html
+		case .pdf: .pdf
 		case .word: UTType(filenameExtension: rawValue) ?? .data
 		}
 	}

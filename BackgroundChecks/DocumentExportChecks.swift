@@ -1,6 +1,14 @@
 import Foundation
 
 enum DocumentExportChecks {
+	static func contents(of url: URL, format: DocumentExportFormat) throws -> String {
+		switch format {
+		case .word: try WordExportChecks.documentXML(Data(contentsOf: url))
+		case .pdf: try TaggedPDFExportChecks.text(Data(contentsOf: url))
+		case .markdown, .plainText, .html: try String(contentsOf: url, encoding: .utf8)
+		}
+	}
+
 	static func run(root: URL) throws {
 		let images = root.appendingPathComponent(".ghostwriter-assets-export", isDirectory: true)
 		try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
@@ -41,7 +49,7 @@ enum DocumentExportChecks {
 			return try Data(contentsOf: target)
 		}
 		try verify(DocumentExportFormat.allCases.map { $0.filename(for: "Trip.1") }
-					== ["Trip.1.md", "Trip.1.txt", "Trip.1.html", "Trip.1.docx"])
+					== ["Trip.1.md", "Trip.1.txt", "Trip.1.html", "Trip.1.docx", "Trip.1.pdf"])
 		try verify(try export("Copy.md") == original)
 		request.format = .plainText
 		for separator in ThematicSeparator.allCases {

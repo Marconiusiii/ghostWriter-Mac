@@ -14,6 +14,8 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private let directory: URL?
 	private var scopes: [UUID: ProjectFolder.Access] = [:]
 	private var paths: [URL: String] = [:]
+	// Keep the same source bytes through all PDF pagination passes.
+	private var paginationImages: [String: ExportImageResource.Resolved]?
 	private var recoveredPaths: [String: String] = [:]
 	private var names = Set<String>()
 	private(set) var referencesDestination = false
@@ -23,8 +25,9 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private let destination: URL
 
 	init(options: DocumentExporter, source: URL?, destination: URL, project: ProjectResourceResolver.Project?) {
-		images = options.format == .word ? .embed : options.localImages
+		images = options.format == .word || options.format == .pdf ? .embed : options.localImages
 		includeLinks = options.includesLinkedFiles
+		if options.format == .pdf && options.includesTableOfContents { paginationImages = [:] }
 		self.project = project
 		directory = source?.deletingLastPathComponent()
 		self.destination = destination
@@ -58,14 +61,14 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		review.missingImages.insert(source)
 	}
 
-	func wordImage(_ source: String, budget: ExportImageResource.Budget) -> ExportImageResource.Resolved? {
+	func embeddedImage(_ source: String, budget: ExportImageResource.Budget) -> ExportImageResource.Resolved? {
 		guard let reference = Reference(source), budget.canLoad else { return nil }
-		if let image = DocumentAssets.selected[source] {
-			guard budget.include(image.data) else { return nil }
-			return .init(data: image.data, mediaType: image.mediaType, fileName: image.fileName)
+		if let image = DocumentAssets.selected[source] ?? paginationImages?[source] {
+			return budget.include(image.data) ? image : nil
 		}
 		var resolved: ExportImageResource.Resolved?
 		_ = collect(source, reference: reference, budget: budget) { resolved = $0 }
+		paginationImages?[source] = resolved
 		return resolved
 	}
 
@@ -105,7 +108,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 			}
 			if budget != nil || ExportImageResource.mediaType(for: ext) != nil {
 				if let receiveImage, let budget {
-					guard let image = ExportImageResource.readWordImage(file, budget: budget) else {
+					guard let image = ExportImageResource.readEmbeddedImage(file, budget: budget) else {
 						throw ProjectResourceResolver.Failure.unavailable
 					}
 					receiveImage(image)

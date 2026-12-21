@@ -76,6 +76,65 @@ nonisolated enum SmartPunctuation {
 		}
 	}
 
+	static func inlines(_ values: [ExportInline]) -> [ExportInline] {
+		var chunks: [Chunk] = []
+		func collect(_ values: [ExportInline]) {
+			for value in values {
+				switch value {
+				case .text(let text): chunks.append(Chunk(text: text))
+				case .html(let html, _): chunks.append(Chunk(text: html, protected: true))
+				case .code(let text): chunks.append(Chunk(text: text, protected: true))
+				case .emphasis(let c), .strong(let c), .strikethrough(let c), .underline(let c), .link(_, let c): collect(c)
+				case .image: chunks.append(Chunk(text: "\u{FFFC}", protected: true))
+				case .footnote(let mark): chunks.append(Chunk(text: mark.markdown, protected: true))
+				case .lineBreak: chunks.append(Chunk(text: "\n", protected: true))
+				}
+			}
+		}
+		collect(values)
+		let converted = convert(chunks)
+		var index = 0
+		func rebuild(_ values: [ExportInline]) -> [ExportInline] {
+			values.map { value in
+				switch value {
+				case .text:
+					defer { index += 1 }; return .text(converted[index])
+				case .html, .footnote, .code, .image, .lineBreak: index += 1; return value
+				case .emphasis(let c): return .emphasis(rebuild(c))
+				case .strong(let c): return .strong(rebuild(c))
+				case .strikethrough(let c): return .strikethrough(rebuild(c))
+				case .underline(let c): return .underline(rebuild(c))
+				case .link(let d, let c): return .link(destination: d, content: rebuild(c))
+				}
+			}
+		}
+		return rebuild(values)
+	}
+
+	static func blocks(_ values: [ExportBlock]) throws -> [ExportBlock] {
+		try values.map { value in
+			try Task.checkCancellation()
+			switch value {
+			case .heading(let level, let c): return .heading(level: level, content: inlines(c))
+			case .paragraph(let c): return .paragraph(inlines(c))
+			case .blockQuote(let c): return .blockQuote(try blocks(c))
+			case .list(var list):
+				list.items = try list.items.map { item in
+					var item = item
+					item.content = inlines(item.content)
+					item.children = try blocks(item.children)
+					return item
+				}
+				return .list(list)
+			case .table(var table):
+				table.headers = table.headers.map(inlines)
+				table.rows = table.rows.map { $0.map(inlines) }
+				return .table(table)
+			case .html, .codeBlock, .thematicBreak: return value
+			}
+		}
+	}
+
 	static func wordBlocks(_ values: [WordBlock]) throws -> [WordBlock] {
 		try values.map { value in
 			try Task.checkCancellation()

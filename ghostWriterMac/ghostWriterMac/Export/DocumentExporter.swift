@@ -96,6 +96,16 @@ nonisolated struct DocumentExporter: Sendable {
 			markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
 				.replacingOccurrences(of: "\r", with: "\n")
 		}
+		if format == .pdf {
+			var document = MarkdownDocumentParser.parse(markdown)
+			var pdfTitle = title
+			if usesSmartPunctuation {
+				document.blocks = try SmartPunctuation.blocks(document.blocks)
+				pdfTitle = SmartPunctuation.convert([.init(text: title)])[0]
+			}
+			return try TaggedPDFWriter.write(title: pdfTitle, document: document, resources: resources,
+				documentLanguage: DocumentLanguage.resolvedTag(language), includesTableOfContents: includesTableOfContents)
+		}
 		if format == .word {
 			return try MarkdownToWordConverter.convert(title: title, markdown: markdown, resources: resources,
 				documentLanguage: DocumentLanguage.resolvedTag(language), theme: wordTheme,

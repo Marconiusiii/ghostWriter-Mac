@@ -37,9 +37,7 @@ enum ExternalDocumentChecks {
 			export.format = format
 			let copy = root.appendingPathComponent(format.filename(for: "Copy"))
 			try export.write(source: file, to: copy, language: "en", snapshot: session.buffer.exportData)
-			let contents = format == .word
-				? try WordExportChecks.documentXML(Data(contentsOf: copy))
-				: try String(contentsOf: copy, encoding: .utf8)
+			let contents = try DocumentExportChecks.contents(of: copy, format: format)
 			try verify(contents.contains(updated))
 		}
 		do {

@@ -59,7 +59,7 @@ nonisolated enum WordprocessingMLWriter {
 
 		mutating func addImage(_ image: WordImage) -> ImagePart? {
 			let target = image.externalTarget ?? image.fileName
-			let resolved = image.data == nil ? resources?.wordImage(target, budget: imageBudget) : nil
+			let resolved = image.data == nil ? resources?.embeddedImage(target, budget: imageBudget) : nil
 			let ext = URL(fileURLWithPath: resolved?.fileName ?? image.fileName).pathExtension.lowercased()
 			guard let data = image.data ?? resolved?.data,
 				image.data == nil || imageBudget.include(data),
