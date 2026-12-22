@@ -7,6 +7,7 @@ nonisolated struct DocumentExporter: Sendable {
 	var separator = ThematicSeparator.none
 	var output = HTMLExportOutput.completeDocument
 	var style = DocumentStyle.ghostWriter
+	var epubStyle = DocumentStyle.standard
 	var imageChoice: LocalImageHandling?
 	var localImages: LocalImageHandling {
 		get { imageChoice ?? (output == .completeDocument ? .embed : .preserve) }
@@ -96,14 +97,21 @@ nonisolated struct DocumentExporter: Sendable {
 			markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
 				.replacingOccurrences(of: "\r", with: "\n")
 		}
-		if format == .pdf {
-			var document = MarkdownDocumentParser.parse(markdown)
-			var pdfTitle = title
+		if format == .pdf || format == .epub {
+			var document = AuthoredHTML.$resolvingResources.withValue(format == .epub) {
+				MarkdownDocumentParser.parse(markdown, preservingHTML: format == .epub)
+			}
+			var exportTitle = title
 			if usesSmartPunctuation {
 				document.blocks = try SmartPunctuation.blocks(document.blocks)
-				pdfTitle = SmartPunctuation.convert([.init(text: title)])[0]
+				exportTitle = SmartPunctuation.convert([.init(text: title)])[0]
 			}
-			return try TaggedPDFWriter.write(title: pdfTitle, document: document, resources: resources,
+			if format == .epub {
+				var selection = epubStyle
+				return try EPUBWriter.write(title: exportTitle, document: document, resources: resources,
+					language: DocumentLanguage.resolvedTag(language), style: selection.resolve())
+			}
+			return try TaggedPDFWriter.write(title: exportTitle, document: document, resources: resources,
 				documentLanguage: DocumentLanguage.resolvedTag(language), includesTableOfContents: includesTableOfContents)
 		}
 		if format == .word {

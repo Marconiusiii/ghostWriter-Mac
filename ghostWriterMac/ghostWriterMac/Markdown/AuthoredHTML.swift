@@ -273,6 +273,13 @@ extension AuthoredHTML {
 				if node.tag == "a", let project, let href = node.attributes["href"] {
 					node.attributes["href"] = project.link(href)
 				}
+				if xhtml, node.tag == "a", let href = node.attributes["href"] {
+					node.attributes["href"] = EPUBWriter.safeLinkHref(href)
+				}
+				if xhtml, node.tag == "img" {
+					guard node.attributes["src"] != nil else { return MarkdownRenderer.escape(node.attributes["alt"] ?? "") }
+					if node.attributes["alt"] == nil { node.attributes["alt"] = "" }
+				}
 				if node.tag == "img", let src = node.attributes["src"] {
 					if let resolved = imageSource(src) { node.attributes["src"] = resolved }
 					else {
@@ -295,7 +302,7 @@ extension AuthoredHTML {
 				return anchor + "<\(node.tag)\(attrs)>" + render(node.children) + "</\(node.tag)>"
 			}.joined()
 		}
-		return render(nodes(html, preservingLocal: project != nil))
+		return render(nodes(html, preservingLocal: xhtml || project != nil))
 	}
 }
 

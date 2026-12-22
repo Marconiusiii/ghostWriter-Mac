@@ -29,6 +29,9 @@ struct ExportSheet: View {
 			switch options.format {
 			case .markdown:
 				EmptyView()
+			case .epub:
+				EPUBExportOptions(style: $options.epubStyle, usesSmartPunctuation: $settings.usesSmartPunctuation,
+					reportError: reportError)
 			case .pdf:
 				PDFExportOptions(includesTableOfContents: $options.includesTableOfContents,
 					usesSmartPunctuation: $settings.usesSmartPunctuation)
@@ -108,7 +111,7 @@ struct ExportSheet: View {
 		var handled = Set<String>()
 		var offeredAccess = false
 		while true {
-			let project = [.html, .word, .pdf].contains(request.format) ? external.map {
+			let project = [.html, .word, .pdf, .epub].contains(request.format) ? external.map {
 				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
 			} : nil
 			let plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in

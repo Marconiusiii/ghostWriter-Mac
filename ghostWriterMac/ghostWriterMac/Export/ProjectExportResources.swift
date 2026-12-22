@@ -9,6 +9,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		"jpeg", "svg", "gif", "webp", "heic", "tif", "tiff", "wav", "mp3", "m4a", "mov", "mp4"
 	]
 	private let images: LocalImageHandling
+	private let epub: Bool
 	private let includeLinks: Bool
 	private let project: ProjectResourceResolver.Project?
 	private let directory: URL?
@@ -25,7 +26,8 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private let destination: URL
 
 	init(options: DocumentExporter, source: URL?, destination: URL, project: ProjectResourceResolver.Project?) {
-		images = options.format == .word || options.format == .pdf ? .embed : options.localImages
+		epub = options.format == .epub
+		images = options.format == .html ? options.localImages : .embed
 		includeLinks = options.includesLinkedFiles
 		if options.format == .pdf && options.includesTableOfContents { paginationImages = [:] }
 		self.project = project
@@ -108,7 +110,9 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 			}
 			if budget != nil || ExportImageResource.mediaType(for: ext) != nil {
 				if let receiveImage, let budget {
-					guard let image = ExportImageResource.readEmbeddedImage(file, budget: budget) else {
+					let resolved = epub ? ExportImageResource.readImage(file, budget: budget)
+						: ExportImageResource.readEmbeddedImage(file, budget: budget)
+					guard let image = resolved else {
 						throw ProjectResourceResolver.Failure.unavailable
 					}
 					receiveImage(image)

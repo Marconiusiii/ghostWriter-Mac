@@ -196,13 +196,31 @@ nonisolated struct ExportImage: Equatable, Sendable {
 }
 
 extension ExportDocument {
-	nonisolated var images: [ExportImage] {
+	nonisolated var images: [ExportImage] { imageReferences(preservingHTML: false) }
+
+	nonisolated func imageReferences(preservingHTML: Bool) -> [ExportImage] {
 		var result: [ExportImage] = []
+
+		// HTML fallback paragraphs can omit decorative-only figures. For XHTML
+		// exports, follow the authored elements that will actually be rendered.
+		func collect(html: String) {
+			func visit(_ nodes: [AuthoredHTML.Node]) {
+				for node in nodes {
+					if node.tag == "img", let source = node.attributes["src"] {
+						result.append(ExportImage(source: source, alternativeText: node.attributes["alt"],
+							title: node.attributes["title"]))
+					}
+					visit(node.children)
+				}
+			}
+			visit(AuthoredHTML.nodes(html, preservingLocal: true))
+		}
 
 		func collect(inline: [ExportInline]) {
 			for span in inline {
 				switch span {
-				case .html(_, let fallback): collect(inline: fallback)
+				case .html(let html, let fallback):
+					if preservingHTML { collect(html: html) } else { collect(inline: fallback) }
 				case .image(let image):
 					result.append(image)
 				case .emphasis(let children), .strong(let children),
@@ -218,7 +236,8 @@ extension ExportDocument {
 		func collect(blocks: [ExportBlock]) {
 			for block in blocks {
 				switch block {
-				case .html(_, let fallback): collect(blocks: fallback)
+				case .html(let html, let fallback):
+					if preservingHTML { collect(html: html) } else { collect(blocks: fallback) }
 				case .heading(_, let content), .paragraph(let content):
 					collect(inline: content)
 				case .list(let list):
