@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ViewCommands: Commands {
 	@Bindable var settings: AppSettings
+	@FocusedValue(\.presentationCommands) private var designer
 	let editors: EditorWindowManager
 	private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
 
@@ -21,11 +22,16 @@ struct ViewCommands: Commands {
 			}
 			.keyboardShortcut("/")
 			.disabled(unavailable || editors.renderActive)
-			Button("Read Status Bar") {
-				(NSApp.keyWindow?.windowController as? EditorWindowController)?.readStatusBar()
+			if let designer {
+				Button("Read Accessibility Status", action: designer.read)
+					.keyboardShortcut("/", modifiers: [.command, .option])
+			} else {
+				Button("Read Status Bar") {
+					(NSApp.keyWindow?.windowController as? EditorWindowController)?.readStatusBar()
+				}
+				.keyboardShortcut("/", modifiers: [.command, .option])
+				.disabled(unavailable || editors.renderActive)
 			}
-			.keyboardShortcut("/", modifiers: [.command, .option])
-			.disabled(unavailable || editors.renderActive)
 			Divider()
 			Button("Document Outline") { editors.insertion?.showOutline() }
 				.keyboardShortcut("o", modifiers: [.command, .shift])

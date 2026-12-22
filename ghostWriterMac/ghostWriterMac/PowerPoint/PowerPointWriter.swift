@@ -13,8 +13,6 @@ import CoreText
 
 nonisolated enum PowerPointWriter {
 	private static let xmlHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
-	private static let slideWidth = 12_192_000
-	private static let slideHeight = 6_858_000
 	private static let notesWidth = 6_858_000
 	private static let notesHeight = 9_144_000
 
@@ -69,6 +67,22 @@ nonisolated enum PowerPointWriter {
 		var alignment: String? = nil
 		var spacingAfter = 700
 		var linkColor = "hlink"
+		var role = PresentationText.body
+		var italic = false
+		var linePercent = 100
+
+		func styled(_ style: PresentationStyle, as role: PresentationText) -> Paragraph {
+			let type = style[role]
+			var result = self
+			result.role = role
+			result.fontSize = type.size * 100
+			result.bold = bold || type.bold
+			result.italic = type.italic
+			result.alignment = type.alignment.xml
+			result.linePercent = type.linePercent
+			result.spacingAfter = spacingAfter == 0 ? 0 : style.layout.gap * 100
+			return result
+		}
 
 		var markerIsNone: Bool {
 			if case .none = marker { return true }
@@ -113,22 +127,22 @@ nonisolated enum PowerPointWriter {
 
 	private final class FontMeasurements {
 		private struct Key: Hashable {
-			let family: PowerPointFont
+			let family: String
 			let size: Int
 			let bold: Bool
 			let italic: Bool
 		}
 
-		let family: PowerPointFont
+		let style: PresentationStyle
 		private var fonts: [Key: CTFont] = [:]
 
-		init(family: PowerPointFont) { self.family = family }
+		init(style: PresentationStyle) { self.style = style }
 
-		func font(size: Int, bold: Bool, italic: Bool, code: Bool) throws -> CTFont {
-			let key = Key(family: code ? .courierNew : family, size: size, bold: bold, italic: italic)
+		func font(size: Int, bold: Bool, italic: Bool, role: PresentationText) throws -> CTFont {
+			let key = Key(family: style[role].family, size: size, bold: bold, italic: italic)
 			if let cached = fonts[key] { return cached }
-			guard let font = key.family.resolvedFont(size: CGFloat(size) / 100, bold: bold, italic: italic) else {
-				throw PowerPointExportError.fontUnavailable(key.family.rawValue)
+			guard let font = PresentationType.font(key.family, size: CGFloat(size) / 100, bold: bold, italic: italic) else {
+				throw PowerPointExportError.fontUnavailable(key.family)
 			}
 			fonts[key] = font
 			return font
@@ -190,19 +204,18 @@ nonisolated enum PowerPointWriter {
 		}
 
 		func data(images: [String: PowerPointImageLoader.Image]) throws -> Data {
-			try write(deck: deck, theme: style.theme, font: style.font,
+			try write(deck: deck, style: style,
 				documentLanguage: language, resolvedImages: images)
 		}
 	}
 
 	private static func write(
 		deck: Deck,
-		theme: PowerPointTheme,
-		font: PowerPointFont,
+		style: PresentationStyle,
 		documentLanguage: String,
 		resolvedImages: [String: PowerPointImageLoader.Image]
 	) throws -> Data {
-		let measurements = FontMeasurements(family: font)
+		let measurements = FontMeasurements(style: style)
 		let allSlides = [Slide(
 			title: [.text(deck.title)],
 			content: deck.titleContent,
@@ -216,8 +229,7 @@ nonisolated enum PowerPointWriter {
 			title: deck.title,
 			slideCount: allSlides.count,
 			notesCount: noteSlideNumbers.count,
-			theme: theme,
-			font: font,
+			style: style,
 			language: documentLanguage
 		)
 		var mediaNumber = 1
@@ -235,19 +247,12 @@ nonisolated enum PowerPointWriter {
 			if images.count > 4 {
 				throw PowerPointExportError.tooManyImages(slide.title.plainText)
 			}
-			let content = slideContent(from: slide.content, language: documentLanguage)
+			let content = styledContent(slide.content, language: documentLanguage, style: style, subtitle: isTitleSlide)
 			let hasTables = content.contains { if case .table = $0 { return true }; return false }
 			let paragraphs = content.flatMap { item -> [Paragraph] in
 				if case .text(let paragraphs) = item { return paragraphs }
 				return []
 			}
-			try validateFit(
-				title: slide.title.plainText,
-				paragraphs: hasTables ? [] : paragraphs,
-				imageCount: images.count,
-				isTitleSlide: isTitleSlide
-			)
-
 			let built = try slideXML(
 				slide: slide,
 				paragraphs: paragraphs,
@@ -272,7 +277,7 @@ nonisolated enum PowerPointWriter {
 					target: "../notesSlides/notesSlide\(number).xml"
 				))
 				entries["ppt/notesSlides/notesSlide\(number).xml"] = data(
-					notesSlideXML(blocks: slide.notes, language: documentLanguage)
+					try notesSlideXML(blocks: slide.notes, language: documentLanguage, measurements: measurements)
 				)
 				entries["ppt/notesSlides/_rels/notesSlide\(number).xml.rels"] = data(
 					relationshipsXML([
@@ -368,6 +373,21 @@ nonisolated enum PowerPointWriter {
 	}
 
 	/// Keep tables as objects in the block stream. Notes still use paragraphs().
+	private static func styledContent(_ blocks: [ExportBlock], language: String, style: PresentationStyle,
+		subtitle: Bool) -> [SlideContent] {
+		slideContent(from: blocks, language: language).map { item in
+			guard case .text(let paragraphs) = item else { return item }
+			return .text(paragraphs.map { source in
+				var paragraph = source.styled(style, as: source.code ? .code : .body)
+				if source.code { paragraph.color = "accent6" }
+				else if source.color == "accent1" {
+					paragraph.fontSize += source.fontSize - 2400
+				} else if subtitle { paragraph.color = "dk2" }
+				return paragraph
+			})
+		}
+	}
+
 	private static func slideContent(from blocks: [ExportBlock], language: String, level: Int = 0) -> [SlideContent] {
 		var result: [SlideContent] = []
 		var pendingParagraphs: [Paragraph] = []
@@ -622,27 +642,6 @@ nonisolated enum PowerPointWriter {
 		}
 	}
 
-	private static func validateFit(
-		title: String,
-		paragraphs: [Paragraph],
-		imageCount: Int,
-		isTitleSlide: Bool
-	) throws {
-		if title.count > (isTitleSlide ? 70 : 82) {
-			throw PowerPointExportError.slideTooFull(title)
-		}
-		let charactersPerLine = imageCount > 0 ? 42 : 78
-		let estimatedLines = paragraphs.reduce(0) { total, paragraph in
-			let count = max(1, paragraph.runs.reduce(0) { $0 + $1.text.count })
-			let lines = max(1, Int(ceil(Double(count) / Double(max(1, charactersPerLine - paragraph.level * 4)))))
-			return total + lines + (paragraph.fontSize >= 2800 ? 1 : 0)
-		}
-		let maximum = isTitleSlide ? 7 : (imageCount > 0 ? 12 : 16)
-		if estimatedLines > maximum {
-			throw PowerPointExportError.slideTooFull(title)
-		}
-	}
-
 	// MARK: - Slides
 
 	private static func slideXML(
@@ -656,23 +655,12 @@ nonisolated enum PowerPointWriter {
 		context: inout SlideContext
 	) throws -> String {
 		let paragraphs = try spacedLists(paragraphs, measurements: context.measurements)
-		let titlePosition = isTitleSlide && (!images.isEmpty || tableContent != nil)
-			? (x: 548_640, y: 274_320, width: 11_094_720, height: 1_350_000)
-			: isTitleSlide
-			? (x: 914_400, y: 1_200_000, width: 10_363_200, height: 1_400_000)
-			: (x: 548_640, y: 274_320, width: 11_094_720, height: 822_960)
 		let hasText = !paragraphs.isEmpty || tableContent != nil
 		let hasImages = !images.isEmpty
-		let bodyPosition: (x: Int, y: Int, width: Int, height: Int)
-		if isTitleSlide && (hasImages || tableContent != nil) {
-			bodyPosition = (731_520, 1_900_000, hasImages ? 5_760_000 : 10_728_000, 4_300_000)
-		} else if isTitleSlide {
-			bodyPosition = (1_371_600, 2_800_000, 9_448_800, 1_400_000)
-		} else if hasImages && hasText {
-			bodyPosition = (731_520, 1_371_600, 5_760_000, 4_800_000)
-		} else {
-			bodyPosition = (731_520, 1_371_600, 10_728_000, 4_900_000)
-		}
+		let layout = context.measurements.style.layout
+		let frames = context.measurements.style.frames(title: isTitleSlide, images: hasImages, text: hasText, table: tableContent != nil)
+		let titlePosition = frames.heading
+		let bodyPosition = frames.body
 
 		var shapes = try titleShapeXML(
 			content: slide.title,
@@ -711,13 +699,7 @@ nonisolated enum PowerPointWriter {
 					mediaNumber: mediaNumber
 				)
 				mediaNumber += 1
-				let frame = imageFrame(
-					index: index,
-					count: images.count,
-					hasText: hasText,
-					isTitleSlide: isTitleSlide,
-					ratio: added.ratio
-				)
+				let frame = layout.picture(in: frames.pictures, index: index, count: images.count, ratio: added.ratio)
 				shapes += pictureXML(
 					image: image.image,
 					relationshipID: added.id,
@@ -732,6 +714,11 @@ nonisolated enum PowerPointWriter {
 		"""
 	}
 
+	private static func titleParagraph(_ content: [ExportInline], _ title: Bool, _ style: PresentationStyle) -> Paragraph {
+		Paragraph(runs: textRuns(content), color: title ? "accent3" : "accent4", spacingAfter: 0)
+			.styled(style, as: title ? .title : .heading)
+	}
+
 	private static func titleShapeXML(
 		content: [ExportInline],
 		position: (x: Int, y: Int, width: Int, height: Int),
@@ -739,13 +726,7 @@ nonisolated enum PowerPointWriter {
 		language: String,
 		context: inout SlideContext
 	) throws -> String {
-		let paragraph = Paragraph(
-			runs: textRuns(content),
-			fontSize: isTitleSlide ? 5400 : 4000,
-			color: "accent1",
-			bold: true,
-			spacingAfter: 0
-		)
+		let paragraph = titleParagraph(content, isTitleSlide, context.measurements.style)
 		guard try measuredHeight(paragraph, width: position.width,
 			title: content.plainText, measurements: context.measurements) <= position.height else {
 			throw PowerPointExportError.slideTooFull(content.plainText)
@@ -773,8 +754,7 @@ nonisolated enum PowerPointWriter {
 		context: inout SlideContext
 	) -> String {
 		let paragraphXML = paragraphs.map {
-			drawingParagraphXML($0, language: language,
-				fontReference: placeholderIndex == 0 ? "+mj-lt" : "+mn-lt", context: &context)
+			drawingParagraphXML($0, language: language, context: &context)
 		}.joined()
 		let placeholderIndexXML = placeholderIndex == 0 ? "" : " idx=\"\(placeholderIndex)\""
 		let placeholder = includePlaceholder ? "<p:ph type=\"\(placeholderType)\"\(placeholderIndexXML)/>" : ""
@@ -786,9 +766,13 @@ nonisolated enum PowerPointWriter {
 	private static func drawingParagraphXML(
 		_ paragraph: Paragraph,
 		language: String,
-		fontReference: String = "+mn-lt",
 		context: inout SlideContext
 	) -> String {
+		let style = context.measurements.style
+		let family = style[paragraph.role].family
+		let reference = paragraph.role == .heading || paragraph.role == .title ? "+mj-lt" : "+mn-lt"
+		let base = reference == "+mj-lt" ? style[.heading].family : style[.body].family
+		let fontReference = base == family ? reference : xmlAttribute(family)
 		let marker: String
 		switch paragraph.marker {
 		case .none: marker = "<a:buNone/>"
@@ -804,18 +788,20 @@ nonisolated enum PowerPointWriter {
 		let margin = listTextInset(paragraph)
 		let indent = paragraph.markerIsNone ? 0 : -paragraph.listHangingIndent
 		let alignment = paragraph.alignment.map { " algn=\"\($0)\"" } ?? ""
-		let properties = "<a:pPr lvl=\"\(min(paragraph.level, 8))\" marL=\"\(margin)\" indent=\"\(indent)\" latinLnBrk=\"0\"\(alignment)><a:spcAft><a:spcPts val=\"\(paragraph.spacingAfter)\"/></a:spcAft>\(marker)</a:pPr>"
+		let properties = "<a:pPr lvl=\"\(min(paragraph.level, 8))\" marL=\"\(margin)\" indent=\"\(indent)\" latinLnBrk=\"0\"\(alignment)><a:lnSpc><a:spcPct val=\"\(paragraph.linePercent * 1000)\"/></a:lnSpc><a:spcAft><a:spcPts val=\"\(paragraph.spacingAfter)\"/></a:spcAft>\(marker)</a:pPr>"
 		let ordinaryTypeface = "<a:latin typeface=\"\(fontReference)\"/>"
 			+ "<a:ea typeface=\"\(fontReference.replacingOccurrences(of: "-lt", with: "-ea"))\"/>"
 			+ "<a:cs typeface=\"\(fontReference.replacingOccurrences(of: "-lt", with: "-cs"))\"/>"
 		let runs = paragraph.runs.map { run -> String in
 			var attributes = "lang=\"\(xmlAttribute(language))\" sz=\"\(paragraph.fontSize)\""
-			if run.bold || paragraph.bold { attributes += " b=\"1\"" }
-			if run.italic { attributes += " i=\"1\"" }
+			attributes += " b=\"\(run.bold || paragraph.bold ? 1 : 0)\""
+			if run.italic || paragraph.italic { attributes += " i=\"1\"" }
 			if run.underline || run.hyperlink != nil { attributes += " u=\"sng\"" }
 			if run.strikethrough { attributes += " strike=\"sngStrike\"" }
 			let typeface = run.code || paragraph.code
-				? "<a:latin typeface=\"Courier New\"/>" : ordinaryTypeface
+				? "<a:latin typeface=\"\(xmlAttribute(style[.code].family))\"/>" : ordinaryTypeface
+			let background = paragraph.code
+				? "<a:highlight><a:srgbClr val=\"\(style[color: .codeBackground])\"/></a:highlight>" : ""
 			let color = run.hyperlink == nil ? paragraph.color : paragraph.linkColor
 			let hyperlinkXML: String
 			if let rawTarget = run.hyperlink, let target = MarkdownRenderer.safeLinkDestination(rawTarget) {
@@ -823,7 +809,7 @@ nonisolated enum PowerPointWriter {
 			} else {
 				hyperlinkXML = ""
 			}
-			return "<a:r><a:rPr \(attributes)><a:solidFill><a:schemeClr val=\"\(color)\"/></a:solidFill>\(typeface)\(hyperlinkXML)</a:rPr><a:t>\(xmlText(run.text))</a:t></a:r>"
+			return "<a:r><a:rPr \(attributes)><a:solidFill><a:schemeClr val=\"\(color)\"/></a:solidFill>\(background)\(typeface)\(hyperlinkXML)</a:rPr><a:t>\(xmlText(run.text))</a:t></a:r>"
 		}.joined()
 		return "<a:p>\(properties)\(runs)<a:endParaRPr lang=\"\(xmlAttribute(language))\" sz=\"\(paragraph.fontSize)\"><a:solidFill><a:schemeClr val=\"\(paragraph.color)\"/></a:solidFill><a:latin typeface=\"\(fontReference)\"/></a:endParaRPr></a:p>"
 	}
@@ -848,7 +834,7 @@ nonisolated enum PowerPointWriter {
 		guard content.count < 97 else { throw PowerPointExportError.slideTooFull(title) }
 		for (index, item) in content.enumerated() {
 			let shapeID = index + 3
-			if index > 0 { y += 152_400 }
+			if index > 0 { y += context.measurements.style.layout.gap * 2 * 12_700 }
 			let height: Int
 			switch item {
 			case .text(var paragraphs):
@@ -910,20 +896,13 @@ nonisolated enum PowerPointWriter {
 				return paragraph
 			}
 			var widest: Double = 0
-			// Leave room for emphasis and inline code at the beginning of any
-			// item without moving the text start between items in this list.
-			for code in [false, true] {
-				for bold in [false, true] {
-					for italic in [false, true] {
-						let font = try measurements.font(size: paragraph.fontSize,
-							bold: bold, italic: italic, code: code)
-						for marker in markers.labels {
-							let string = NSAttributedString(string: marker,
-								attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
-							widest = max(widest, CTLineGetTypographicBounds(CTLineCreateWithAttributedString(string), nil, nil, nil))
-						}
-					}
-				}
+			// Size the marker using the selected list font.
+			let font = try measurements.font(size: paragraph.fontSize, bold: paragraph.bold,
+				italic: paragraph.italic, role: paragraph.role)
+			for marker in markers.labels {
+				let string = NSAttributedString(string: marker,
+					attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+				widest = max(widest, CTLineGetTypographicBounds(CTLineCreateWithAttributedString(string), nil, nil, nil))
 			}
 			let gap = max(6, Double(paragraph.fontSize) / 200)
 			paragraph.listHangingIndent = Int(ceil((widest + gap) * 12_700))
@@ -946,7 +925,8 @@ nonisolated enum PowerPointWriter {
 		let result = NSMutableAttributedString(string: "")
 		for run in paragraph.runs {
 			let font = try measurements.font(size: paragraph.fontSize,
-				bold: run.bold || paragraph.bold, italic: run.italic, code: run.code || paragraph.code)
+				bold: run.bold || paragraph.bold, italic: run.italic || paragraph.italic,
+				role: run.code ? .code : paragraph.role)
 			result.append(NSAttributedString(string: run.text,
 				attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
 		}
@@ -965,14 +945,14 @@ nonisolated enum PowerPointWriter {
 		let size = CTFramesetterSuggestFrameSizeWithConstraints(framesetter,
 			CFRange(location: 0, length: 0), nil, CGSize(width: available, height: 10_000), &fitted)
 		guard fitted.length == attributed.length else { throw PowerPointExportError.slideTooFull(title) }
-		let height = max(CGFloat(paragraph.fontSize) / 100 * 1.25, ceil(size.height * 1.2))
+		let height = max(CGFloat(paragraph.fontSize) / 100 * 1.25, ceil(size.height * 1.2)) * CGFloat(paragraph.linePercent) / 100
 			+ CGFloat(paragraph.spacingAfter) / 100 + 4
 		return Int(ceil(height * 12_700))
 	}
 
 	private static func layoutTable(_ table: ExportTable, width: Int, title: String, measurements: FontMeasurements) throws -> TableLayout {
 		let columns = table.columnCount
-		let minimumWidth = 1_143_000 // 90 points at a fixed 22-point cell font.
+		let minimumWidth = max(72, measurements.style[.table].size * 3 + 24) * 12_700
 		let rows = (table.headers.isEmpty ? [] : [table.headers]) + table.rows
 		guard columns > 0, columns <= width / minimumWidth, !rows.isEmpty, rows.count <= 40 else {
 			throw PowerPointExportError.slideTooFull(title)
@@ -981,16 +961,20 @@ nonisolated enum PowerPointWriter {
 			(0..<columns).map { column in
 				let isHeader = !table.headers.isEmpty && rowIndex == 0
 				var paragraph = Paragraph(runs: textRuns(column < row.count ? row[column] : []),
-					fontSize: 2200, bold: isHeader)
+					bold: isHeader).styled(measurements.style, as: .table)
 				switch table.alignment(forColumn: column) {
-				case .natural, .leading: paragraph.alignment = "l"
+				case .natural: break
+				case .leading: paragraph.alignment = "l"
 				case .center: paragraph.alignment = "ctr"
 				case .trailing: paragraph.alignment = "r"
 				}
 				paragraph.spacingAfter = 0
 				// Header links use the same tested high-contrast text pairing;
 				// the underline still identifies the hyperlink.
-				if isHeader { paragraph.linkColor = "dk1" }
+				if isHeader {
+					paragraph.linkColor = "accent5"
+					paragraph.color = "accent5"
+				}
 				return paragraph
 			}
 		}
@@ -1054,52 +1038,15 @@ nonisolated enum PowerPointWriter {
 		"""
 	}
 
-	private static func imageFrame(
-		index: Int,
-		count: Int,
-		hasText: Bool,
-		isTitleSlide: Bool,
-		ratio: Double
-	) -> (x: Int, y: Int, width: Int, height: Int) {
-		let area = isTitleSlide
-			? (x: hasText ? 6_850_000 : 900_000, y: 1_900_000,
-				width: hasText ? 4_800_000 : 10_400_000, height: 4_300_000)
-			: hasText
-			? (x: 6_850_000, y: 1_350_000, width: 4_800_000, height: 4_900_000)
-			: (x: 900_000, y: 1_300_000, width: 10_400_000, height: 5_000_000)
-		let columns = count == 1 ? 1 : 2
-		let rows = Int(ceil(Double(count) / Double(columns)))
-		let gap = 180_000
-		let cellWidth = (area.width - (columns - 1) * gap) / columns
-		let cellHeight = (area.height - (rows - 1) * gap) / rows
-		let column = index % columns
-		let row = index / columns
-		let cellX = area.x + column * (cellWidth + gap)
-		let cellY = area.y + row * (cellHeight + gap)
-		let cellRatio = Double(cellWidth) / Double(cellHeight)
-		let width: Int
-		let height: Int
-		if ratio > cellRatio {
-			width = cellWidth
-			height = max(1, Int(Double(width) / ratio))
-		} else {
-			height = cellHeight
-			width = max(1, Int(Double(height) * ratio))
-		}
-		return (
-			cellX + (cellWidth - width) / 2,
-			cellY + (cellHeight - height) / 2,
-			width,
-			height
-		)
-	}
-
 	// MARK: - Notes
 
-	private static func notesSlideXML(blocks: [ExportBlock], language: String) -> String {
-		let notes = paragraphs(from: blocks, language: language).map { paragraph in
-			let text = paragraph.runs.map(\.text).joined()
-			return "<a:p><a:r><a:rPr lang=\"\(xmlAttribute(language))\" sz=\"1200\"><a:latin typeface=\"+mn-lt\"/></a:rPr><a:t>\(xmlText(text))</a:t></a:r><a:endParaRPr lang=\"\(xmlAttribute(language))\" sz=\"1200\"/></a:p>"
+	private static func notesSlideXML(blocks: [ExportBlock], language: String, measurements: FontMeasurements) throws -> String {
+		var context = SlideContext(measurements: measurements)
+		let notes = try paragraphs(from: blocks, language: language).map { paragraph in
+			var value = Paragraph(runs: [TextRun(text: paragraph.runs.map(\.text).joined())], spacingAfter: 0)
+			value = value.styled(measurements.style, as: .notes)
+			_ = try attributedText(value, measurements: measurements)
+			return drawingParagraphXML(value, language: language, context: &context)
 		}.joined()
 		let slideImage = notesPlaceholderXML(id: 2, name: "Slide image", type: "sldImg", index: 2)
 		let notesBody = """
@@ -1117,8 +1064,7 @@ nonisolated enum PowerPointWriter {
 		title: String,
 		slideCount: Int,
 		notesCount: Int,
-		theme: PowerPointTheme,
-		font: PowerPointFont,
+		style: PresentationStyle,
 		language: String
 	) -> [String: Data] {
 		let hasNotes = notesCount > 0
@@ -1130,6 +1076,7 @@ nonisolated enum PowerPointWriter {
 				notesCount: notesCount
 			)),
 			"ppt/presentation.xml": data(presentationXML(
+				layout: style.layout,
 				slideCount: slideCount,
 				hasNotes: hasNotes
 			)),
@@ -1140,17 +1087,17 @@ nonisolated enum PowerPointWriter {
 			"ppt/presProps.xml": data(presentationPropertiesXML),
 			"ppt/viewProps.xml": data(viewPropertiesXML),
 			"ppt/tableStyles.xml": data(tableStylesXML),
-			"ppt/theme/theme1.xml": data(themeXML(theme, font: font)),
-			"ppt/slideMasters/slideMaster1.xml": data(slideMasterXML),
+			"ppt/theme/theme1.xml": data(themeXML(style)),
+			"ppt/slideMasters/slideMaster1.xml": data(slideMasterXML(style)),
 			"ppt/slideMasters/_rels/slideMaster1.xml.rels": data(slideMasterRelationshipsXML),
-			"ppt/slideLayouts/slideLayout1.xml": data(slideLayoutXML(isTitle: true)),
-			"ppt/slideLayouts/slideLayout2.xml": data(slideLayoutXML(isTitle: false)),
+			"ppt/slideLayouts/slideLayout1.xml": data(slideLayoutXML(style: style, isTitle: true)),
+			"ppt/slideLayouts/slideLayout2.xml": data(slideLayoutXML(style: style, isTitle: false)),
 			"ppt/slideLayouts/_rels/slideLayout1.xml.rels": data(slideLayoutRelationshipsXML),
 			"ppt/slideLayouts/_rels/slideLayout2.xml.rels": data(slideLayoutRelationshipsXML)
 		]
 		if hasNotes {
 			entries["ppt/notesMasters/notesMaster1.xml"] = data(
-				notesMasterXML(language: language)
+				notesMasterXML(language: language, style: style)
 			)
 			entries["ppt/notesMasters/_rels/notesMaster1.xml.rels"] = data(
 				notesMasterRelationshipsXML
@@ -1159,7 +1106,7 @@ nonisolated enum PowerPointWriter {
 		return entries
 	}
 
-	private static func presentationXML(slideCount: Int, hasNotes: Bool) -> String {
+	private static func presentationXML(layout: PresentationLayout, slideCount: Int, hasNotes: Bool) -> String {
 		let slides = (1...slideCount).map { number in
 			"<p:sldId id=\"\(255 + number)\" r:id=\"rId\(number + 1)\"/>"
 		}.joined()
@@ -1167,7 +1114,7 @@ nonisolated enum PowerPointWriter {
 			? "<p:notesMasterIdLst><p:notesMasterId r:id=\"rId\(slideCount + 2)\"/></p:notesMasterIdLst>"
 			: ""
 		return xmlHeader + """
-		<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>\(slides)</p:sldIdLst>\(notesMaster)<p:sldSz cx="\(slideWidth)" cy="\(slideHeight)"/><p:notesSz cx="\(notesWidth)" cy="\(notesHeight)"/>\(defaultTextStyleXML)</p:presentation>
+		<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>\(slides)</p:sldIdLst>\(notesMaster)<p:sldSz cx="\(layout.width)" cy="\(layout.height)"/><p:notesSz cx="\(notesWidth)" cy="\(notesHeight)"/>\(defaultTextStyleXML)</p:presentation>
 		"""
 	}
 
@@ -1198,9 +1145,9 @@ nonisolated enum PowerPointWriter {
 		return relationshipsXML(relationships)
 	}
 
-	private static var slideMasterXML: String {
+	private static func slideMasterXML(_ style: PresentationStyle) -> String {
 		xmlHeader + """
-		<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="ghostWriter"><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>\(groupShapeRoot)</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/><p:sldLayoutId id="2147483650" r:id="rId2"/></p:sldLayoutIdLst><p:hf hdr="0" ftr="0" dt="0" sldNum="0"/><p:txStyles><p:titleStyle>\(textStyleLevels(fontSize: 4000, color: "accent1", bold: true, heading: true))</p:titleStyle><p:bodyStyle>\(textStyleLevels(fontSize: 2400, color: "tx1", bulletIndent: true))</p:bodyStyle><p:otherStyle><a:defPPr><a:defRPr lang="en-US" sz="2400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:defPPr>\(textStyleLevels(fontSize: 2400, color: "tx1"))</p:otherStyle></p:txStyles></p:sldMaster>
+		<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="ghostWriter"><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>\(groupShapeRoot)</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/><p:sldLayoutId id="2147483650" r:id="rId2"/></p:sldLayoutIdLst><p:hf hdr="0" ftr="0" dt="0" sldNum="0"/><p:txStyles><p:titleStyle>\(textStyleLevels(fontSize: style[.heading].size * 100, color: "accent4", bold: style[.heading].bold, heading: true))</p:titleStyle><p:bodyStyle>\(textStyleLevels(fontSize: style[.body].size * 100, color: "tx1", bulletIndent: true))</p:bodyStyle><p:otherStyle><a:defPPr><a:defRPr lang="en-US" sz="2400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:defPPr>\(textStyleLevels(fontSize: style[.body].size * 100, color: "tx1"))</p:otherStyle></p:txStyles></p:sldMaster>
 		"""
 	}
 
@@ -1210,7 +1157,8 @@ nonisolated enum PowerPointWriter {
 		Relationship(id: "rId3", type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme", target: "../theme/theme1.xml")
 	])
 
-	private static func slideLayoutXML(isTitle: Bool) -> String {
+	private static func slideLayoutXML(style: PresentationStyle, isTitle: Bool) -> String {
+		let frames = style.frames(title: isTitle, images: false, text: true, table: false)
 		let layoutType = isTitle ? "title" : "obj"
 		let name = isTitle ? "Title Slide" : "Title and Content"
 		let titlePlaceholder = layoutPlaceholderXML(
@@ -1218,18 +1166,14 @@ nonisolated enum PowerPointWriter {
 			name: isTitle ? "Title" : "Slide title",
 			type: isTitle ? "ctrTitle" : "title",
 			index: 0,
-			position: isTitle
-				? (914_400, 1_200_000, 10_363_200, 1_400_000)
-				: (548_640, 274_320, 11_094_720, 822_960)
+			position: frames.heading
 		)
 		let bodyPlaceholder = layoutPlaceholderXML(
 			id: 3,
 			name: isTitle ? "Subtitle" : "Content",
 			type: isTitle ? "subTitle" : "body",
 			index: 1,
-			position: isTitle
-				? (1_371_600, 2_800_000, 9_448_800, 1_400_000)
-				: (731_520, 1_371_600, 10_728_000, 4_900_000)
+			position: frames.body
 		)
 		return xmlHeader + """
 		<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="\(layoutType)" preserve="1"><p:cSld name="\(name)"><p:spTree>\(groupShapeRoot)\(titlePlaceholder)\(bodyPlaceholder)</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>
@@ -1253,7 +1197,7 @@ nonisolated enum PowerPointWriter {
 		Relationship(id: "rId1", type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster", target: "../slideMasters/slideMaster1.xml")
 	])
 
-	private static func notesMasterXML(language: String) -> String {
+	private static func notesMasterXML(language: String, style: PresentationStyle) -> String {
 		let placeholders = [
 			notesMasterPlaceholderXML(id: 2, name: "Header", type: "hdr", index: 0, x: 685_800, y: 440_000, width: 2_700_000, height: 300_000, language: language),
 			notesMasterPlaceholderXML(id: 3, name: "Date", type: "dt", index: 1, x: 3_450_000, y: 440_000, width: 2_700_000, height: 300_000, language: language),
@@ -1263,7 +1207,7 @@ nonisolated enum PowerPointWriter {
 			notesMasterPlaceholderXML(id: 7, name: "Slide number", type: "sldNum", index: 5, x: 3_450_000, y: 8_450_000, width: 2_700_000, height: 300_000, language: language)
 		].joined()
 		return xmlHeader + """
-		<p:notesMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>\(groupShapeRoot)\(placeholders)</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:hf hdr="0" ftr="0" dt="0" sldNum="0"/><p:notesStyle>\(textStyleLevels(fontSize: 1200, color: "tx1", bulletIndent: true, language: language))</p:notesStyle></p:notesMaster>
+		<p:notesMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>\(groupShapeRoot)\(placeholders)</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:hf hdr="0" ftr="0" dt="0" sldNum="0"/><p:notesStyle>\(textStyleLevels(fontSize: style[.notes].size * 100, color: "tx1", bulletIndent: true, language: language))</p:notesStyle></p:notesMaster>
 		"""
 	}
 
@@ -1315,10 +1259,10 @@ nonisolated enum PowerPointWriter {
 		"<p:sp><p:nvSpPr><p:cNvPr id=\"\(id)\" name=\"\(xmlAttribute(name))\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"\(type)\" idx=\"\(index)\"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"\(x)\" y=\"\(y)\"/><a:ext cx=\"\(width)\" cy=\"\(height)\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"\(xmlAttribute(language))\"/></a:p></p:txBody></p:sp>"
 	}
 
-	private static func themeXML(_ theme: PowerPointTheme, font: PowerPointFont) -> String {
-		let palette = theme.palette
+	private static func themeXML(_ style: PresentationStyle) -> String {
+		let theme = style.theme
 		return xmlHeader + """
-		<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ghostWriter \(xmlAttribute(theme.label))"><a:themeElements><a:clrScheme name="ghostWriter \(xmlAttribute(theme.label))"><a:dk1><a:srgbClr val="\(palette.text)"/></a:dk1><a:lt1><a:srgbClr val="\(palette.background)"/></a:lt1><a:dk2><a:srgbClr val="\(palette.secondaryText)"/></a:dk2><a:lt2><a:srgbClr val="\(palette.accentSoft)"/></a:lt2><a:accent1><a:srgbClr val="\(palette.accent)"/></a:accent1><a:accent2><a:srgbClr val="\(palette.border)"/></a:accent2><a:accent3><a:srgbClr val="\(palette.link)"/></a:accent3><a:accent4><a:srgbClr val="\(palette.secondaryText)"/></a:accent4><a:accent5><a:srgbClr val="\(palette.accent)"/></a:accent5><a:accent6><a:srgbClr val="\(palette.border)"/></a:accent6><a:hlink><a:srgbClr val="\(palette.link)"/></a:hlink><a:folHlink><a:srgbClr val="\(palette.link)"/></a:folHlink></a:clrScheme><a:fontScheme name="ghostWriter"><a:majorFont><a:latin typeface="\(xmlAttribute(font.rawValue))"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="\(xmlAttribute(font.rawValue))"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="ghostWriter"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln><a:ln w="38100"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>
+		<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ghostWriter \(xmlAttribute(theme.label))"><a:themeElements><a:clrScheme name="ghostWriter \(xmlAttribute(theme.label))"><a:dk1><a:srgbClr val="\(style[color: .body])"/></a:dk1><a:lt1><a:srgbClr val="\(style[color: .background])"/></a:lt1><a:dk2><a:srgbClr val="\(style[color: .secondary])"/></a:dk2><a:lt2><a:srgbClr val="\(style[color: .headerBackground])"/></a:lt2><a:accent1><a:srgbClr val="\(style[color: .accent])"/></a:accent1><a:accent2><a:srgbClr val="\(style[color: .border])"/></a:accent2><a:accent3><a:srgbClr val="\(style[color: .title])"/></a:accent3><a:accent4><a:srgbClr val="\(style[color: .heading])"/></a:accent4><a:accent5><a:srgbClr val="\(style[color: .header])"/></a:accent5><a:accent6><a:srgbClr val="\(style[color: .code])"/></a:accent6><a:hlink><a:srgbClr val="\(style[color: .link])"/></a:hlink><a:folHlink><a:srgbClr val="\(style[color: .link])"/></a:folHlink></a:clrScheme><a:fontScheme name="ghostWriter"><a:majorFont><a:latin typeface="\(xmlAttribute(style[.heading].family))"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="\(xmlAttribute(style[.body].family))"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="ghostWriter"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln><a:ln w="38100"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>
 		"""
 	}
 
@@ -1421,5 +1365,76 @@ nonisolated enum PowerPointExportError: LocalizedError, Equatable, Sendable {
 		case .tooManyImages(let title):
 			return String(localized: "The slide “\(title)” contains more than four images. Add another level 2 heading.")
 		}
+	}
+}
+
+extension PowerPointWriter {
+	// Preview examples use the same parser, list insets, font metrics, table
+	// widths and image frames as exported content. No ZIP or file is created.
+	nonisolated static func sample(_ sample: PresentationSample, style: PresentationStyle) -> PresentationPreviewPlan {
+		var plan = PresentationPreviewPlan()
+		let title = sample == .title
+		let frames = style.frames(title: title, images: sample == .image, text: true, table: sample == .table)
+		let measurements = FontMeasurements(style: style)
+		let document = MarkdownDocumentParser.parse(sample.markdown)
+		let content = styledContent(document.blocks, language: "en", style: style, subtitle: title)
+		func item(_ paragraph: Paragraph, frame: Frame, color: PresentationColor,
+			fill: PresentationColor? = nil, cell: Bool = false) -> PresentationPreviewPlan.Item {
+			var type = style[paragraph.role]
+			type.size = paragraph.fontSize / 100
+			type.bold = paragraph.bold
+			type.alignment = SlideAlignment.allCases.first { $0.xml == paragraph.alignment } ?? .left
+			let prefix = paragraph.markerIsNone ? "" : "• "
+			return .init(frame: frame, text: prefix + paragraph.runs.map(\.text).joined(),
+				type: type, color: color, fill: fill, cell: cell)
+		}
+		do {
+			let heading = titleParagraph([.text(sample.heading)], title, style)
+			plan.items.append(item(heading, frame: frames.heading, color: title ? .title : .heading))
+			if try measuredHeight(heading, width: frames.heading.width, title: sample.heading,
+				measurements: measurements) > frames.heading.height {
+				plan.issues.append("\(sample.rawValue), the title exceeds its available space.")
+			}
+			var y = frames.body.y
+			for part in content {
+				switch part {
+				case .text(let values):
+					for paragraph in try spacedLists(values, measurements: measurements) {
+						let inset = listTextInset(paragraph)
+						let height = try measuredHeight(paragraph, width: frames.body.width,
+							title: sample.heading, measurements: measurements)
+						let offset = paragraph.markerIsNone ? 0 : inset - paragraph.listHangingIndent
+						let color: PresentationColor = paragraph.code ? .code : paragraph.color == "accent1" ? .accent :
+							paragraph.runs.first?.hyperlink != nil ? .link : title ? .secondary : .body
+						plan.items.append(item(paragraph, frame: (frames.body.x + offset, y, frames.body.width - offset, height),
+							color: color, fill: paragraph.code ? .codeBackground : nil))
+						y += height
+					}
+				case .table(let table):
+					let grid = try layoutTable(table, width: frames.body.width, title: sample.heading, measurements: measurements)
+					for (row, cells) in grid.cells.enumerated() {
+						var x = frames.body.x
+						for (column, cell) in cells.enumerated() {
+							let header = grid.hasHeader && row == 0
+							plan.items.append(item(cell, frame: (x, y, grid.widths[column], grid.heights[row]),
+								color: header ? .header : .body, fill: header ? .headerBackground : .background, cell: true))
+							x += grid.widths[column]
+						}
+						y += grid.heights[row]
+					}
+				}
+			}
+			if y > frames.body.y + frames.body.height {
+				plan.issues.append("\(sample.rawValue), content extends below the slide margin.")
+			}
+			if sample == .image {
+				plan.picture = style.layout.picture(in: frames.pictures, index: 0, count: 1, ratio: 1)
+			}
+		} catch PowerPointExportError.slideTooFull {
+			plan.issues.append("\(sample.rawValue), content exceeds the available width.")
+		} catch {
+			plan.issues.append("\(sample.rawValue), \(error.localizedDescription)")
+		}
+		return plan
 	}
 }

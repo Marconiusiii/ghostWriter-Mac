@@ -67,6 +67,32 @@ enum PowerPointExportChecks {
 			try verify(xml("slides/slide5.xml").isEmpty)
 			try verify(xml("theme/theme1.xml").contains(theme.palette.background))
 		}
+		var custom = PresentationStyle()
+		custom.layout.size = .standard
+		custom[.heading].family = "Georgia"
+		custom[.body].family = "Verdana"
+		custom[.body].size = 20
+		custom[.body].linePercent = 125
+		custom[.body].alignment = .right
+		custom[.table].size = 16
+		custom[.notes].size = 15
+		custom[color: .header] = "232456"
+		custom[color: .codeBackground] = "FFEEAA"
+		request.presentationStyle = custom
+		let extended = text + "\n\n## Example\n\n~~~\nlet x = 1\n~~~"
+		let customPlan = try await request.preparePresentation(source: source, to: target, language: "en",
+			snapshot: Data(extended.utf8), title: "Travel", project: project)
+		let customParts = try WordPackage.entries(from: customPlan.data, withPrefix: "ppt/")
+		func part(_ name: String) -> String { String(decoding: customParts["ppt/" + name] ?? Data(), as: UTF8.self) }
+		try verify(part("presentation.xml").contains("cx=\"9144000\""))
+		let theme = part("theme/theme1.xml")
+		try verify(theme.contains("Georgia") && theme.contains("Verdana") && theme.contains("232456"))
+		let slide = part("slides/slide2.xml")
+		try verify(slide.contains("125000") && slide.contains("algn=\"r\"") && slide.contains("sz=\"2000\""))
+		try verify(part("slides/slide3.xml").contains("sz=\"1600\""))
+		try verify(part("notesSlides/notesSlide2.xml").contains("sz=\"1500\""))
+		try verify(part("slides/slide5.xml").contains("FFEEAA"))
+		request.presentationStyle = PresentationStyle()
 		let remote = "https://example.org/map.png"
 		let mock = try await PowerPointImageLoader.load(sources: [remote, "diagram.svg"], localImages: [
 			"diagram.svg": .init(data: Data("<svg/>".utf8), mediaType: "image/svg+xml")

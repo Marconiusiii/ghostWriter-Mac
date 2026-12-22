@@ -30,7 +30,7 @@ struct ExportSheet: View {
 			case .markdown:
 				EmptyView()
 			case .powerPoint:
-				PowerPointExportOptions(theme: $settings.presentationTheme)
+				PowerPointExportOptions(store: settings.presentationStyles)
 			case .epub:
 				EPUBExportOptions(style: $options.epubStyle, usesSmartPunctuation: $settings.usesSmartPunctuation,
 					reportError: reportError)
@@ -63,7 +63,7 @@ struct ExportSheet: View {
 	private func export() {
 		guard !exporting, let window = NSApp.keyWindow else { return }
 		var request = options
-		request.presentationStyle.theme = settings.presentationTheme
+		request.presentationStyle = settings.presentationStyles.selected.style
 		request.separator = settings.thematicSeparator
 		request.usesSmartPunctuation = settings.usesSmartPunctuation
 		let stylesheet = settings.wordStylesheet

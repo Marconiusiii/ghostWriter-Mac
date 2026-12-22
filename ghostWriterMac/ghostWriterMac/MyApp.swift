@@ -33,6 +33,13 @@ import SwiftUI
 		.windowResizability(.contentSize)
 		.commandsRemoved()
 
+		Window("PowerPoint Style Designer", id: PowerPointStyleDesigner.windowID) {
+			PowerPointStyleDesigner(store: delegate.editors.settings.presentationStyles)
+				.ghostTheme(delegate.editors.settings)
+		}
+		.windowResizability(.contentMinSize)
+		.defaultSize(width: GhostSize.referenceWidth, height: GhostSize.defaultHeight)
+
 		Settings {
 			SettingsView(store: delegate.editors.store).ghostTheme(delegate.editors.settings)
 		}

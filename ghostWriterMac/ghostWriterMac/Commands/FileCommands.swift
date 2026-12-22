@@ -30,6 +30,7 @@ extension DocumentCommands {
 
 struct FileCommands: DocumentCommands {
 	@Environment(\.openWindow) private var openWindow
+	@FocusedValue(\.presentationCommands) private var designer
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.movingDocument) private var movingDocument
@@ -87,8 +88,12 @@ struct FileCommands: DocumentCommands {
 			}
 			.keyboardShortcut("w", modifiers: [.command, .option])
 			Divider()
-			Button("Save") { if let active { editors.save(active) } }
-				.keyboardShortcut("s").disabled(active == nil)
+			if let designer {
+				Button("Save Style", action: designer.save).keyboardShortcut("s").disabled(!designer.canSave)
+			} else {
+				Button("Save") { if let active { editors.save(active) } }
+					.keyboardShortcut("s").disabled(active == nil)
+			}
 			Button("Save to Library...") {
 				if let active, active.libraryURL == nil { editors.saveToLibrary(active) }
 			}
