@@ -1,9 +1,11 @@
 import Foundation
 
 enum PresentationStyleChecks {
-	static func run(defaults: UserDefaults) throws {
+	static func run(root: URL, defaults: UserDefaults) async throws {
+		try DocumentStorage(root: root).prepare()
 		defaults.set(PowerPointTheme.midnight.rawValue, forKey: "presentationTheme")
 		let store = PresentationStyleStore(defaults: defaults)
+		await store.connect(to: root)
 		try verify(store.selected.style.theme == .midnight)
 		var style = store.selected.style
 		style[.body].family = "Georgia"
@@ -15,19 +17,22 @@ enum PresentationStyleChecks {
 		style[color: .link] = "#87bfff"
 		style.layout.size = .standard
 		try verify(style[color: .link] == "87BFFF")
-		try verify(!store.save(style, name: "  midnight "))
-		try verify(store.save(style, name: "Lectures"))
+		try verify(!store.validName("  midnight "))
+		let first = try await store.save(style, name: "Lectures")
 		let id = store.selectedID
 		try verify(!store.validName("LECTURES") && !store.validName(" "))
-		try verify(PresentationStyleStore(defaults: defaults).selected.style == style)
-		try verify(store.save(style, name: "Evening", replacing: id))
+		let reopened = PresentationStyleStore(defaults: defaults)
+		await reopened.connect(to: root)
+		try verify(reopened.selected.style == style)
+		let renamed = try await store.save(style, name: "Evening", replacing: first)
 		try verify(store.selectedID == id && store.selected.name == "Evening")
-		try verify(store.save(style, name: "Copy"))
+		let copy = try await store.save(style, name: "Copy")
 		try verify(store.custom.count == 2)
-		store.delete(store.selectedID)
-		store.delete(id)
+		try await store.delete(copy)
+		try await store.delete(renamed)
 		try verify(store.custom.isEmpty && store.selected.style.theme == .midnight)
-		try verify(PresentationStyleStore(defaults: defaults).custom.isEmpty)
+		await reopened.refresh()
+		try verify(reopened.custom.isEmpty)
 		try verify(PresentationColor.normalized("ZZAA00") == nil)
 		var palette = PresentationStyle()
 		palette[color: .code] = "123456"

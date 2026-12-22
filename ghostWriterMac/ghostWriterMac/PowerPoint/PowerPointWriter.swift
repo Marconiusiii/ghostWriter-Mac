@@ -127,7 +127,7 @@ nonisolated enum PowerPointWriter {
 
 	private final class FontMeasurements {
 		private struct Key: Hashable {
-			let family: String
+			let role: PresentationText
 			let size: Int
 			let bold: Bool
 			let italic: Bool
@@ -139,10 +139,14 @@ nonisolated enum PowerPointWriter {
 		init(style: PresentationStyle) { self.style = style }
 
 		func font(size: Int, bold: Bool, italic: Bool, role: PresentationText) throws -> CTFont {
-			let key = Key(family: style[role].family, size: size, bold: bold, italic: italic)
+			let key = Key(role: role, size: size, bold: bold, italic: italic)
 			if let cached = fonts[key] { return cached }
-			guard let font = PresentationType.font(key.family, size: CGFloat(size) / 100, bold: bold, italic: italic) else {
-				throw PowerPointExportError.fontUnavailable(key.family)
+			let type = style[role]
+			let fallback = type.fallback?.rawValue ?? (role == .code ? "Courier New" : "Arial")
+			let points = CGFloat(size) / 100
+			guard let font = PresentationType.font(type.family, size: points, bold: bold, italic: italic)
+				?? PresentationType.font(fallback, size: points, bold: bold, italic: italic) else {
+				throw PowerPointExportError.fontUnavailable(type.family)
 			}
 			fonts[key] = font
 			return font
@@ -204,7 +208,7 @@ nonisolated enum PowerPointWriter {
 		}
 
 		func data(images: [String: PowerPointImageLoader.Image]) throws -> Data {
-			try write(deck: deck, style: style,
+			try write(deck: deck, style: style.resolvedFonts(),
 				documentLanguage: language, resolvedImages: images)
 		}
 	}
@@ -798,8 +802,14 @@ nonisolated enum PowerPointWriter {
 			if run.italic || paragraph.italic { attributes += " i=\"1\"" }
 			if run.underline || run.hyperlink != nil { attributes += " u=\"sng\"" }
 			if run.strikethrough { attributes += " strike=\"sngStrike\"" }
-			let typeface = run.code || paragraph.code
-				? "<a:latin typeface=\"\(xmlAttribute(style[.code].family))\"/>" : ordinaryTypeface
+			// Markdown emphasis can require a face that the base family lacks.
+			// Use the exact same font selected when this run was measured.
+			let role: PresentationText = run.code ? .code : paragraph.role
+			let face = try? context.measurements.font(size: paragraph.fontSize,
+				bold: run.bold || paragraph.bold, italic: run.italic || paragraph.italic, role: role)
+			let effective = face.map { CTFontCopyFamilyName($0) as String } ?? style[role].family
+			let typeface = effective.caseInsensitiveCompare(family) == .orderedSame
+				? ordinaryTypeface : "<a:latin typeface=\"\(xmlAttribute(effective))\"/>"
 			let background = paragraph.code
 				? "<a:highlight><a:srgbClr val=\"\(style[color: .codeBackground])\"/></a:highlight>" : ""
 			let color = run.hyperlink == nil ? paragraph.color : paragraph.linkColor

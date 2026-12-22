@@ -1,0 +1,57 @@
+import SwiftUI
+
+struct PresentationStyleList: View {
+	typealias Entry = PresentationStyleFile
+	enum Action {
+		case edit, preview, duplicate, rename, delete
+	}
+	let store: PresentationStyleStore
+	@Binding var selection: String?
+	let perform: (Action, Entry) -> Void
+
+	private func open(_ entry: Entry) {
+		perform(entry.builtIn ? .preview : .edit, entry)
+	}
+
+	@ViewBuilder private func actions(_ entry: Entry) -> some View {
+		if !entry.builtIn { Button("Edit") { perform(.edit, entry) } }
+		Button("Preview") { perform(.preview, entry) }
+		Button("Duplicate…") { perform(.duplicate, entry) }
+		if !entry.builtIn {
+			Button("Rename…") { perform(.rename, entry) }
+			Button("Delete…", role: .destructive) { perform(.delete, entry) }
+		}
+	}
+
+	private func row(_ entry: Entry) -> some View {
+		Text(verbatim: entry.name)
+			.ghostRow()
+			.tag(entry.id)
+			.accessibilityAction(.default) { open(entry) }
+			.accessibilityActions { actions(entry) }
+	}
+
+	var body: some View {
+		List(selection: $selection) {
+			Section {
+				ForEach(PresentationStyleStore.builtIns) { entry in row(entry) }
+			} header: { Text("Built-in Styles").ghostHeading() }
+			if !store.custom.isEmpty {
+				Section {
+					ForEach(store.custom) { entry in row(entry) }
+				} header: { Text("Custom Styles").ghostHeading() }
+			}
+		}
+		.ghostList("PowerPoint Styles")
+		.contextMenu(forSelectionType: String.self) { ids in
+			if let entry = store.entries.first(where: { ids.contains($0.id) }) { actions(entry) }
+		} primaryAction: { ids in
+			if let entry = store.entries.first(where: { ids.contains($0.id) }) { open(entry) }
+		}
+		.onKeyPress(.return) {
+			guard let entry = store.entries.first(where: { $0.id == selection }) else { return .ignored }
+			open(entry)
+			return .handled
+		}
+	}
+}

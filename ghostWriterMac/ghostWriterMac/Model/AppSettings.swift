@@ -104,7 +104,6 @@ enum RenderLocation: String {
 	var wordStylesheet: String {
 		didSet { defaults.set(wordStylesheet, forKey: "wordStylesheet") }
 	}
-	let presentationStyles: PresentationStyleStore
 	var usesSmartPunctuation: Bool {
 		didSet { defaults.set(usesSmartPunctuation, forKey: "usesSmartPunctuation") }
 	}
@@ -146,7 +145,6 @@ enum RenderLocation: String {
 		self.defaults = defaults
 		thematicSeparator = defaults.string(forKey: "thematicSeparator").flatMap(ThematicSeparator.init(rawValue:)) ?? .none
 		wordStylesheet = defaults.string(forKey: "wordStylesheet") ?? ""
-		presentationStyles = PresentationStyleStore(defaults: defaults)
 		usesSmartPunctuation = defaults.bool(forKey: "usesSmartPunctuation")
 		powerPointImportOptions = defaults.data(forKey: "powerPointImportOptions").flatMap {
 			try? JSONDecoder().decode(PowerPointImportOptions.self, from: $0)

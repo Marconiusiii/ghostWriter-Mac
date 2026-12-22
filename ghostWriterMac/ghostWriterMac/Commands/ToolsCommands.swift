@@ -12,8 +12,8 @@ struct ToolsCommands: DocumentCommands {
 				else if let store, let url = store.selected { store.sheet = .wordCount(url) }
 			}
 			.disabled(active == nil && store?.selected == nil)
-			Button("PowerPoint Style Designer") {
-				openWindow(id: PowerPointStyleDesigner.windowID)
+			Button("Styler") {
+				openWindow(id: StylerLibraryView.windowID)
 			}
 			Divider()
 			Button("Set Website Root...") {

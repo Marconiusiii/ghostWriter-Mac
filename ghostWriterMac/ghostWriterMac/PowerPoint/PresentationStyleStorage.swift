@@ -1,0 +1,145 @@
+import Foundation
+
+nonisolated struct PresentationStyleStorage: Sendable {
+	typealias Entry = PresentationStyleFile
+	static let folderName = "PowerPoint Styles"
+	static let limit = 256 * 1024
+	private static let marker = ".ghostwriter-styles"
+	let root: URL
+	var folder: URL { root.appendingPathComponent(Self.folderName, isDirectory: true) }
+
+	enum Failure: LocalizedError {
+		case collision, invalid, changed, unavailable
+		var errorDescription: String? {
+			switch self {
+			case .collision: "PowerPoint Styles is already in use. Rename that folder in the Library."
+			case .invalid: "Could not read a PowerPoint style. Check the file or update ghostWriter."
+			case .changed: "This style changed elsewhere. Reopen it before editing."
+			case .unavailable: "Could not access the style. Check the selected Library in Settings."
+			}
+		}
+	}
+
+	static func managed(_ url: URL) -> Bool {
+		guard url.lastPathComponent == folderName,
+			let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+			values.isSymbolicLink == false, values.isDirectory == true,
+			let items = try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+		else { return false }
+		var recognized = false
+		for item in items {
+			let name = item.lastPathComponent
+			if name == ".DS_Store" { continue }
+			guard let info = try? item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+				info.isRegularFile == true, info.isSymbolicLink == false else { return false }
+			let actual = originalName(name)
+			if actual == marker { recognized = true; continue }
+			guard actual.hasSuffix(".json"), UUID(uuidString: String(actual.dropLast(5))) != nil else { return false }
+			recognized = true
+		}
+		return recognized
+	}
+
+	private static func originalName(_ name: String) -> String {
+		name.hasPrefix(".") && name.hasSuffix(".icloud") ? String(name.dropFirst().dropLast(7)) : name
+	}
+
+	private func prepare() throws {
+		let fm = FileManager.default
+		if fm.fileExists(atPath: folder.path) {
+			guard Self.managed(folder) else { throw Failure.collision }
+		} else {
+			try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+			try Data("1".utf8).write(to: folder.appendingPathComponent(Self.marker), options: .withoutOverwriting)
+		}
+	}
+
+	private func read(_ file: URL) throws -> Entry {
+		let info = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+		guard info.isRegularFile == true, info.isSymbolicLink == false,
+			let entry = try? JSONDecoder().decode(Entry.self, from: BoundedFile.read(file, maximumBytes: Self.limit)),
+			entry.id == file.deletingPathExtension().lastPathComponent else { throw Failure.invalid }
+		return try entry.validated()
+	}
+
+	struct Snapshot: Sendable {
+		var entries = [Entry]()
+		var problem: String?
+	}
+
+	func load() throws -> Snapshot {
+		var result = Snapshot()
+		let fm = FileManager.default
+		guard fm.fileExists(atPath: folder.path) else { return result }
+		guard Self.managed(folder) else { throw Failure.collision }
+		for file in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+			let name = Self.originalName(file.lastPathComponent)
+			guard name.hasSuffix(".json") else { continue }
+			do {
+				if name != file.lastPathComponent {
+					try fm.startDownloadingUbiquitousItem(at: folder.appendingPathComponent(name))
+					throw DocumentAvailability.downloading("PowerPoint styles")
+				}
+				try DocumentAvailability.requireLocal(file)
+				var error: NSError?
+				var entry: Result<Entry, Error>?
+				NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &error) { url in
+					entry = Result { try read(url) }
+				}
+				if let error { throw error }
+				guard let entry else { throw Failure.unavailable }
+				result.entries.append(try entry.get())
+			} catch { result.problem = error.localizedDescription }
+		}
+		return result
+	}
+
+	// Compare the previous version inside the coordinated operation. An open
+	// editor must never replace a newer copy from another device.
+	func write(_ entry: Entry, replacing previous: Entry? = nil) throws {
+		let data = try entry.encoded()
+		try prepare()
+		let target = folder.appendingPathComponent(entry.id + ".json")
+		try CoordinatedFileAccess.write(target) { file in
+			if let previous {
+				try DocumentAvailability.requireLocal(file)
+				guard try read(file) == previous else { throw Failure.changed }
+				try data.write(to: file, options: .atomic)
+			} else {
+				guard !FileManager.default.fileExists(atPath: folder.appendingPathComponent(".\(entry.id).json.icloud").path)
+				else { throw Failure.changed }
+				try data.write(to: file, options: .withoutOverwriting)
+			}
+			guard try read(file) == entry else { throw Failure.invalid }
+		}
+	}
+
+	func delete(_ entry: Entry) throws {
+		guard Self.managed(folder), UUID(uuidString: entry.id) != nil else { throw Failure.invalid }
+		try CoordinatedFileAccess.write(folder.appendingPathComponent(entry.id + ".json"), options: .forDeleting) { file in
+			try DocumentAvailability.requireLocal(file)
+			guard try read(file) == entry else { throw Failure.changed }
+			try FileManager.default.removeItem(at: file)
+		}
+	}
+
+	func merge(_ incoming: [Entry]) throws {
+		var existing = try load()
+		guard existing.problem == nil else { throw Failure.unavailable }
+		for entry in incoming {
+			if existing.entries.contains(entry) { continue }
+			if existing.entries.contains(where: { $0.id == entry.id && $0.style == entry.style }) { continue }
+			var candidate = entry
+			if existing.entries.contains(where: { $0.id == candidate.id }) {
+				candidate = Entry(name: entry.name, style: entry.style)
+			}
+			var suffix = 2
+			while existing.entries.contains(where: { $0.name.localizedCaseInsensitiveCompare(candidate.name) == .orderedSame }) {
+				candidate.name = "\(entry.name) \(suffix)"
+				suffix += 1
+			}
+			try write(candidate)
+			existing.entries.append(candidate)
+		}
+	}
+}

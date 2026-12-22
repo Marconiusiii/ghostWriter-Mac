@@ -69,7 +69,8 @@ enum PowerPointExportChecks {
 		}
 		var custom = PresentationStyle()
 		custom.layout.size = .standard
-		custom[.heading].family = "Georgia"
+		custom[.heading].family = "GhostWriter Missing Heading Font"
+		custom[.heading].fallback = .georgia
 		custom[.body].family = "Verdana"
 		custom[.body].size = 20
 		custom[.body].linePercent = 125
@@ -86,6 +87,8 @@ enum PowerPointExportChecks {
 		func part(_ name: String) -> String { String(decoding: customParts["ppt/" + name] ?? Data(), as: UTF8.self) }
 		try verify(part("presentation.xml").contains("cx=\"9144000\""))
 		let theme = part("theme/theme1.xml")
+		try verify(!theme.contains("GhostWriter Missing Heading Font"))
+		try verify(custom[.heading].family == "GhostWriter Missing Heading Font")
 		try verify(theme.contains("Georgia") && theme.contains("Verdana") && theme.contains("232456"))
 		let slide = part("slides/slide2.xml")
 		try verify(slide.contains("125000") && slide.contains("algn=\"r\"") && slide.contains("sz=\"2000\""))

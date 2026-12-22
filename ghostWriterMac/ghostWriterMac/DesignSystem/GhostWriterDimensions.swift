@@ -2,7 +2,9 @@ import Foundation
 
 enum GhostSize {
 	static let presentationControls: CGFloat = 380
-	static let presentationHeight: CGFloat = 356
+	static let stylerWidth: CGFloat = 1024
+	static let stylerSidebar: CGFloat = 150
+	static let presentationHeight: CGFloat = 410
 	static let presentationStatus: CGFloat = 80
 	static let slidePreview: CGFloat = 365
 	static let referenceWidth: CGFloat = 860

@@ -30,7 +30,7 @@ extension DocumentCommands {
 
 struct FileCommands: DocumentCommands {
 	@Environment(\.openWindow) private var openWindow
-	@FocusedValue(\.presentationCommands) private var designer
+	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.movingDocument) private var movingDocument
@@ -78,7 +78,9 @@ struct FileCommands: DocumentCommands {
 				}
 				Task { @MainActor in
 					for window in windows where window.styleMask.contains(.closable) && window.attachedSheet == nil {
-						if let editor = window.windowController as? EditorWindowController {
+						if let styler = window.windowController as? PresentationStyleWindowController {
+							guard await styler.reviewAndClose() else { break }
+						} else if let editor = window.windowController as? EditorWindowController {
 							guard await editor.reviewAndClose() else { break }
 						} else {
 							window.performClose(nil)
@@ -89,7 +91,7 @@ struct FileCommands: DocumentCommands {
 			.keyboardShortcut("w", modifiers: [.command, .option])
 			Divider()
 			if let designer {
-				Button("Save Style", action: designer.save).keyboardShortcut("s").disabled(!designer.canSave)
+				Button("Save Style", action: designer.save).keyboardShortcut("s").disabled(!designer.session.canSave)
 			} else {
 				Button("Save") { if let active { editors.save(active) } }
 					.keyboardShortcut("s").disabled(active == nil)

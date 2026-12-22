@@ -1,0 +1,79 @@
+import SwiftUI
+
+struct NewPresentationStyleView: View {
+	enum Mode: String { case create = "New Style", duplicate = "Duplicate Style", rename = "Rename Style" }
+	struct Request: Identifiable {
+		let id = UUID()
+		let mode: Mode
+		let source: PresentationStyleFile
+		let root: URL?
+	}
+
+	let request: Request
+	let store: PresentationStyleStore
+	let completed: (PresentationStyleFile) -> Void
+	@State private var name: String
+	@State private var base: String
+	@State private var saving = false
+	@State private var error: String?
+	@Environment(\.dismiss) private var dismiss
+
+	init(request: Request, store: PresentationStyleStore, completed: @escaping (PresentationStyleFile) -> Void) {
+		self.request = request
+		self.store = store
+		self.completed = completed
+		_name = State(initialValue: request.mode == .rename ? request.source.name : "")
+		_base = State(initialValue: request.source.id)
+	}
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: GhostSpace.section) {
+			Text(request.mode.rawValue).ghostHeading()
+			LabeledContent("Style Name") {
+				TextField("Style Name", text: $name).labelsHidden().ghostField()
+			}
+			if request.mode != .rename {
+				Picker("Based On", selection: $base) {
+					ForEach(store.entries) { entry in Text(verbatim: entry.name).tag(entry.id) }
+				}
+				.pickerStyle(.menu)
+				.ghostControl()
+			}
+			if let error { Text(error) }
+			HStack {
+				Spacer()
+				Button("Cancel") { dismiss() }.ghostSecondary().keyboardShortcut(.cancelAction)
+				Button(request.mode == .rename ? "Rename" : "Create Style", action: submit)
+					.ghostPrimary().keyboardShortcut(.defaultAction)
+			}
+		}
+		.disabled(saving)
+		.interactiveDismissDisabled(saving)
+		.ghostSheet(request.mode.rawValue)
+	}
+
+	private func submit() {
+		let previous = request.mode == .rename ? request.source : nil
+		guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+			error = "Enter a style name."
+			return
+		}
+		guard store.validName(name, renaming: previous?.id) else {
+			error = "This style name is in use. Choose another name."
+			return
+		}
+		guard request.root == store.root, let source = store.entries.first(where: { $0.id == base }) else {
+			error = "The style is unavailable. Reopen Styler and choose another style."
+			return
+		}
+		saving = true
+		Task {
+			defer { saving = false }
+			do {
+				let entry = try await store.save(source.style, name: name, replacing: previous)
+				dismiss()
+				completed(entry)
+			} catch { self.error = error.localizedDescription }
+		}
+	}
+}

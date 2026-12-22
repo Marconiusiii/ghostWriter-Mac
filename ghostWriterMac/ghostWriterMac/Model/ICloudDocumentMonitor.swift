@@ -7,6 +7,8 @@ import Foundation
 	private var root: URL?
 	private var otherPaths: Set<URL>?
 	var onChange: (([URL: Document], Bool) -> Void)?
+	var onStyleChange: (() -> Void)?
+	private var styles: [URL: String] = [:]
 	var onIdentityChange: (() -> Void)?
 
 	func start(at root: URL) {
@@ -31,6 +33,7 @@ import Foundation
 		if query.isStarted { query.stop() }
 		root = nil
 		otherPaths = nil
+		styles = [:]
 	}
 
 	@objc nonisolated private func accountChanged() {
@@ -46,6 +49,7 @@ import Foundation
 			query.disableUpdates()
 			var documents: [URL: Document] = [:]
 			var other = Set<URL>()
+			var currentStyles = [URL: String]()
 			let rootComponents = root.pathComponents
 			for index in 0..<query.resultCount {
 				guard let item = query.result(at: index) as? NSMetadataItem,
@@ -54,6 +58,12 @@ import Foundation
 				let components = url.pathComponents
 				let relative = components.dropFirst(rootComponents.count)
 				guard components.starts(with: rootComponents), !relative.isEmpty else { continue }
+				if relative.first == PresentationStyleStorage.folderName, url.pathExtension == "json" {
+					let date = item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date
+					let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
+					currentStyles[url] = "\(date?.timeIntervalSince1970 ?? 0)-\(status ?? "")"
+					continue
+				}
 				if relative.first == WordStylesheetLoader.folderName, url.pathExtension.lowercased() == "json" { continue }
 				guard !relative.contains(where: { $0.hasPrefix(".") }), Document.isLibraryFile(url) else {
 					// Empty folders and companion image inventories can change
@@ -83,6 +93,10 @@ import Foundation
 				)
 			}
 			query.enableUpdates()
+			if currentStyles != styles {
+				styles = currentStyles
+				onStyleChange?()
+			}
 			let structureChanged = otherPaths != other
 			otherPaths = other
 			onChange?(documents, structureChanged)

@@ -21,6 +21,7 @@ enum LibrarySheet: Identifiable {
 	private(set) var disconnected = false
 	private(set) var remoteOnly = Set<URL>()
 	var storageStatus: String?
+	let presentationStyles: PresentationStyleStore
 	let editorSessions: EditorSessionManager
 	var sessions: [EditorSession] { editorSessions.library.map(\.session) }
 	@ObservationIgnored var presentEditor: ((EditorSession, DocumentOpeningPreference?) -> Void)?
@@ -164,6 +165,7 @@ enum LibrarySheet: Identifiable {
 	convenience init() { self.init(storage: .local) }
 
 	init(storage: DocumentStorage, defaults: UserDefaults = .standard) {
+		presentationStyles = PresentationStyleStore(defaults: defaults)
 		editorSessions = EditorSessionManager(defaults: defaults)
 		local = storage
 		self.defaults = defaults
@@ -551,9 +553,13 @@ extension DocumentStore {
 	func restorePreferredLibrary() async {
 		guard !restored else { return }
 		restored = true
-		guard defaults.bool(forKey: "useICloudLibrary") else { return }
+		guard defaults.bool(forKey: "useICloudLibrary") else {
+			await presentationStyles.connect(to: root)
+			return
+		}
 		await switchLibrary(cloud: true, copy: false, startup: true)
 		if !storage.cloud {
+			await presentationStyles.connect(to: root)
 			failure = "Could not open the iCloud Library. \(storageStatus ?? "") Select iCloud Drive in Settings to reconnect. The active Library is On My Mac."
 		}
 	}
@@ -574,6 +580,8 @@ extension DocumentStore {
 			try await changeRoot(to: destination, copy: copy, startup: startup)
 			defaults.set(cloud, forKey: "useICloudLibrary")
 			if cloud { startMonitor() }
+		} catch is CancellationError {
+			return
 		} catch {
 			storageStatus = error.localizedDescription
 		}
@@ -589,6 +597,8 @@ extension DocumentStore {
 			for file in remoteOnly { try FileManager.default.startDownloadingUbiquitousItem(at: file) }
 			throw DocumentAvailability.downloading("The Library")
 		}
+		guard !presentationStyles.writing, !presentationStyles.loading else { throw DocumentAvailability.busy }
+		if let review = presentationStyles.beforeSwitch, !(await review()) { throw CancellationError() }
 		try destination.prepare()
 		guard saveLibraryEditors() else { throw DocumentAvailability.saveFailed }
 		let previous = storage
@@ -632,11 +642,13 @@ extension DocumentStore {
 		if let transfer {
 			metadata.copyDetails(from: oldMetadata, paths: transfer.paths, into: transfer.folder)
 			positions.copyPositions(from: oldPositions, paths: transfer.paths, into: transfer.folder)
-			storageStatus = "Copied \(transfer.paths.count) documents to \(transfer.folder.lastPathComponent)."
+			storageStatus = transfer.paths.isEmpty ? "Copied PowerPoint styles." :
+				"Copied \(transfer.paths.count) documents to \(transfer.folder.lastPathComponent)."
 		}
 		if let last = metadata.lastDocument, let url = documents.first(where: { $0.path == last.path }) {
 			select(url)
 		}
+		await presentationStyles.connect(to: root)
 	}
 
 	func applyCloudSnapshot(_ items: [URL: Document], structureChanged: Bool) throws {
@@ -680,6 +692,9 @@ extension DocumentStore {
 	}
 
 	private func startMonitor() {
+		monitor.onStyleChange = { [weak self] in
+			Task { await self?.presentationStyles.refresh() }
+		}
 		monitor.onChange = { [weak self] items, structureChanged in
 			guard let self, storage.cloud else { return }
 			perform { try self.applyCloudSnapshot(items, structureChanged: structureChanged) }
@@ -688,6 +703,7 @@ extension DocumentStore {
 			guard let self, storage.cloud else { return }
 			monitor.stop()
 			disconnected = true
+			presentationStyles.disconnect()
 			search = ""
 			defaults.set(false, forKey: "useICloudLibrary")
 			for session in sessions { session.cloudDisconnected = true }

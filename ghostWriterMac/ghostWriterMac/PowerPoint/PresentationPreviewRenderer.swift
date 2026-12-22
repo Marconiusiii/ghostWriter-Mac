@@ -54,6 +54,7 @@ extension Color {
 // operations never become separate controls in the designer.
 @MainActor enum PresentationPreviewRenderer {
 	static func render(_ sample: PresentationSample, style: PresentationStyle) -> NSImage {
+		let style = style.resolvedFonts()
 		let plan = PowerPointWriter.sample(sample, style: style)
 		let width = CGFloat(style.layout.width) / 12_700
 		let height = CGFloat(style.layout.height) / 12_700

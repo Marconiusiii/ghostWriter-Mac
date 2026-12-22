@@ -22,9 +22,8 @@ nonisolated struct PresentationStyleEvaluator {
 			let name = role.rawValue
 			let size = "\(type.size) pt"
 			let message: String
-			if !type.available || (role == .table && PresentationType.font(type.family, size: CGFloat(type.size),
-				bold: true, italic: type.italic) == nil) {
-				message = "\(name), \(type.family) is unavailable in this style. Choose another font or weight."
+			if type.needsFallback(for: role) {
+				message = "\(name), \(type.family) is unavailable in this style. Using \(style.resolvedFonts()[role].family)."
 				issues.append(message)
 			} else if type.size < minimum {
 				message = "\(name), \(size). Below recommended size. Use at least \(minimum) pt."
@@ -87,6 +86,7 @@ nonisolated struct PresentationStyleEvaluator {
 	}
 
 	func layout() -> Status {
+		let style = style.resolvedFonts()
 		let issues = PresentationSample.allCases.flatMap { PowerPointWriter.sample($0, style: style).issues }
 		return Status(message: issues.first ?? "All sample slides fit within their margins.", issues: issues)
 	}

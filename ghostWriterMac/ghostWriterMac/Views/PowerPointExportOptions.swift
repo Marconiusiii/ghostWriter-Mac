@@ -6,8 +6,13 @@ struct PowerPointExportOptions: View {
 
 	var body: some View {
 		PresentationStylePicker(store: store)
-		Button("PowerPoint Style Designer…") {
-			openWindow(id: PowerPointStyleDesigner.windowID)
+			.task { await store.refresh() }
+		if let problem = store.problem { Text(problem).font(GhostType.detail) }
+		ForEach(store.selected.style.fontSubstitutions, id: \.self) { message in
+			Text(message).font(GhostType.detail)
+		}
+		Button("Manage Styles…") {
+			openWindow(id: StylerLibraryView.windowID)
 		}
 		.ghostSecondary()
 	}

@@ -38,6 +38,7 @@ nonisolated struct DocumentMigration: Sendable {
 		defer { if !published { try? files.removeItem(at: stage) } }
 		var documents: [String] = []
 		var styles: URL?
+		var presentations = [PresentationStyleFile]()
 		func visit(_ folder: URL, into output: URL, assets: Bool) throws {
 			let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .isPackageKey]
 			for item in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) {
@@ -55,6 +56,12 @@ nonisolated struct DocumentMigration: Sendable {
 				}
 				let values = try item.resourceValues(forKeys: keys)
 				guard values.isSymbolicLink != true else { throw Failure.invalid(name) }
+				if folder == from, PresentationStyleStorage.managed(item) {
+					let snapshot = try PresentationStyleStorage(root: from).load()
+					guard snapshot.problem == nil else { throw PresentationStyleStorage.Failure.unavailable }
+					presentations = snapshot.entries
+					continue
+				}
 				if folder == from, WordStylesheetLoader.managed(item) {
 					styles = item
 					continue
@@ -80,7 +87,11 @@ nonisolated struct DocumentMigration: Sendable {
 			}
 		}
 		try visit(from, into: stage, assets: false)
-		guard !documents.isEmpty else { throw Failure.empty }
+		guard !documents.isEmpty || !presentations.isEmpty else { throw Failure.empty }
+		if !presentations.isEmpty {
+			try PresentationStyleStorage(root: to).merge(presentations)
+			if documents.isEmpty { return Transfer(folder: to, paths: []) }
+		}
 		var count = 1
 		var target = to.appendingPathComponent(folderName, isDirectory: true)
 		while files.fileExists(atPath: target.path) {

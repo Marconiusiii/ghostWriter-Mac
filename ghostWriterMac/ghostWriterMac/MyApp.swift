@@ -33,8 +33,8 @@ import SwiftUI
 		.windowResizability(.contentSize)
 		.commandsRemoved()
 
-		Window("PowerPoint Style Designer", id: PowerPointStyleDesigner.windowID) {
-			PowerPointStyleDesigner(store: delegate.editors.settings.presentationStyles)
+		Window("Styler", id: StylerLibraryView.windowID) {
+			StylerLibraryView(library: delegate.editors.store)
 				.ghostTheme(delegate.editors.settings)
 		}
 		.windowResizability(.contentMinSize)
@@ -70,7 +70,15 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
 	let support = SupportStore()
-	lazy var editors = EditorWindowManager(store: DocumentStore(), settings: AppSettings())
+	lazy var editors: EditorWindowManager = {
+		let store = DocumentStore()
+		store.presentationStyles.beforeSwitch = {
+			guard await PresentationStyleWindowController.closeEditors() else { return false }
+			PresentationStylePreviewWindow.closeAll()
+			return true
+		}
+		return EditorWindowManager(store: store, settings: AppSettings())
+	}()
 
 	func application(_ application: NSApplication, open urls: [URL]) {
 		editors.openFiles(urls)
@@ -80,10 +88,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 	func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
 		let sessions = editors.store.editorSessions.all
-		if !sessions.contains(where: { $0.libraryURL == nil && $0.buffer.dirty }) {
+		if PresentationStyleWindowController.windows.editors.isEmpty && !sessions.contains(where: { $0.libraryURL == nil && $0.buffer.dirty }) {
 			return editors.store.saveAll() ? .terminateNow : .terminateCancel
 		}
 		Task { @MainActor in
+			guard await PresentationStyleWindowController.closeEditors() else {
+				sender.reply(toApplicationShouldTerminate: false)
+				return
+			}
 			let ready = await editors.prepareToQuit()
 			sender.reply(toApplicationShouldTerminate: ready)
 		}

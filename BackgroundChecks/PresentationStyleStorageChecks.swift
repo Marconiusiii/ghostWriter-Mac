@@ -1,0 +1,70 @@
+import Foundation
+
+enum PresentationStyleStorageChecks {
+	static func run(root: URL, defaults: UserDefaults) async throws {
+		let local = DocumentStorage(root: root.appendingPathComponent("Local", isDirectory: true))
+		let other = DocumentStorage(root: root.appendingPathComponent("Other", isDirectory: true))
+		try local.prepare()
+		try other.prepare()
+		let storage = PresentationStyleStorage(root: local.root)
+		let remote = PresentationStyleStorage(root: other.root)
+		let entry = PresentationStyleFile(name: "Conference", style: PresentationStyle())
+		let bytes = try entry.encoded()
+		var object = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+		object.removeValue(forKey: "version")
+		defaults.set(try JSONSerialization.data(withJSONObject: [object]), forKey: "presentationStyles")
+		defaults.set(entry.id, forKey: "presentationTheme")
+		let library = DocumentStore(storage: local, defaults: defaults)
+		await library.restorePreferredLibrary()
+		let store = library.presentationStyles
+		try verify(store.selected == entry && store.custom == [entry], store.problem ?? "Migration")
+		try verify(defaults.data(forKey: "presentationStyles") == nil)
+		try verify(try storage.load().entries == [entry])
+		try verify(try !local.items(in: local.root).contains(storage.folder))
+		try storage.merge([entry])
+		try verify(try storage.load().entries.count == 1)
+		let duplicate = PresentationStyleFile(name: entry.name, style: entry.style)
+		try remote.write(duplicate)
+		try await library.changeRoot(to: other, copy: true)
+		try verify(store.custom.count == 2 && Set(store.custom.map(\.name)) == ["Conference", "Conference 2"])
+		try verify(library.folders.isEmpty)
+		try await library.changeRoot(to: local, copy: false)
+		try verify(store.selected == entry)
+		let session = PresentationStyleSession(entry, store: store)
+		session.draft[.body].size = 32
+		try verify(session.changed && session.canSave)
+		try await session.save()
+		try verify(!session.changed && store.selected.style[.body].size == 32)
+		do {
+			try storage.write(entry, replacing: entry)
+			throw CheckFailure()
+		} catch PresentationStyleStorage.Failure.changed {}
+		do {
+			try storage.delete(entry)
+			throw CheckFailure()
+		} catch PresentationStyleStorage.Failure.changed {}
+		try verify(try storage.load().entries.first == session.original)
+		object["version"] = 99
+		let invalid = storage.folder.appendingPathComponent(UUID().uuidString + ".json")
+		try JSONSerialization.data(withJSONObject: object).write(to: invalid)
+		let snapshot = try storage.load()
+		try verify(snapshot.entries.count == 1 && snapshot.problem != nil)
+		let conflict = DocumentStorage(root: root.appendingPathComponent("Unrelated", isDirectory: true))
+		try conflict.prepare()
+		let occupied = PresentationStyleStorage(root: conflict.root)
+		try FileManager.default.createDirectory(at: occupied.folder, withIntermediateDirectories: false)
+		try Data("My notes".utf8).write(to: occupied.folder.appendingPathComponent("Notes.md"))
+		try verify(!PresentationStyleStorage.managed(occupied.folder))
+		do {
+			try occupied.write(entry)
+			throw CheckFailure()
+		} catch PresentationStyleStorage.Failure.collision {}
+		var portable = entry.style
+		portable[.body].family = "GhostWriter Missing Typeface"
+		portable[.body].fallback = .georgia
+		try verify(portable.resolvedFonts()[.body].family == "Georgia")
+		try verify(portable[.body].family == "GhostWriter Missing Typeface")
+		try verify(!portable.fontSubstitutions.isEmpty)
+		print("PowerPoint style migration, storage, isolation, stale edits, version checks and font fallback passed")
+	}
+}

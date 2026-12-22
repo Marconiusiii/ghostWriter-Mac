@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ViewCommands: Commands {
 	@Bindable var settings: AppSettings
-	@FocusedValue(\.presentationCommands) private var designer
+	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
 	let editors: EditorWindowManager
 	private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
 

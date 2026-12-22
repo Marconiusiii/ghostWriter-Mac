@@ -19,6 +19,12 @@ struct PresentationTypographyView: View {
 				families = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
 					.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
 			}
+			Picker("Fallback Font", selection: Binding(get: {
+				type.fallback ?? (role == .code ? .courier : .arial)
+			}, set: { type.fallback = $0 })) {
+				ForEach(PresentationFontFallback.allCases, id: \.self) { font in Text(font.rawValue).tag(font) }
+			}
+			.pickerStyle(.menu)
 			Stepper("Font Size, \(type.size) pt", value: $type.size, in: 6...144)
 			HStack(spacing: GhostSpace.section) {
 				Toggle("Bold", isOn: $type.bold)

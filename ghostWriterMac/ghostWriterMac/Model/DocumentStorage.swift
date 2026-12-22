@@ -94,7 +94,7 @@ struct DocumentStorage {
 		let visible = try entries.map(\.standardizedFileURL).filter { url in
 			let values = try url.resourceValues(forKeys: keys)
 			guard values.isSymbolicLink != true, url.path != trash.path else { return false }
-			if folder.standardizedFileURL.path == root.path, WordStylesheetLoader.managed(url) { return false }
+			if folder.standardizedFileURL.path == root.path, WordStylesheetLoader.managed(url) || PresentationStyleStorage.managed(url) { return false }
 			return (values.isDirectory == true && !DocumentAssetNaming.managed(url)) ||
 				(values.isRegularFile == true && Document.isLibraryFile(url))
 		}

@@ -56,6 +56,7 @@ nonisolated enum SlideAlignment: String, CaseIterable, Codable, Sendable {
 
 nonisolated struct PresentationType: Equatable, Codable, Sendable {
 	var family: String
+	var fallback: PresentationFontFallback? = nil
 	var size: Int
 	var bold: Bool
 	var italic = false
@@ -126,6 +127,9 @@ nonisolated struct PresentationStyle: Equatable, Codable, Sendable {
 
 	var valid: Bool {
 		colors.values.allSatisfy { PresentationColor.normalized($0) != nil } &&
-			fonts.values.allSatisfy { (6...144).contains($0.size) && (100...200).contains($0.linePercent) }
+			fonts.values.allSatisfy {
+				!$0.family.isEmpty && $0.family.utf8.count <= 512 &&
+					!$0.family.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) &&
+					(6...144).contains($0.size) && (100...200).contains($0.linePercent) }
 	}
 }
