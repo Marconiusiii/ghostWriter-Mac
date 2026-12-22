@@ -28,6 +28,7 @@ import Foundation
 		try await PowerPointImportChecks.run(root: root.appendingPathComponent(".presentations", isDirectory: true), defaults: defaults)
 		try WordExportChecks.run(root: root.appendingPathComponent(".word-export", isDirectory: true))
 		try TaggedPDFExportChecks.run(root: root.appendingPathComponent(".pdf-export", isDirectory: true))
+		try await PowerPointExportChecks.run(root: root.appendingPathComponent(".presentation-export", isDirectory: true))
 		try EPUBExportChecks.run(root: root.appendingPathComponent(".epub-export", isDirectory: true))
 		try SmartPunctuationChecks.run()
 		try await WordStylesheetChecks.run(root: root.appendingPathComponent(".word-styles", isDirectory: true), defaults: defaults)

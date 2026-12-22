@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated struct DocumentExporter: Sendable {
 	var format = DocumentExportFormat.markdown
+	var presentationStyle = PresentationStyle()
 	var wordTheme: WordExportTheme?
 	var usesSmartPunctuation = false
 	var separator = ThematicSeparator.none
@@ -48,19 +49,18 @@ nonisolated struct DocumentExporter: Sendable {
 	func prepare(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
 				title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) throws -> ExportResourceWriter {
 		let name = source?.deletingPathExtension().lastPathComponent ?? title
-		let data: Data
-		if let source {
-			data = try sourceData(source, destination: destination, snapshot: snapshot)
-		} else if let snapshot {
-			data = snapshot
-		} else {
-			throw Failure.unreadable(name)
-		}
+		let data = try input(source, destination, snapshot, name)
 		let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
 		let result = try convert(data, source: source, title: name, language: language, resources: resources)
 		guard !resources.referencesDestination else { throw Failure.sameFile }
 		return ExportResourceWriter(destination: destination, data: result, review: resources.review,
 			folder: resources.copies.isEmpty ? nil : resources.folder, copies: resources.copies)
+	}
+
+	private func input(_ source: URL?, _ destination: URL, _ snapshot: Data?, _ name: String) throws -> Data {
+		if let source { return try sourceData(source, destination: destination, snapshot: snapshot) }
+		guard let snapshot else { throw Failure.unreadable(name) }
+		return snapshot
 	}
 
 	private func sourceData(_ source: URL, destination: URL, snapshot: Data?) throws -> Data {
@@ -86,16 +86,72 @@ nonisolated struct DocumentExporter: Sendable {
 		return original.isEqual(target)
 	}
 
-	private func convert(_ data: Data, source: URL?, title: String, language: String, resources: ProjectExportResources) throws -> Data {
-		if format == .markdown { return data }
+	private func decoded(_ data: Data, name: String) throws -> String {
 		guard var markdown = String(data: data, encoding: .utf8) else {
-			throw Failure.invalidText(source?.lastPathComponent ?? title)
+			throw Failure.invalidText(name)
 		}
 		if markdown.first == "\u{feff}" { markdown.removeFirst() }
 		// The shared parser splits on LF. Keep the original bytes for Markdown copies.
 		if data.contains(13) {
 			markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n")
 				.replacingOccurrences(of: "\r", with: "\n")
+		}
+		return markdown
+	}
+
+	private func presentation(_ markdown: String, title: String, language: String) throws -> PowerPointWriter.Presentation {
+		var document = MarkdownDocumentParser.parse(markdown)
+		var name = title
+		if usesSmartPunctuation {
+			document.blocks = try SmartPunctuation.blocks(document.blocks)
+			name = SmartPunctuation.convert([.init(text: name)])[0]
+		}
+		return PowerPointWriter.Presentation(title: name, document: document, style: presentationStyle,
+			language: DocumentLanguage.resolvedTag(language))
+	}
+
+	private func localImages(for deck: PowerPointWriter.Presentation, resources: ProjectExportResources)
+		-> [String: PowerPointImageLoader.Image] {
+		var images = [String: PowerPointImageLoader.Image]()
+		let budget = ExportImageResource.Budget()
+		var seen = Set<String>()
+		for source in deck.sources where seen.insert(source).inserted {
+			if URL(string: source).map(PowerPointImageLoader.isAllowedRemoteURL) == true { continue }
+			guard let image = resources.embeddedImage(source, budget: budget),
+				ExportImageResource.hasValidImageData(image.data, mediaType: image.mediaType) else {
+				resources.unavailableImage(source)
+				continue
+			}
+			images[source] = .init(data: image.data, mediaType: image.mediaType)
+		}
+		return images
+	}
+
+	// The interactive export also resolves HTTPS images and converts validated SVGs.
+	func preparePresentation(source: URL?, to destination: URL, language: String, snapshot: Data?,
+		title: String, project: ProjectResourceResolver.Project?) async throws -> ExportResourceWriter {
+		let name = source?.deletingPathExtension().lastPathComponent ?? title
+		let data = try input(source, destination, snapshot, name)
+		let deck = try presentation(decoded(data, name: name), title: name, language: language)
+		let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
+		let local = localImages(for: deck, resources: resources)
+		guard !resources.referencesDestination else { throw Failure.sameFile }
+		let images = try await PowerPointImageLoader.load(sources: deck.sources, localImages: local)
+		for source in local.keys where images[source] == nil { resources.unavailableImage(source) }
+		return ExportResourceWriter(destination: destination, data: try deck.data(images: images),
+			review: resources.review, folder: nil, copies: [])
+	}
+
+	private func convert(_ data: Data, source: URL?, title: String, language: String, resources: ProjectExportResources) throws -> Data {
+		if format == .markdown { return data }
+		let markdown = try decoded(data, name: source?.lastPathComponent ?? title)
+		if format == .powerPoint {
+			let deck = try presentation(markdown, title: title, language: language)
+			let images = localImages(for: deck, resources: resources)
+			guard !images.values.contains(where: { $0.mediaType == "image/svg+xml" }),
+				!deck.sources.contains(where: { URL(string: $0).map(PowerPointImageLoader.isAllowedRemoteURL) == true })
+			else { throw Failure.review }
+			return try deck.data(images: images)
 		}
 		if format == .pdf || format == .epub {
 			var document = AuthoredHTML.$resolvingResources.withValue(format == .epub) {

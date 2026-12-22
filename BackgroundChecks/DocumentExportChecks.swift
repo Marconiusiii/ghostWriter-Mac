@@ -5,6 +5,7 @@ enum DocumentExportChecks {
 		switch format {
 		case .word: try WordExportChecks.documentXML(Data(contentsOf: url))
 		case .pdf: try TaggedPDFExportChecks.text(Data(contentsOf: url))
+		case .powerPoint: try PowerPointExportChecks.content(Data(contentsOf: url))
 		case .epub: try EPUBExportChecks.content(Data(contentsOf: url))
 		case .markdown, .plainText, .html: try String(contentsOf: url, encoding: .utf8)
 		}
@@ -50,7 +51,7 @@ enum DocumentExportChecks {
 			return try Data(contentsOf: target)
 		}
 		try verify(DocumentExportFormat.allCases.map { $0.filename(for: "Trip.1") }
-					== ["Trip.1.md", "Trip.1.txt", "Trip.1.html", "Trip.1.docx", "Trip.1.pdf", "Trip.1.epub"])
+					== ["Trip.1.md", "Trip.1.txt", "Trip.1.html", "Trip.1.docx", "Trip.1.pdf", "Trip.1.epub", "Trip.1.pptx"])
 		try verify(try export("Copy.md") == original)
 		request.format = .plainText
 		for separator in ThematicSeparator.allCases {

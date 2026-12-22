@@ -1,0 +1,96 @@
+import Foundation
+
+enum PowerPointExportChecks {
+	static func content(_ data: Data) throws -> String {
+		let parts = try WordPackage.entries(from: data, withPrefix: "ppt/slides/slide")
+		return parts.values.map { String(decoding: $0, as: UTF8.self) }.joined()
+	}
+
+	static func run(root: URL) async throws {
+		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+		let source = root.appendingPathComponent("Presentation.md")
+		let image = root.appendingPathComponent("map.png")
+		let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")!
+		try png.write(to: image)
+		try Data("Original".utf8).write(to: source)
+		let target = root.appendingPathComponent("Slides.pptx")
+		let project = ProjectResourceResolver.Project(document: source, folders: [try ProjectFolder(root)], websiteRoot: nil)
+		var request = DocumentExporter()
+		request.format = .powerPoint
+		let text = """
+		# Travel & Maps
+
+		Welcome
+
+		## First stop
+
+		- **Visit** [Paris](https://example.org)
+		- London
+
+		---
+
+		Private speaker notes
+
+		## Schedule
+
+		| City | Days |
+		| --- | --- |
+		| Paris | 3 |
+
+		## Route
+
+		![City map](map.png)
+		"""
+		for theme in PowerPointTheme.allCases {
+			request.presentationStyle.theme = theme
+			for pair in theme.palette.testedTextPairs {
+				try verify(PowerPointTheme.contrastRatio(foreground: pair.foreground, background: pair.background) >= 4.5)
+			}
+			let plan = try await request.preparePresentation(source: source, to: target, language: "fr_CA",
+				snapshot: Data(text.utf8), title: "Travel", project: project)
+			try verify(!plan.review.required && plan.folder == nil)
+			let parts = try WordPackage.entries(from: plan.data, withPrefix: "")
+			for (path, bytes) in parts where path.hasSuffix(".xml") || path.hasSuffix(".rels") {
+				let parser = XMLParser(data: bytes)
+				parser.shouldProcessNamespaces = true
+				parser.shouldResolveExternalEntities = false
+				try verify(parser.parse() && parser.parserError == nil, path)
+			}
+			func xml(_ path: String) -> String { String(decoding: parts["ppt/" + path] ?? Data(), as: UTF8.self) }
+			try verify(xml("slides/slide1.xml").contains("Travel &amp; Maps"))
+			let first = xml("slides/slide2.xml")
+			try verify(first.contains("fr-CA") && first.contains("a:buChar") && !first.contains("Private speaker notes"))
+			try verify(xml("slides/_rels/slide2.xml.rels").contains("https://example.org"))
+			try verify(xml("notesSlides/notesSlide2.xml").contains("Private speaker notes"))
+			try verify(xml("slides/slide3.xml").contains("<a:tbl>"))
+			try verify(xml("slides/slide4.xml").contains("descr=\"City map\"") && parts.values.contains(png))
+			try verify(xml("slides/slide5.xml").isEmpty)
+			try verify(xml("theme/theme1.xml").contains(theme.palette.background))
+		}
+		let remote = "https://example.org/map.png"
+		let mock = try await PowerPointImageLoader.load(sources: [remote, "diagram.svg"], localImages: [
+			"diagram.svg": .init(data: Data("<svg/>".utf8), mediaType: "image/svg+xml")
+		], fetch: { url in
+			guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+				headerFields: ["Content-Type": "image/png"]) else { throw CheckFailure() }
+			return (png, response)
+		}, rasterizeSVG: { _ in png })
+		try verify(mock[remote]?.data == png && mock["diagram.svg"]?.mediaType == "image/png")
+		let full = "## Full slide\n\n" + String(repeating: "Long paragraph. ", count: 300)
+		do {
+			_ = try request.prepare(source: source, to: target, language: "en", snapshot: Data(full.utf8))
+			throw CheckFailure()
+		} catch PowerPointExportError.slideTooFull("Full slide") {}
+		let missing = Data("## Map\n\n![Map](missing.png)".utf8)
+		let denied = try await request.preparePresentation(source: source, to: target, language: "en",
+			snapshot: missing, title: "Map", project: project)
+		try verify(denied.review.missingImages == ["missing.png"])
+		let repaired = try await DocumentAssets.$selected.withValue(["missing.png": .init(data: png, mediaType: "image/png", fileName: "map.png")]) {
+			try await request.preparePresentation(source: source, to: target, language: "en",
+				snapshot: missing, title: "Map", project: project)
+		}
+		try verify(!repaired.review.required && (try WordPackage.entries(from: repaired.data, withPrefix: "ppt/media/")).values.contains(png))
+		try verify(try Data(contentsOf: source) == Data("Original".utf8))
+		print("PowerPoint themes, slides, tables, speaker notes, links and image recovery passed")
+	}
+}

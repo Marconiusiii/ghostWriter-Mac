@@ -29,6 +29,8 @@ struct ExportSheet: View {
 			switch options.format {
 			case .markdown:
 				EmptyView()
+			case .powerPoint:
+				PowerPointExportOptions(theme: $settings.presentationTheme)
 			case .epub:
 				EPUBExportOptions(style: $options.epubStyle, usesSmartPunctuation: $settings.usesSmartPunctuation,
 					reportError: reportError)
@@ -61,6 +63,7 @@ struct ExportSheet: View {
 	private func export() {
 		guard !exporting, let window = NSApp.keyWindow else { return }
 		var request = options
+		request.presentationStyle.theme = settings.presentationTheme
 		request.separator = settings.thematicSeparator
 		request.usesSmartPunctuation = settings.usesSmartPunctuation
 		let stylesheet = settings.wordStylesheet
@@ -111,12 +114,16 @@ struct ExportSheet: View {
 		var handled = Set<String>()
 		var offeredAccess = false
 		while true {
-			let project = [.html, .word, .pdf, .epub].contains(request.format) ? external.map {
+			let project = [.html, .word, .pdf, .epub, .powerPoint].contains(request.format) ? external.map {
 				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
 			} : nil
 			let plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
-				try DocumentAssets.$selected.withValue(recovered) {
-					try request.prepare(source: source, to: target, language: language, snapshot: current,
+				try await DocumentAssets.$selected.withValue(recovered) {
+					if request.format == .powerPoint {
+						return try await request.preparePresentation(source: source, to: target, language: language,
+							snapshot: current, title: name, project: project)
+					}
+					return try request.prepare(source: source, to: target, language: language, snapshot: current,
 										title: name, project: project)
 				}
 			}.value
