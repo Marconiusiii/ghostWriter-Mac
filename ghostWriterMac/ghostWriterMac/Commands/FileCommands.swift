@@ -31,14 +31,18 @@ extension DocumentCommands {
 struct FileCommands: DocumentCommands {
 	@Environment(\.openWindow) private var openWindow
 	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
+	@FocusedValue(\.styler) private var styler
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.movingDocument) private var movingDocument
 
 	var body: some Commands {
 		CommandGroup(replacing: .newItem) {
-			Button("New Document") { editors.newDocument() }
-				.keyboardShortcut("n")
+			if let styler {
+				Button("New Style…", action: styler.newStyle).keyboardShortcut("n")
+			} else {
+				Button("New Document") { editors.newDocument() }.keyboardShortcut("n")
+			}
 			Button("New Library Document...") {
 				if let active { active.present(.document, inRender: editors.renderActive) }
 				else if let store { store.sheet = .document(store.directory) }
@@ -101,7 +105,17 @@ struct FileCommands: DocumentCommands {
 			}
 			.keyboardShortcut("s", modifiers: [.command, .option])
 			.disabled(active == nil || active?.libraryURL != nil || editors.store.disconnected || editors.store.working)
-			if let active, let url = active.libraryURL {
+			if let styler {
+				if let entry = styler.selected {
+					Button("Duplicate Style…") { styler.perform(.duplicate, entry) }.keyboardShortcut("d")
+					if !entry.builtIn {
+						Button("Edit Style") { styler.perform(.edit, entry) }
+						Button("Rename Style…") { styler.perform(.rename, entry) }
+						Button("Delete Style…", role: .destructive) { styler.perform(.delete, entry) }
+							.keyboardShortcut(.delete, modifiers: .command)
+					}
+				}
+			} else if let active, let url = active.libraryURL {
 				Button("Rename...") { active.present(.rename, inRender: editors.renderActive) }
 				Button("Duplicate") { editors.store.duplicate(url, from: active) }
 			} else if let store {

@@ -1,5 +1,22 @@
 import SwiftUI
 
+struct StylerCommands {
+	let newStyle: () -> Void
+	let selected: PresentationStyleFile?
+	let perform: (PresentationStyleList.Action, PresentationStyleFile) -> Void
+}
+
+private struct StylerKey: FocusedValueKey {
+	typealias Value = StylerCommands
+}
+
+extension FocusedValues {
+	var styler: StylerCommands? {
+		get { self[StylerKey.self] }
+		set { self[StylerKey.self] = newValue }
+	}
+}
+
 struct StylerLibraryView: View {
 	static let windowID = "styler"
 	let library: DocumentStore
@@ -8,7 +25,7 @@ struct StylerLibraryView: View {
 	@State private var category: StylerSidebar.Category? = .powerPoint
 	@State private var selection: String?
 	@State private var request: NewPresentationStyleView.Request?
-	@State private var deleting: PresentationStyleFile?
+	@State private var deleting: DeletePresentationStyleView.Request?
 	@State private var error: String?
 
 	private var store: PresentationStyleStore { library.presentationStyles }
@@ -21,7 +38,7 @@ struct StylerLibraryView: View {
 				HStack {
 					Text("PowerPoint").ghostHeading()
 					Spacer()
-					Text("\(store.entries.count) styles").font(GhostType.detail)
+					Button("New Style…", action: newStyle).ghostPrimary()
 				}
 				if let problem = store.problem { Text(problem) }
 				PresentationStyleList(store: store, selection: $selection, perform: perform)
@@ -33,25 +50,10 @@ struct StylerLibraryView: View {
 		}
 		.frame(minHeight: GhostSize.windowHeight)
 		.navigationTitle("Styler")
-		.toolbar {
-			ToolbarItemGroup {
-				Button("New Style…") {
-					request = .init(mode: .create, source: selected ?? store.selected, root: store.root)
-				}
-				.ghostPrimary()
-				if let selected {
-					if !selected.builtIn {
-						Button("Edit") { perform(.edit, selected) }.ghostSecondary()
-					}
-					Button("Preview") { perform(.preview, selected) }.ghostSecondary()
-					Button("Duplicate…") { perform(.duplicate, selected) }.ghostSecondary()
-				}
-			}
-		}
-		.ghostToolbar()
+		.focusedSceneValue(\.styler, request == nil && deleting == nil && error == nil
+			? StylerCommands(newStyle: newStyle, selected: selected, perform: perform) : nil)
 		.onChange(of: state, initial: true) { _, value in
-			guard value == .key else { return }
-			NSApp.keyWindow?.labelNativeToolbar("Styler")
+			guard value == .key, deleting == nil else { return }
 			Task { await store.refresh() }
 		}
 		.onChange(of: store.root, initial: true) { selection = store.selectedID }
@@ -61,20 +63,36 @@ struct StylerLibraryView: View {
 				if action.mode != .rename { perform(.edit, entry) }
 			}
 		}
-		.alert("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil },
-			set: { if !$0 { deleting = nil } }), presenting: deleting) { entry in
-			Button("Delete", role: .destructive) {
-				Task {
-					do {
-						try await store.delete(entry)
-						selection = store.selectedID
-					} catch { self.error = error.localizedDescription }
-				}
+		.sheet(item: $deleting) { target in
+			DeletePresentationStyleView(request: target) {
+				await delete(target)
 			}
-			Button("Cancel", role: .cancel) {}
 		}
 		.alert("Could not update the style", isPresented: Binding(get: { error != nil },
 			set: { if !$0 { error = nil } })) { Button("OK") {} } message: { Text(error ?? "") }
+	}
+
+	private func newStyle() {
+		request = .init(mode: .create, source: selected ?? store.selected, root: store.root)
+	}
+
+	private func delete(_ target: DeletePresentationStyleView.Request) async {
+		defer { deleting = nil }
+		let entry = target.entry
+		do {
+			guard target.root == store.root, !entry.builtIn, store.custom.contains(entry) else {
+				throw PresentationStyleStorage.Failure.changed
+			}
+			if let editor = PresentationStyleWindowController.windows.editors[entry.id] {
+				guard await editor.reviewAndClose() else { return }
+				// Saving edits changes the version the user confirmed for deletion.
+				guard editor.session.original == entry else { return }
+			}
+			guard target.root == store.root else { throw PresentationStyleStorage.Failure.unavailable }
+			try await store.delete(entry)
+			PresentationStylePreviewWindow.close(entry.id)
+			selection = store.selectedID
+		} catch { self.error = error.localizedDescription }
 	}
 
 	private func perform(_ action: PresentationStyleList.Action, _ entry: PresentationStyleFile) {
@@ -86,16 +104,17 @@ struct StylerLibraryView: View {
 			PowerPointStyleDesigner.open(entry, store: store, settings: settings)
 		case .duplicate:
 			request = .init(mode: .duplicate, source: entry, root: store.root)
-		case .rename, .delete:
+		case .delete:
+			guard !entry.builtIn, let root = store.root, store.custom.contains(entry) else { return }
+			deleting = .init(entry: entry, root: root, cloud: library.storage.cloud)
+		case .rename:
 			Task {
 				if let editor = PresentationStyleWindowController.windows.editors[entry.id] {
 					guard await editor.reviewAndClose() else { return }
 				}
 				guard let current = store.custom.first(where: { $0.id == entry.id }) else { return }
 				PresentationStylePreviewWindow.close(entry.id)
-				if action == .rename {
-					request = .init(mode: .rename, source: current, root: store.root)
-				} else { deleting = current }
+				request = .init(mode: .rename, source: current, root: store.root)
 			}
 		}
 	}

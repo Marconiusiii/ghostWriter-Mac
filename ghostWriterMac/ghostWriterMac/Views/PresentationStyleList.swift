@@ -32,6 +32,26 @@ struct PresentationStyleList: View {
 	}
 
 	var body: some View {
+		VStack(spacing: 0) {
+			list
+			Divider()
+			HStack(spacing: GhostSpace.row) {
+				if let entry = store.entries.first(where: { $0.id == selection }) {
+					Button("Preview") { perform(.preview, entry) }.ghostSecondary()
+					Button("Duplicate…") { perform(.duplicate, entry) }.ghostSecondary()
+					if !entry.builtIn {
+						Button("Edit") { perform(.edit, entry) }.ghostSecondary()
+					}
+				}
+				Spacer()
+				Text("\(store.entries.count) styles").font(GhostType.detail)
+			}
+			.padding(GhostSpace.row)
+		}
+		.background(GhostPalette.panel)
+	}
+
+	private var list: some View {
 		List(selection: $selection) {
 			Section {
 				ForEach(PresentationStyleStore.builtIns) { entry in row(entry) }
@@ -47,6 +67,12 @@ struct PresentationStyleList: View {
 			if let entry = store.entries.first(where: { ids.contains($0.id) }) { actions(entry) }
 		} primaryAction: { ids in
 			if let entry = store.entries.first(where: { ids.contains($0.id) }) { open(entry) }
+		}
+		.onKeyPress(.space, phases: .down) { press in
+			guard press.modifiers.isEmpty,
+				let entry = store.entries.first(where: { $0.id == selection }) else { return .ignored }
+			perform(.preview, entry)
+			return .handled
 		}
 		.onKeyPress(.return) {
 			guard let entry = store.entries.first(where: { $0.id == selection }) else { return .ignored }

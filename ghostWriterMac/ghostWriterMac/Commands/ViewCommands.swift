@@ -3,6 +3,7 @@ import SwiftUI
 struct ViewCommands: Commands {
 	@Bindable var settings: AppSettings
 	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
+	@FocusedValue(\.styler) private var styler
 	let editors: EditorWindowManager
 	private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
 
@@ -16,6 +17,9 @@ struct ViewCommands: Commands {
 
 	var body: some Commands {
 		CommandGroup(after: .toolbar) {
+			if let styler, let entry = styler.selected {
+				Button("Preview Style") { styler.perform(.preview, entry) }
+			}
 			Divider()
 			Button(settings.statusBarEnabled ? "Hide Status Bar" : "Show Status Bar") {
 				settings.statusBarEnabled.toggle()
