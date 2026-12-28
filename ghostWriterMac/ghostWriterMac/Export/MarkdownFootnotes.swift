@@ -25,17 +25,24 @@ nonisolated struct FootnoteMark: Equatable, Sendable {
 
 	func navigationText(language: String = "en") -> [NavigationText] {
 		let baseLanguage = DocumentLanguage.baseLanguage(of: language)
-		let spanish = baseLanguage == "es"
+		let label: String
+		let back: String
+		switch baseLanguage {
+		case "de":
+			let swiss = Locale(identifier: DocumentLanguage.resolvedTag(language)).region?.identifier == "CH"
+			(label, back) = (swiss ? "Fussnote" : "Fußnote", " Zurück zu ")
+		case "es": (label, back) = ("Nota", " Volver a ")
+		case "nl": (label, back) = ("Voetnoot", " Terug naar ")
+		default: (label, back) = ("Footnote", " Return to ")
+		}
 		switch kind {
 		case .reference:
 			return [.init(text: "[\(referenceName)]", id: referenceID(occurrence), href: "#" + targetID)]
 		case .definition:
-			let swiss = Locale(identifier: DocumentLanguage.resolvedTag(language)).region?.identifier == "CH"
-			let label = baseLanguage == "de" ? (swiss ? "Fussnote" : "Fußnote") : (spanish ? "Nota" : "Footnote")
 			return [.init(text: "\(label) \(number): ", id: targetID)]
 		case .returns:
 			return returnLinks.map {
-				.init(text: (baseLanguage == "de" ? " Zurück zu " : (spanish ? " Volver a " : " Return to ")) + $0.name, href: "#" + $0.target)
+				.init(text: back + $0.name, href: "#" + $0.target)
 			}
 		}
 	}

@@ -63,19 +63,20 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		review.missingImages.insert(source)
 	}
 
-	func embeddedImage(_ source: String, budget: ExportImageResource.Budget) -> ExportImageResource.Resolved? {
+	func embeddedImage(_ source: String, budget: ExportImageResource.Budget, publication: Bool = false) -> ExportImageResource.Resolved? {
 		guard let reference = Reference(source), budget.canLoad else { return nil }
 		if let image = DocumentAssets.selected[source] ?? paginationImages?[source] {
+			guard !publication || ExportImageResource.hasValidImageData(image.data, mediaType: image.mediaType) else { return nil }
 			return budget.include(image.data) ? image : nil
 		}
 		var resolved: ExportImageResource.Resolved?
-		_ = collect(source, reference: reference, budget: budget) { resolved = $0 }
+		_ = collect(source, reference: reference, budget: budget, publication: publication) { resolved = $0 }
 		paginationImages?[source] = resolved
 		return resolved
 	}
 
 	private func collect(_ source: String, reference: Reference, budget: ExportImageResource.Budget?,
-						receiveImage: ((ExportImageResource.Resolved) -> Void)? = nil) -> String? {
+						publication: Bool = false, receiveImage: ((ExportImageResource.Resolved) -> Void)? = nil) -> String? {
 		do {
 			let file: URL
 			let access: ProjectFolder.Access?
@@ -110,7 +111,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 			}
 			if budget != nil || ExportImageResource.mediaType(for: ext) != nil {
 				if let receiveImage, let budget {
-					let resolved = supportsSVG ? ExportImageResource.readImage(file, budget: budget)
+					let resolved = publication || supportsSVG ? ExportImageResource.readImage(file, budget: budget)
 						: ExportImageResource.readEmbeddedImage(file, budget: budget)
 					guard let image = resolved else {
 						throw ProjectResourceResolver.Failure.unavailable

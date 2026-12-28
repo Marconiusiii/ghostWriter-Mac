@@ -34,6 +34,7 @@ import Foundation
 		try await PresentationStyleStorageChecks.run(root: root.appendingPathComponent(".style-storage", isDirectory: true), defaults: defaults)
 		try await PowerPointExportChecks.run(root: root.appendingPathComponent(".presentation-export", isDirectory: true))
 		try EPUBExportChecks.run(root: root.appendingPathComponent(".epub-export", isDirectory: true))
+		try await EBrailleWriterChecks.run(root: root.appendingPathComponent(".ebraille", isDirectory: true))
 		try SmartPunctuationChecks.run()
 		try await WordStylesheetChecks.run(root: root.appendingPathComponent(".word-styles", isDirectory: true), defaults: defaults)
 		try await UntitledDocumentChecks.run(root: root.appendingPathComponent(".drafts", isDirectory: true), defaults: defaults)

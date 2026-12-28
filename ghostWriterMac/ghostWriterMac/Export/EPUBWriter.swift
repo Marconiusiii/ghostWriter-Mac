@@ -48,7 +48,7 @@ nonisolated enum EPUBWriter {
 	}
 
 	// Strip control characters that XML 1.0 cannot represent, including in code samples.
-	private static func xmlData(_ text: String) -> Data {
+	static func xmlData(_ text: String) -> Data {
 		let valid = text.unicodeScalars.filter {
 			switch $0.value {
 			case 9, 10, 13, 32...0xD7FF, 0xE000...0xFFFD, 0x10000...0x10FFFF: true
@@ -186,11 +186,11 @@ nonisolated enum EPUBWriter {
 		return href
 	}
 
-	private static func escape(_ text: String) -> String {
+	static func escape(_ text: String) -> String {
 		MarkdownRenderer.escape(text)
 	}
 
-	private struct ImageResources {
+	struct ImageResources {
 		struct File {
 			let id: String
 			let href: String
@@ -208,7 +208,7 @@ nonisolated enum EPUBWriter {
 			for reference in references where seen.insert(reference.source).inserted {
 				try Task.checkCancellation()
 				let source = reference.source
-				guard let image = resources.embeddedImage(source, budget: budget) else {
+				guard let image = resources.embeddedImage(source, budget: budget, publication: true) else {
 					resources.unavailableImage(source)
 					continue
 				}
