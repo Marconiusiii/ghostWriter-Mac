@@ -244,6 +244,7 @@ nonisolated enum EBrailleWriter {
 		images: [EPUBWriter.ImageResources.File],
 		tactileHrefs: Set<String>
 	) -> String {
+		let contentProperties = images.contains { $0.mediaType == "image/svg+xml" } ? " properties=\"svg\"" : ""
 		let manifestImages = images.map { image in
 			"<item id=\"\(image.id)\" href=\"\(image.href)\" media-type=\"\(image.mediaType)\"/>"
 		}.joined(separator: "\n\t\t")
@@ -326,7 +327,7 @@ nonisolated enum EBrailleWriter {
 			</metadata>
 			<manifest>
 				<item id="nav" href="index.html" media-type="application/xhtml+xml" properties="nav"/>
-				<item id="content" href="content.xhtml" media-type="application/xhtml+xml"/>
+				<item id="content" href="content.xhtml" media-type="application/xhtml+xml"\(contentProperties)/>
 				<item id="style" href="style.css" media-type="text/css"/>
 				\(manifestImages)
 			</manifest>
@@ -373,7 +374,7 @@ nonisolated enum EBrailleWriter {
 				<link rel="publication" href="package.opf" type="application/oebps-package+xml"/>
 			</head>
 			<body>
-				<nav epub:type="toc" id="toc">
+				<nav epub:type="toc" id="toc" role="doc-toc">
 					\(contents)
 				</nav>
 			</body>

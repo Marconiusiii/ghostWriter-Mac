@@ -1,6 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The publication checks use the command-line translator independently of the app.
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+for tool in python3 lou_translate; do
+	if ! command -v "$tool" >/dev/null; then
+		echo "Install $tool to run the eBraille publication checks." >&2
+		exit 1
+	fi
+done
 sourceRoot=ghostWriterMac/ghostWriterMac
 mkdir -p build/Checks
 # Link the same pinned ZIPFoundation package used by the Mac target.

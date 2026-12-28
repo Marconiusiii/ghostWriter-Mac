@@ -75,6 +75,7 @@ enum EBrailleWriterChecks {
 
 	static func run(root: URL) async throws {
 		try checkSettings()
+		try await EBrailleValidationChecks.run(root: root.appendingPathComponent("validation", isDirectory: true))
 		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 		let source = root.appendingPathComponent("Book.md")
 		let destination = root.appendingPathComponent("Book.ebrl")
@@ -224,6 +225,8 @@ enum EBrailleWriterChecks {
 			"tactileGraphics\">SVG", "Press", "Original", "Rights", "Maps", "A route", "College"] {
 			try verify(opf.components(separatedBy: value).count == 2, value)
 		}
+		try verify(nav.contains(#"<nav epub:type="toc" id="toc" role="doc-toc">"#))
+		try verify(opf.contains(#"href="content.xhtml" media-type="application/xhtml+xml" properties="svg""#))
 		try verify(nav.contains("rel=\"publication\" href=\"package.opf\""))
 		try verify(parts["style.css"] != nil && parts.values.contains(svg))
 		// The parser adds a fourth heading for Footnotes.
