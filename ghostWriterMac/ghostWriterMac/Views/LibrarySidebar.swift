@@ -28,7 +28,7 @@ struct LibrarySidebar: View {
 				.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag))
 		}
 		.listStyle(.sidebar)
-		.ghostList("Library")
+		.ghostList("Sidebar")
 		.navigationSplitViewColumnWidth(ideal: GhostSize.sidebar)
 	}
 }
