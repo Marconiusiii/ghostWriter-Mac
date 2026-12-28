@@ -9,6 +9,7 @@ import SwiftUI
 				.ghostTheme(delegate.editors.settings)
 		}
 		.defaultSize(width: GhostSize.libraryWidth, height: GhostSize.defaultHeight)
+		.windowToolbarStyle(.expanded)
 		.commands {
 			ApplicationCommands(settings: delegate.editors.settings)
 			FileCommands(editors: delegate.editors)
