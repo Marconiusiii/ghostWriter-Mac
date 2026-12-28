@@ -113,6 +113,7 @@ import Foundation
 		try await DocumentSearchChecks.run(root: root)
 		try DocumentSortChecks.run(root: root)
 		try DocumentMovementChecks.run(root: root)
+		try await CompilationSelectionChecks.run(root: root.appendingPathComponent(".compilations", isDirectory: true))
 		try await SupportStoreChecks.run(defaults: defaults)
 	}
 

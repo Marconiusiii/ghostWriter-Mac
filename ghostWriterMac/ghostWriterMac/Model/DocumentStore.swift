@@ -92,6 +92,26 @@ enum LibrarySheet: Identifiable {
 	var root: URL { storage.root }
 	var directories: [URL] { [root] + folders.flatMap(\.flattened) }
 
+	func compilationSelection(in folder: URL) throws -> CompilationSelection {
+		let folders = directories
+		guard let scope = folders.first(where: { $0.path == folder.path }) else {
+			throw LibraryError.invalidLocation
+		}
+		// Group the existing Library snapshot once, without rescanning the disk,
+		// opening files, or depending on the currently displayed search results.
+		let siblings = Dictionary(grouping: documents + folders.dropFirst()) {
+			$0.deletingLastPathComponent().path
+		}
+		func selection(in directory: URL) -> CompilationSelection {
+			let urls = metadata.manuallyOrdered(siblings[directory.path] ?? [], in: directory)
+			return CompilationSelection(directory: directory, items: urls.map { url in
+				CompilationItem(id: url, isIncluded: metadata.details(for: url).included,
+					children: url.hasDirectoryPath ? selection(in: url) : nil)
+			})
+		}
+		return selection(in: scope)
+	}
+
 	var directory: URL {
 		if case let .folder(url) = location { return url }
 		return root

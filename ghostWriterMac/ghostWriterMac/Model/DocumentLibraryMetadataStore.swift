@@ -40,6 +40,19 @@ struct DocumentDetails: Codable, Equatable {
 		sorts[sortKey(folder)] ?? DocumentSort()
 	}
 
+	// The Library's visible sort puts pins first. Compilations use only saved
+	// sibling positions, with new files and folders in natural filename order.
+	func manuallyOrdered(_ urls: [URL], in folder: URL) -> [URL] {
+		let order = sort(for: folder).manualOrder
+		let ranks = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+		let ranked = urls.map { (url: $0, rank: ranks[key($0)] ?? Int.max, name: $0.lastPathComponent) }
+		return ranked.sorted {
+			if $0.rank != $1.rank { return $0.rank < $1.rank }
+			let comparison = $0.name.localizedStandardCompare($1.name)
+			return comparison == .orderedSame ? $0.url.path < $1.url.path : comparison == .orderedAscending
+		}.map(\.url)
+	}
+
 	func setSort(_ value: DocumentSort, for folder: URL?) {
 		sorts[sortKey(folder)] = value
 	}
