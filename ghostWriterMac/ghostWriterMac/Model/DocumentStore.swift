@@ -3,7 +3,12 @@ import Observation
 
 enum LibrarySheet: Identifiable {
 	case document(URL), folder(URL), rename(URL), move(URL), export(URL), wordCount(URL)
-	var id: String { String(describing: self) }
+	case compilation(CompilationSelection)
+
+	var id: String {
+		if case .compilation(let selection) = self { return "compilation:" + selection.directory.path }
+		return String(describing: self)
+	}
 }
 
 @MainActor @Observable final class DocumentStore {
@@ -91,6 +96,11 @@ enum LibrarySheet: Identifiable {
 	private(set) var selected: URL?
 	var root: URL { storage.root }
 	var directories: [URL] { [root] + folders.flatMap(\.flattened) }
+
+	func presentCompilation(in folder: URL) {
+		guard sheet == nil, !working, !disconnected else { return }
+		perform { sheet = .compilation(try compilationSelection(in: folder)) }
+	}
 
 	func compilationSelection(in folder: URL) throws -> CompilationSelection {
 		let folders = directories

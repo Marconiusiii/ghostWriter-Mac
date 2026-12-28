@@ -78,3 +78,12 @@ struct DocumentMovementActions: View {
 			.keyboardShortcut(shortcuts && end ? KeyboardShortcut(key, modifiers: [.command, .control, .shift]) : nil)
 	}
 }
+
+struct ExportCompilationButton: View {
+	let store: DocumentStore
+	let folder: URL
+
+	var body: some View {
+		Button("Export Compilation…") { store.presentCompilation(in: folder) }
+	}
+}

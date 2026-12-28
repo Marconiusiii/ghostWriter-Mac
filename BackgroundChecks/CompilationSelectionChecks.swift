@@ -47,6 +47,32 @@ enum CompilationSelectionChecks {
 		try verify(chapters.includedDocuments == [two, three, ten])
 		try verify(original.items[1].children == chapters)
 
+		store.presentCompilation(in: book)
+		guard case .compilation(var sheet) = store.sheet else { throw CheckFailure() }
+		try verify(sheet == original && sheet.hasReorderableContents)
+		try verify(sheet.items.last?.children?.hasReorderableContents == false)
+		sheet.items[1].isIncluded = true
+		try verify(sheet.move(two, step: .up) == nil)
+		try verify(sheet.move(two, step: .down) == .below(nested))
+		try verify(sheet.move(two, step: .up) == .above(nested))
+		try verify(sheet.move(two, step: .bottom) == .bottom)
+		try verify(sheet.move(two, step: .top) == .top)
+		try verify(sheet.move(ten, step: .down) == nil)
+		try verify(sheet.move(from: IndexSet(integer: 1), to: 3) == .below(appendix))
+		try verify(sheet.includedDocuments == [introduction, appendix, two, three, ten])
+		try verify(sheet.move(from: IndexSet(integer: 2), to: 0) == .above(introduction))
+		try verify(sheet.includedDocuments == [two, three, ten, introduction, appendix])
+		try verify(sheet.move(from: IndexSet(integer: 0), to: 1) == nil)
+		try verify(sheet.move(from: IndexSet(integer: 0), to: 10) == nil)
+		try verify(sheet.move(from: IndexSet([0, 1]), to: 3) == nil)
+		store.sheet = nil
+		store.sheetDismissed()
+		store.presentCompilation(in: book)
+		guard case .compilation(let fresh) = store.sheet else { throw CheckFailure() }
+		try verify(fresh == original)
+		store.sheet = nil
+		store.sheetDismissed()
+
 		var selection = original
 		selection.items[1].isIncluded = true
 		try verify(selection.includedDocuments == [introduction, two, three, ten, appendix])

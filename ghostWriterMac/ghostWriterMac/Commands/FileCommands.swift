@@ -142,6 +142,9 @@ struct FileCommands: DocumentCommands {
 				else if let store, let url = store.selected { store.sheet = .export(url) }
 			}
 			.keyboardShortcut("e").disabled(active == nil && store?.selected == nil)
+			if let store, case .folder(let folder) = store.location {
+				ExportCompilationButton(store: store, folder: folder)
+			}
 		}
 	}
 }
