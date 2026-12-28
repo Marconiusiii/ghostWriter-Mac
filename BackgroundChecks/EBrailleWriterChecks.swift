@@ -1,7 +1,60 @@
 import Foundation
 
 enum EBrailleWriterChecks {
+	private static func checkSettings() throws {
+		let name = "eBrailleSettings-" + UUID().uuidString
+		guard let defaults = UserDefaults(suiteName: name) else { throw CheckFailure() }
+		defer { defaults.removePersistentDomain(forName: name) }
+		let settings = AppSettings(defaults: defaults)
+		let initial = EBrailleMetadata(grade: .grade2, isCompleteTranscription: true)
+		try verify(settings.eBrailleMetadataDefaults == initial)
+
+		let saved = EBrailleMetadata(creator: "Ana", transcriber: "Centro", grade: .spanishGrade1,
+			copyrightYear: "2024/2/29", isCompleteTranscription: false, source: "Atlas",
+			publisher: "Press", rights: "© Ana", subject: "Maps",
+			descriptionText: "Northern coast\nSouthern coast", educationLevel: "College")
+		settings.eBrailleCreator = saved.creator
+		settings.eBrailleTranscriber = saved.transcriber
+		settings.eBrailleGrade = saved.grade
+		settings.eBrailleCopyrightDate = saved.copyrightYear
+		settings.eBrailleIsCompleteDocument = saved.isCompleteTranscription
+		settings.eBrailleSource = saved.source
+		settings.eBraillePublisher = saved.publisher
+		settings.eBrailleRights = saved.rights
+		settings.eBrailleSubject = saved.subject
+		settings.eBrailleDescription = saved.descriptionText
+		settings.eBrailleEducationLevel = saved.educationLevel
+
+		let reopened = AppSettings(defaults: defaults)
+		try verify(reopened.eBrailleMetadataDefaults == saved)
+		var publication = reopened.eBrailleMetadataDefaults
+		try verify(publication.effectiveCopyrightYear == "2024-02-29")
+		publication.creator = "Another author"
+		publication.grade = .germanGrade2
+		publication.copyrightYear = "2023-02-29"
+		try verify(publication.validationMessage != nil)
+		try verify(reopened.eBrailleMetadataDefaults == saved)
+		try verify(AppSettings(defaults: defaults).eBrailleMetadataDefaults == saved)
+
+		for grade in BrailleGrade.allCases {
+			reopened.eBrailleGrade = grade
+			try verify(AppSettings(defaults: defaults).eBrailleMetadataDefaults.grade == grade)
+		}
+		reopened.eBrailleIsCompleteDocument = true
+		reopened.eBrailleGrade = .grade2
+		for field in [\AppSettings.eBrailleCreator, \.eBrailleTranscriber, \.eBrailleCopyrightDate,
+			\.eBrailleSource, \.eBraillePublisher, \.eBrailleRights, \.eBrailleSubject,
+			\.eBrailleDescription, \.eBrailleEducationLevel] {
+			reopened[keyPath: field] = ""
+		}
+		try verify(AppSettings(defaults: defaults).eBrailleMetadataDefaults == initial)
+		defaults.set("unknown", forKey: "eBrailleGrade")
+		try verify(AppSettings(defaults: defaults).eBrailleGrade == .grade2)
+		print("eBraille defaults, persistence, publication overrides and clearing fields passed")
+	}
+
 	static func run(root: URL) async throws {
+		try checkSettings()
 		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 		let source = root.appendingPathComponent("Book.md")
 		let destination = root.appendingPathComponent("Book.ebrl")

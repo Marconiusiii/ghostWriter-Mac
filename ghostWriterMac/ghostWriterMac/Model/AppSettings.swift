@@ -104,6 +104,56 @@ enum RenderLocation: String {
 	var wordStylesheet: String {
 		didSet { defaults.set(wordStylesheet, forKey: "wordStylesheet") }
 	}
+	var eBrailleCreator: String {
+		didSet { defaults.set(eBrailleCreator, forKey: "eBrailleCreator") }
+	}
+	var eBrailleTranscriber: String {
+		didSet { defaults.set(eBrailleTranscriber, forKey: "eBrailleTranscriber") }
+	}
+	var eBrailleGrade: BrailleGrade {
+		didSet { defaults.set(eBrailleGrade.rawValue, forKey: "eBrailleGrade") }
+	}
+	var eBrailleCopyrightDate: String {
+		didSet { defaults.set(eBrailleCopyrightDate, forKey: "eBrailleCopyrightDate") }
+	}
+	var eBrailleIsCompleteDocument: Bool {
+		didSet { defaults.set(eBrailleIsCompleteDocument, forKey: "eBrailleIsCompleteDocument") }
+	}
+	var eBrailleSource: String {
+		didSet { defaults.set(eBrailleSource, forKey: "eBrailleSource") }
+	}
+	var eBraillePublisher: String {
+		didSet { defaults.set(eBraillePublisher, forKey: "eBraillePublisher") }
+	}
+	var eBrailleRights: String {
+		didSet { defaults.set(eBrailleRights, forKey: "eBrailleRights") }
+	}
+	var eBrailleSubject: String {
+		didSet { defaults.set(eBrailleSubject, forKey: "eBrailleSubject") }
+	}
+	var eBrailleDescription: String {
+		didSet { defaults.set(eBrailleDescription, forKey: "eBrailleDescription") }
+	}
+	var eBrailleEducationLevel: String {
+		didSet { defaults.set(eBrailleEducationLevel, forKey: "eBrailleEducationLevel") }
+	}
+
+	var eBrailleMetadataDefaults: EBrailleMetadata {
+		EBrailleMetadata(
+			creator: eBrailleCreator,
+			transcriber: eBrailleTranscriber,
+			grade: eBrailleGrade,
+			copyrightYear: eBrailleCopyrightDate,
+			isCompleteTranscription: eBrailleIsCompleteDocument,
+			source: eBrailleSource,
+			publisher: eBraillePublisher,
+			rights: eBrailleRights,
+			subject: eBrailleSubject,
+			descriptionText: eBrailleDescription,
+			educationLevel: eBrailleEducationLevel
+		)
+	}
+
 	func brfOptions(for language: String) -> BRFWriter.Options {
 		let base = DocumentLanguage.baseLanguage(of: language)
 		var options = BRFWriter.Options()
@@ -169,6 +219,17 @@ enum RenderLocation: String {
 
 	init(defaults: UserDefaults = .standard) {
 		self.defaults = defaults
+		eBrailleCreator = defaults.string(forKey: "eBrailleCreator") ?? ""
+		eBrailleTranscriber = defaults.string(forKey: "eBrailleTranscriber") ?? ""
+		eBrailleGrade = defaults.string(forKey: "eBrailleGrade").flatMap(BrailleGrade.init(rawValue:)) ?? .grade2
+		eBrailleCopyrightDate = defaults.string(forKey: "eBrailleCopyrightDate") ?? ""
+		eBrailleIsCompleteDocument = defaults.object(forKey: "eBrailleIsCompleteDocument") as? Bool ?? true
+		eBrailleSource = defaults.string(forKey: "eBrailleSource") ?? ""
+		eBraillePublisher = defaults.string(forKey: "eBraillePublisher") ?? ""
+		eBrailleRights = defaults.string(forKey: "eBrailleRights") ?? ""
+		eBrailleSubject = defaults.string(forKey: "eBrailleSubject") ?? ""
+		eBrailleDescription = defaults.string(forKey: "eBrailleDescription") ?? ""
+		eBrailleEducationLevel = defaults.string(forKey: "eBrailleEducationLevel") ?? ""
 		thematicSeparator = defaults.string(forKey: "thematicSeparator").flatMap(ThematicSeparator.init(rawValue:)) ?? .none
 		wordStylesheet = defaults.string(forKey: "wordStylesheet") ?? ""
 		usesSmartPunctuation = defaults.bool(forKey: "usesSmartPunctuation")

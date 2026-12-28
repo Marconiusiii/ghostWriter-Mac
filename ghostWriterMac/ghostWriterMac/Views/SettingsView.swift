@@ -18,6 +18,8 @@ struct SettingsView: View {
 				.tabItem { Label("Editor", systemImage: "textformat.size") }
 			RenderingSettingsView()
 				.tabItem { Label("Rendering", systemImage: "doc.richtext") }
+			MetadataSettingsView()
+				.tabItem { Label("eBraille", systemImage: "circle.grid.2x2") }
 		}
 		.navigationTitle("Settings")
 		.fixedSize()
