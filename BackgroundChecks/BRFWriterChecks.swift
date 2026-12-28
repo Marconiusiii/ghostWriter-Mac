@@ -32,6 +32,7 @@ enum BRFWriterChecks {
 		try await documentUsesOnlyStandardBRFAndExpectedContractions()
 		try await localizedDescriptions()
 		try await savedFiles(root: root)
+		try await exportOptions(root: root)
 		print("BRF cell mapping, Markdown, language, layout, saved files, cancellation and recovery passed")
 	}
 
@@ -543,7 +544,11 @@ enum BRFWriterChecks {
 				let setup = numbered ? BRFWriter.PageSetup(cellsPerLine: 20, linesPerPage: 6) : .standard
 				let data = try await BRFWriter.write(markdown: markdown, title: "Notes", grade: grade,
 					pageSetup: setup, outputPurpose: purpose, translator: translator)
-				let writer = ExportResourceWriter(destination: destination, data: data, review: .init(), folder: nil, copies: [])
+				var request = DocumentExporter()
+				request.format = .brf
+				request.brf = .init(grade: grade, purpose: purpose, customLayout: numbered, customPage: setup)
+				let writer = try await request.prepareExport(source: nil, to: destination, language: grade.languageTag,
+					snapshot: Data(markdown.utf8), title: "Notes")
 				try writer.write()
 				let saved = try Data(contentsOf: destination)
 				try verify(saved == data && !saved.isEmpty && saved.allSatisfy { allowed.contains(Int($0)) })
@@ -566,8 +571,9 @@ enum BRFWriterChecks {
 		let previous = try Data(contentsOf: destination)
 		let cancelled = Task {
 			withUnsafeCurrentTask { $0?.cancel() }
-			let data = try await BRFWriter.write(markdown: markdown, title: "", grade: .grade1, translator: translator)
-			try ExportResourceWriter(destination: destination, data: data, review: .init(), folder: nil, copies: []).write()
+			var request = DocumentExporter()
+			request.format = .brf
+			try await request.prepareExport(source: nil, to: destination, language: "en", snapshot: Data(markdown.utf8)).write()
 		}
 		do {
 			try await cancelled.value
@@ -576,5 +582,57 @@ enum BRFWriterChecks {
 		try verify(try Data(contentsOf: destination) == previous)
 		let recovered = try await BRFWriter.write(markdown: "brown words", title: "", grade: .grade2, translator: translator)
 		try verify(String(decoding: recovered, as: UTF8.self).contains("BR[N ^WS"))
+	}
+
+	private static func exportOptions(root: URL) async throws {
+		let suite = "BRF-" + UUID().uuidString
+		let defaults = UserDefaults(suiteName: suite)!
+		defer { defaults.removePersistentDomain(forName: suite) }
+		let settings = AppSettings(defaults: defaults)
+		try verify(settings.brfOptions(for: "en-US") == BRFWriter.Options())
+		try verify(settings.brfOptions(for: "es-MX").grade == .spanishGrade1)
+		try verify(settings.brfOptions(for: "de-CH").grade == .germanGrade1)
+		try verify(settings.brfOptions(for: "nl-NL").grade == .dutchUncontracted)
+		let library = DocumentStorage(root: root.appendingPathComponent("Library"))
+		try library.prepare()
+		let source = library.root.appendingPathComponent("Notes.md")
+		let destination = root.appendingPathComponent("Notes.brf")
+		let original = Data("\u{feff}# Notes\r\n\r\nEl tren de Madrid\r\n\r\n![Mapa](missing.png)".utf8)
+		try original.write(to: source)
+		var request = DocumentExporter()
+		request.format = .brf
+		try verify(request.format.contentType.preferredFilenameExtension == "brf")
+		request.brf = .init(grade: .spanishGrade2, purpose: .embossedPages, includePageNumbers: false,
+			customLayout: true, customPage: .init(cellsPerLine: 24, linesPerPage: 8))
+		try verify(settings.brfOptions(for: "es").grade == .spanishGrade1)
+		let plan = try await request.prepareExport(source: source, to: destination, language: "es")
+		try verify(!plan.review.required && plan.copies.isEmpty && plan.folder == nil)
+		try plan.write()
+		let expected = try await BRFWriter.write(markdown: "# Notes\n\nEl tren de Madrid\n\n![Mapa](missing.png)",
+			title: "Notes", grade: .spanishGrade2, pageSetup: request.brf.page, outputPurpose: .embossedPages,
+			includeBraillePageNumbers: false, translator: LiblouisBridge.shared)
+		try verify(try Data(contentsOf: destination) == expected)
+		try verify(try Data(contentsOf: source) == original)
+		settings.rememberBRF(request.brf, for: "es-MX")
+		let reloaded = AppSettings(defaults: defaults)
+		try verify(reloaded.brfOptions(for: "es-ES") == request.brf)
+		try verify(reloaded.brfOptions(for: "en").grade == .grade2)
+		request.brf.customLayout = false
+		try verify(request.brf.page == .standard)
+		reloaded.rememberBRF(request.brf, for: "es")
+		var restored = settings.brfOptions(for: "es")
+		try verify(!restored.customLayout && restored.page == .standard)
+		restored.customLayout = true
+		try verify(restored.page == .init(cellsPerLine: 24, linesPerPage: 8))
+		defaults.set(0, forKey: "brfCellsPerLine")
+		defaults.set(-1, forKey: "brfLinesPerPage")
+		try verify(settings.brfOptions(for: "es").customPage == .standard)
+		request.brf = .init()
+		request.usesSmartPunctuation = true
+		let smart = try await request.prepareExport(source: nil, to: destination, language: "en",
+			snapshot: Data("\"Yes\"... and `code...`".utf8), title: "Notes...")
+		let formatted = try await BRFWriter.write(markdown: "“Yes”… and `code...`", title: "Notes…",
+			grade: .grade2, translator: LiblouisBridge.shared)
+		try verify(smart.data == formatted)
 	}
 }

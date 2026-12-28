@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated struct DocumentExporter: Sendable {
 	var format = DocumentExportFormat.markdown
+	var brf = BRFWriter.Options()
 	var presentationStyle = PresentationStyle()
 	var wordTheme: WordExportTheme?
 	var usesSmartPunctuation = false
@@ -46,10 +47,38 @@ nonisolated struct DocumentExporter: Sendable {
 		try prepare(source: source, to: destination, language: language, snapshot: snapshot, title: title).write()
 	}
 
+	func prepareExport(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
+		title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) async throws -> ExportResourceWriter {
+		switch format {
+		case .brf:
+			try Task.checkCancellation()
+			let name = source?.deletingPathExtension().lastPathComponent ?? title
+			let markdown = try decoded(input(source, destination, snapshot, name), name: name)
+			var document = MarkdownDocumentParser.parse(markdown)
+			var exportTitle = name
+			if usesSmartPunctuation {
+				document.blocks = try SmartPunctuation.blocks(document.blocks)
+				exportTitle = SmartPunctuation.convert([.init(text: name)])[0]
+			}
+			let data = try await BRFWriter.write(markdown: markdown, title: exportTitle, grade: brf.grade,
+				pageSetup: brf.page, outputPurpose: brf.purpose, includeBraillePageNumbers: brf.includePageNumbers,
+				translator: LiblouisBridge.shared, documentLanguage: language, preparedDocument: document)
+			return ExportResourceWriter(destination: destination, data: data, review: .init(), folder: nil, copies: [])
+		case .powerPoint:
+			return try await preparePresentation(source: source, to: destination, language: language,
+				snapshot: snapshot, title: title, project: project)
+		default:
+			return try prepare(source: source, to: destination, language: language,
+				snapshot: snapshot, title: title, project: project)
+		}
+	}
+
 	func prepare(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
 				title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) throws -> ExportResourceWriter {
 		let name = source?.deletingPathExtension().lastPathComponent ?? title
 		let data = try input(source, destination, snapshot, name)
+		// BRF requires asynchronous translation. Never fall through to the HTML converter.
+		guard format != .brf else { throw Failure.write(destination.lastPathComponent) }
 		let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
 		let result = try convert(data, source: source, title: name, language: language, resources: resources)
 		guard !resources.referencesDestination else { throw Failure.sameFile }

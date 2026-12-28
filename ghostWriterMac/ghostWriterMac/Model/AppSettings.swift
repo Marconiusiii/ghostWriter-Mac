@@ -104,6 +104,32 @@ enum RenderLocation: String {
 	var wordStylesheet: String {
 		didSet { defaults.set(wordStylesheet, forKey: "wordStylesheet") }
 	}
+	func brfOptions(for language: String) -> BRFWriter.Options {
+		let base = DocumentLanguage.baseLanguage(of: language)
+		var options = BRFWriter.Options()
+		options.grade = defaults.string(forKey: "brfGrade.\(base)").flatMap(BrailleGrade.init(rawValue:))
+			?? BrailleGrade.suggested(for: language, englishDefault: .grade2)
+		options.purpose = defaults.string(forKey: "brfPurpose").flatMap(BRFWriter.OutputPurpose.init(rawValue:))
+			?? .brailleDisplay
+		options.includePageNumbers = defaults.object(forKey: "brfPageNumbers") as? Bool ?? true
+		options.customLayout = defaults.bool(forKey: "brfCustomLayout")
+		let cells = defaults.integer(forKey: "brfCellsPerLine")
+		let lines = defaults.integer(forKey: "brfLinesPerPage")
+		if BRFWriter.PageSetup.cellChoices.contains(cells) { options.customPage.cellsPerLine = cells }
+		if BRFWriter.PageSetup.lineChoices.contains(lines) { options.customPage.linesPerPage = lines }
+		return options
+	}
+
+	func rememberBRF(_ options: BRFWriter.Options, for language: String) {
+		let base = DocumentLanguage.baseLanguage(of: language)
+		defaults.set(options.grade.rawValue, forKey: "brfGrade.\(base)")
+		defaults.set(options.purpose.rawValue, forKey: "brfPurpose")
+		defaults.set(options.includePageNumbers, forKey: "brfPageNumbers")
+		defaults.set(options.customLayout, forKey: "brfCustomLayout")
+		defaults.set(options.customPage.cellsPerLine, forKey: "brfCellsPerLine")
+		defaults.set(options.customPage.linesPerPage, forKey: "brfLinesPerPage")
+	}
+
 	var usesSmartPunctuation: Bool {
 		didSet { defaults.set(usesSmartPunctuation, forKey: "usesSmartPunctuation") }
 	}

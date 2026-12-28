@@ -36,9 +36,17 @@ enum UntitledDocumentChecks {
 			var exporter = DocumentExporter()
 			exporter.format = format
 			let copy = root.appendingPathComponent(format.filename(for: "Copy"))
-			try exporter.write(source: nil, to: copy, language: "en", snapshot: buffer.exportData, title: draft.title)
+			let plan = try await exporter.prepareExport(source: nil, to: copy, language: "en",
+				snapshot: buffer.exportData, title: draft.title)
+			try plan.write()
 			let contents = try DocumentExportChecks.contents(of: copy, format: format)
-			try verify(contents.contains(text))
+			if format == .brf {
+				let expected = try await BRFWriter.write(markdown: text, title: draft.title,
+					grade: .grade2, translator: LiblouisBridge.shared)
+				try verify(Data(contents.utf8) == expected)
+			} else {
+				try verify(contents.contains(text))
+			}
 		}
 		try verify(draft.url == nil && buffer.dirty)
 		let file = root.appendingPathComponent("Saved.md")

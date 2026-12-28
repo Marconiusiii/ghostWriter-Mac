@@ -36,18 +36,26 @@ enum ExternalDocumentChecks {
 		for format in DocumentExportFormat.allCases {
 			export.format = format
 			let copy = root.appendingPathComponent(format.filename(for: "Copy"))
-			try export.write(source: file, to: copy, language: "en", snapshot: session.buffer.exportData)
+			let plan = try await export.prepareExport(source: file, to: copy, language: "en",
+				snapshot: session.buffer.exportData, title: file.deletingPathExtension().lastPathComponent)
+			try plan.write()
 			let contents = try DocumentExportChecks.contents(of: copy, format: format)
-			try verify(contents.contains(updated))
+			if format == .brf {
+				let expected = try await BRFWriter.write(markdown: updated, title: file.deletingPathExtension().lastPathComponent,
+					grade: .grade2, translator: LiblouisBridge.shared)
+				try verify(Data(contents.utf8) == expected)
+			} else {
+				try verify(contents.contains(updated))
+			}
 		}
 		do {
-			try export.write(source: file, to: alias, language: "en", snapshot: session.buffer.exportData)
+			try await export.prepareExport(source: file, to: alias, language: "en", snapshot: session.buffer.exportData).write()
 			throw CheckFailure()
 		} catch DocumentExporter.Failure.sameFile {}
 		let linked = root.appendingPathComponent("Same.md")
 		try FileManager.default.linkItem(at: file, to: linked)
 		do {
-			try export.write(source: file, to: linked, language: "en", snapshot: session.buffer.exportData)
+			try await export.prepareExport(source: file, to: linked, language: "en", snapshot: session.buffer.exportData).write()
 			throw CheckFailure()
 		} catch DocumentExporter.Failure.sameFile {}
 		try verify(try Data(contentsOf: file) == original)

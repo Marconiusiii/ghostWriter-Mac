@@ -3,9 +3,19 @@ import Foundation
 
 nonisolated enum BRFWriter {
 
-	enum OutputPurpose: Equatable, Sendable {
+	enum OutputPurpose: String, Sendable {
 		case brailleDisplay
 		case embossedPages
+	}
+
+	struct Options: Equatable, Sendable {
+		var grade: BrailleGrade = .grade2
+		var purpose: OutputPurpose = .brailleDisplay
+		var includePageNumbers = true
+		var customLayout = false
+		var customPage = PageSetup.standard
+
+		var page: PageSetup { customLayout ? customPage : .standard }
 	}
 
 	/// Page geometry. The defaults use the common 40-cell by 25-line page.
@@ -14,6 +24,8 @@ nonisolated enum BRFWriter {
 		var linesPerPage: Int = 25
 
 		static let standard = PageSetup()
+		static let cellChoices = [20, 24, 27, 30, 32, 34, 38, 40, 42]
+		static let lineChoices = [6, 8, 10, 20, 24, 25, 26, 28, 30]
 	}
 
 	struct RenderedBlock: Equatable, Sendable {

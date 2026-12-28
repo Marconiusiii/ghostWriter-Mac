@@ -5,9 +5,10 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 	case plainText = "txt"
 	case html = "html"
 	case word = "docx"
+	case powerPoint = "pptx"
 	case pdf = "pdf"
 	case epub = "epub"
-	case powerPoint = "pptx"
+	case brf = "brf"
 
 	var label: String {
 		switch self {
@@ -15,9 +16,10 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .plainText: String(localized: "Plain Text")
 		case .html: "HTML"
 		case .word: "Microsoft Word"
+		case .powerPoint: "Microsoft PowerPoint"
 		case .pdf: "PDF"
 		case .epub: "EPUB"
-		case .powerPoint: "Microsoft PowerPoint"
+		case .brf: "Braille Ready Format"
 		}
 	}
 
@@ -27,7 +29,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .plainText: .plainText
 		case .html: .html
 		case .pdf: .pdf
-		case .epub, .powerPoint: UTType(filenameExtension: rawValue) ?? .data
+		case .epub, .powerPoint, .brf: UTType(filenameExtension: rawValue) ?? .data
 		case .word: UTType(filenameExtension: rawValue) ?? .data
 		}
 	}

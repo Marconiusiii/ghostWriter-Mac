@@ -29,6 +29,8 @@ struct ExportSheet: View {
 			switch options.format {
 			case .markdown:
 				EmptyView()
+			case .brf:
+				BRFExportOptions(options: $options.brf)
 			case .powerPoint:
 				PowerPointExportOptions(store: store.presentationStyles)
 			case .epub:
@@ -52,6 +54,7 @@ struct ExportSheet: View {
 		.interactiveDismissDisabled(exporting)
 		.ghostSheet("Export")
 		.onAppear {
+			options.brf = settings.brfOptions(for: details.language)
 			options.style = details.style ?? settings.defaultStyle
 		}
 	}
@@ -91,6 +94,7 @@ struct ExportSheet: View {
 					}
 					guard try await save(request, source: source, target: target, language: language,
 						name: name, snapshot: snapshot, external: session?.externalURL, window: window) else { return }
+					if request.format == .brf { settings.rememberBRF(request.brf, for: language) }
 					dismiss()
 				} catch {
 					reportError(error.localizedDescription)
@@ -119,12 +123,8 @@ struct ExportSheet: View {
 			} : nil
 			let plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
 				try await DocumentAssets.$selected.withValue(recovered) {
-					if request.format == .powerPoint {
-						return try await request.preparePresentation(source: source, to: target, language: language,
-							snapshot: current, title: name, project: project)
-					}
-					return try request.prepare(source: source, to: target, language: language, snapshot: current,
-										title: name, project: project)
+					try await request.prepareExport(source: source, to: target, language: language,
+						snapshot: current, title: name, project: project)
 				}
 			}.value
 			let missing = plan.review.missingImages.subtracting(handled)
