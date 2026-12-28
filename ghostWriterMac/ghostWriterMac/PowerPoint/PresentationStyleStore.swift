@@ -96,11 +96,11 @@ import Observation
 	}
 
 	@discardableResult func save(_ style: PresentationStyle, name: String,
-		replacing previous: Entry? = nil) async throws -> Entry {
+		replacing previous: Entry? = nil, newID: String? = nil) async throws -> Entry {
 		guard let root, !loading, !writing else { throw PresentationStyleStorage.Failure.unavailable }
 		guard validName(name, renaming: previous?.id) else { throw LibraryError.exists }
 		if let previous, !custom.contains(previous) { throw PresentationStyleStorage.Failure.changed }
-		let entry = Entry(id: previous?.id ?? UUID().uuidString,
+		let entry = Entry(id: previous?.id ?? newID ?? UUID().uuidString,
 			name: name.trimmingCharacters(in: .whitespacesAndNewlines), style: style)
 		writing = true
 		defer {

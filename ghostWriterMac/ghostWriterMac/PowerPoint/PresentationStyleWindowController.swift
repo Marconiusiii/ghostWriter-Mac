@@ -9,16 +9,40 @@ import Observation
 
 	let store: PresentationStyleStore
 	private(set) var original: PresentationStyleFile
+	private let root: URL?
+	private(set) var isNew: Bool
 	var draft: PresentationStyle
+	var title: String { "\(original.name) — PowerPoint Styler" }
+	var pendingColor: String?
+	var preview: PresentationStyle {
+		var result = draft
+		if let pendingColor { result[color: color] = pendingColor }
+		return result
+	}
+
+	func finishColor(accept: Bool) {
+		if accept, let pendingColor {
+			draft[color: color] = pendingColor
+			invalidColor = false
+		}
+		pendingColor = nil
+	}
+
+	func restoreDefaults() {
+		let theme = draft.theme
+		draft = PresentationStyle()
+		draft.theme = theme
+		invalidColor = false
+	}
 	var category: Category? = .typography
 	var role = PresentationText.body
 	var color = PresentationColor.background
 	var invalidColor = false
 	var saving = false
-	var changed: Bool { draft != original.style || invalidColor }
-	var canSave: Bool { changed && !invalidColor && !saving }
+	var changed: Bool { isNew || draft != original.style || invalidColor }
+	var canSave: Bool { changed && pendingColor == nil && !invalidColor && !saving }
 	var status: PresentationStyleEvaluator.Status {
-		let evaluator = PresentationStyleEvaluator(style: draft)
+		let evaluator = PresentationStyleEvaluator(style: preview)
 		switch category ?? .typography {
 		case .typography: return evaluator.typography(role)
 		case .colors: return evaluator.contrast(color)
@@ -26,17 +50,21 @@ import Observation
 		}
 	}
 
-	init(_ entry: PresentationStyleFile, store: PresentationStyleStore) {
+	init(_ entry: PresentationStyleFile, store: PresentationStyleStore, isNew: Bool = false) {
+		self.isNew = isNew
+		root = store.root
 		original = entry
 		draft = entry.style
 		self.store = store
 	}
 
 	func save() async throws {
-		guard canSave else { throw PresentationStyleStorage.Failure.unavailable }
+		guard canSave, root == store.root else { throw PresentationStyleStorage.Failure.unavailable }
 		saving = true
 		defer { saving = false }
-		original = try await store.save(draft, name: original.name, replacing: original)
+		original = try await store.save(draft, name: original.name, replacing: isNew ? nil : original,
+			newID: isNew ? original.id : nil)
+		isNew = false
 	}
 }
 
@@ -48,12 +76,14 @@ import Observation
 	static let windows = Windows()
 	let session: PresentationStyleSession
 	private var reviewing = false
+	var onCreated: (() -> Void)?
 
 	init(session: PresentationStyleSession, content: NSViewController, size: NSSize) {
 		self.session = session
 		let window = NSWindow(contentViewController: content)
 		super.init(window: window)
-		window.title = "\(session.original.name) — PowerPoint Styler"
+		window.title = session.title
+		window.isDocumentEdited = session.changed
 		window.tabbingMode = .disallowed
 		window.isReleasedWhenClosed = false
 		window.setContentSize(size)
@@ -85,13 +115,30 @@ import Observation
 		if let window { EditorAnnouncements.status(session.status.message, in: window) }
 	}
 
-	func save() {
-		Task { _ = await saveChanges() }
+	func cancel() {
+		guard !reviewing, !session.saving, session.pendingColor == nil else { return }
+		window?.close()
+	}
+
+	func save(closeAfterSaving: Bool = false) {
+		guard !reviewing, !session.saving, session.pendingColor == nil, !session.invalidColor else { return }
+		guard session.changed else {
+			if closeAfterSaving { window?.close() }
+			return
+		}
+		reviewing = true
+		Task {
+			defer { reviewing = false }
+			guard await saveChanges() else { return }
+			if closeAfterSaving { window?.close() }
+		}
 	}
 
 	private func saveChanges() async -> Bool {
 		do {
 			try await session.save()
+			onCreated?()
+			onCreated = nil
 			window?.isDocumentEdited = false
 			return true
 		} catch {
@@ -107,6 +154,9 @@ import Observation
 
 	func reviewAndClose() async -> Bool {
 		guard let window, !reviewing, !session.saving, window.attachedSheet == nil else { return false }
+		if session.pendingColor != nil {
+			NSColorPanel.shared.close()
+		}
 		reviewing = true
 		defer { reviewing = false }
 		if session.changed {

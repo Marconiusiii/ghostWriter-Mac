@@ -59,8 +59,14 @@ struct StylerLibraryView: View {
 		.onChange(of: store.root, initial: true) { selection = store.selectedID }
 		.sheet(item: $request) { action in
 			NewPresentationStyleView(request: action, store: store) { entry in
-				selection = entry.id
-				if action.mode != .rename { perform(.edit, entry) }
+				if action.mode == .create {
+					PowerPointStyleDesigner.open(entry, store: store, settings: settings, isNew: true) {
+						selection = entry.id
+					}
+				} else {
+					selection = entry.id
+					if action.mode == .duplicate { perform(.edit, entry) }
+				}
 			}
 		}
 		.sheet(item: $deleting) { target in

@@ -7,6 +7,7 @@ enum PresentationStyleChecks {
 		let store = PresentationStyleStore(defaults: defaults)
 		await store.connect(to: root)
 		try verify(store.selected.style.theme == .midnight)
+		try await checkDesigner(store: store, root: root)
 		var style = store.selected.style
 		style[.body].family = "Georgia"
 		try verify(style[.table].family == "Georgia" && style[.notes].family == "Georgia")
@@ -84,5 +85,56 @@ enum PresentationStyleChecks {
 			}
 		}
 		print("Presentation styles, contrast ratings, typography, sample sizing and image placement passed")
+	}
+
+	private static func checkDesigner(store: PresentationStyleStore, root: URL) async throws {
+		let draft = PresentationStyleFile(name: "Workshop", style: store.selected.style)
+		let cancelled = PresentationStyleSession(draft, store: store, isNew: true)
+		cancelled.draft[.body].size = 29
+		try verify(store.custom.isEmpty && store.selected.style.theme == .midnight)
+		let editor = PresentationStyleSession(draft, store: store, isNew: true)
+		try verify(editor.canSave && editor.title == "Workshop — PowerPoint Styler")
+		editor.category = .colors
+		editor.color = .body
+		let originalStatus = editor.status.message
+		editor.pendingColor = draft.style[color: .background]
+		try verify(!editor.canSave && editor.status.message != originalStatus && editor.draft == draft.style)
+		editor.finishColor(accept: false)
+		try verify(editor.preview == draft.style && editor.status.message == originalStatus)
+		editor.pendingColor = "ABCDEF"
+		editor.finishColor(accept: true)
+		try verify(editor.draft[color: .body] == "ABCDEF")
+		editor.draft.layout.size = .standard
+		editor.draft[.body].size = 29
+		editor.invalidColor = true
+		editor.restoreDefaults()
+		try verify(editor.draft == draft.style && editor.canSave && store.custom.isEmpty)
+		try await editor.save()
+		try verify(!editor.changed && !editor.isNew && store.custom == [draft])
+		let conflict = PresentationStyleSession(PresentationStyleFile(name: draft.name, style: draft.style), store: store, isNew: true)
+		do {
+			try await conflict.save()
+			try verify(false, "Duplicate name accepted")
+		} catch LibraryError.exists {}
+		try verify(conflict.canSave && store.custom == [draft])
+		var request = DocumentExporter()
+		request.format = .powerPoint
+		for spacing in [100, 115, 125, 135, 150, 175, 200] {
+			editor.draft[.body].linePercent = spacing
+			try await editor.save()
+			let snapshot = try PresentationStyleStorage(root: root).load()
+			try verify(snapshot.entries == [editor.original] && editor.original.id == draft.id)
+			request.presentationStyle = editor.original.style
+			let plan = try await request.preparePresentation(source: nil, to: root.appendingPathComponent("Workshop.pptx"),
+				language: "en", snapshot: Data("# Workshop\n\n## Topic\n\nSample body".utf8), title: "Workshop", project: nil)
+			let xml = try PowerPointExportChecks.content(plan.data)
+			try verify(xml.contains("<a:lnSpc><a:spcPct val=\"\(spacing * 1000)\"/></a:lnSpc>"), "Line spacing \(spacing)")
+		}
+		editor.restoreDefaults()
+		try verify(store.custom.first?.style[.body].linePercent == 200 && editor.changed)
+		try await store.delete(editor.original)
+		try await conflict.save()
+		try await store.delete(conflict.original)
+		print("Style drafts, color preview, restoration, save recovery and exported line spacing passed")
 	}
 }

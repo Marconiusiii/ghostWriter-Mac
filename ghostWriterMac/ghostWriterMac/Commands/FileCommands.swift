@@ -95,7 +95,7 @@ struct FileCommands: DocumentCommands {
 			.keyboardShortcut("w", modifiers: [.command, .option])
 			Divider()
 			if let designer {
-				Button("Save Style", action: designer.save).keyboardShortcut("s").disabled(!designer.session.canSave)
+				Button("Save Style") { designer.save() }.keyboardShortcut("s").disabled(!designer.session.canSave)
 			} else {
 				Button("Save") { if let active { editors.save(active) } }
 					.keyboardShortcut("s").disabled(active == nil)

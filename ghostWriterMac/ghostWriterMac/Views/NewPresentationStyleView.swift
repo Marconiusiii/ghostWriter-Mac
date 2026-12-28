@@ -43,7 +43,7 @@ struct NewPresentationStyleView: View {
 			HStack {
 				Spacer()
 				Button("Cancel") { dismiss() }.ghostSecondary().keyboardShortcut(.cancelAction)
-				Button(request.mode == .rename ? "Rename" : "Create Style", action: submit)
+				Button(request.mode == .create ? "Continue" : request.mode == .rename ? "Rename" : "Duplicate", action: submit)
 					.ghostPrimary().keyboardShortcut(.defaultAction)
 			}
 		}
@@ -64,6 +64,11 @@ struct NewPresentationStyleView: View {
 		}
 		guard request.root == store.root, let source = store.entries.first(where: { $0.id == base }) else {
 			error = "The style is unavailable. Reopen Styler and choose another style."
+			return
+		}
+		if request.mode == .create {
+			dismiss()
+			completed(PresentationStyleFile(name: name.trimmingCharacters(in: .whitespacesAndNewlines), style: source.style))
 			return
 		}
 		saving = true

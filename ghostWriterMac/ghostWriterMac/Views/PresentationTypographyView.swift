@@ -5,6 +5,11 @@ struct PresentationTypographyView: View {
 	@Binding var type: PresentationType
 	@State private var families = [String]()
 
+	private var spacingOptions: [Int] {
+		let presets = [100, 115, 125, 150, 175, 200]
+		return presets.contains(type.linePercent) ? presets : (presets + [type.linePercent]).sorted()
+	}
+
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
 			PresentationPicker("Apply to", selection: $role)
@@ -32,7 +37,16 @@ struct PresentationTypographyView: View {
 			}
 			.toggleStyle(.checkbox)
 			PresentationPicker("Alignment", selection: $type.alignment)
-			Stepper("Line Spacing, \(type.linePercent)%", value: $type.linePercent, in: 100...200, step: 5)
+			Picker("Line Spacing", selection: $type.linePercent) {
+				ForEach(spacingOptions, id: \.self) { value in
+					switch value {
+					case 100: Text("Single")
+					case 200: Text("Double")
+					default: Text("\(Double(value) / 100, format: .number) lines")
+					}
+				}
+			}
+			.pickerStyle(.menu)
 		}
 		.ghostControl()
 	}
