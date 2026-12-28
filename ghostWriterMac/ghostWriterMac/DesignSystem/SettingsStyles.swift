@@ -7,7 +7,7 @@ extension View {
 			self.ghostControl()
 		}
 		.padding(GhostSpace.margin)
-		.frame(width: GhostSize.settings + 2 * GhostSpace.margin, alignment: .leading)
+		.frame(width: GhostSize.settingsWindow, alignment: .leading)
 		.fixedSize(horizontal: false, vertical: true)
 		.foregroundStyle(GhostPalette.text)
 		.background(GhostPalette.panel)

@@ -9,6 +9,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 	case pdf = "pdf"
 	case epub = "epub"
 	case brf = "brf"
+	case eBraille = "ebrl"
 
 	var label: String {
 		switch self {
@@ -20,6 +21,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .pdf: "PDF"
 		case .epub: "EPUB"
 		case .brf: "Braille Ready Format"
+		case .eBraille: "eBraille"
 		}
 	}
 
@@ -29,7 +31,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .plainText: .plainText
 		case .html: .html
 		case .pdf: .pdf
-		case .epub, .powerPoint, .brf: UTType(filenameExtension: rawValue) ?? .data
+		case .epub, .powerPoint, .brf, .eBraille: UTType(filenameExtension: rawValue) ?? .data
 		case .word: UTType(filenameExtension: rawValue) ?? .data
 		}
 	}

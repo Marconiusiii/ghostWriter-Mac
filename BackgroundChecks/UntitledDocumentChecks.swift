@@ -35,12 +35,16 @@ enum UntitledDocumentChecks {
 		for format in DocumentExportFormat.allCases {
 			var exporter = DocumentExporter()
 			exporter.format = format
+			if format == .eBraille { exporter.eBraille = EBrailleWriterChecks.publication }
 			let copy = root.appendingPathComponent(format.filename(for: "Copy"))
 			let plan = try await exporter.prepareExport(source: nil, to: copy, language: "en",
 				snapshot: buffer.exportData, title: draft.title)
 			try plan.write()
 			let contents = try DocumentExportChecks.contents(of: copy, format: format)
-			if format == .brf {
+			if format == .eBraille {
+				let expected = try await LiblouisBridge.shared.translate(text, grade: .grade2)
+				try verify(contents.contains(expected))
+			} else if format == .brf {
 				let expected = try await BRFWriter.write(markdown: text, title: draft.title,
 					grade: .grade2, translator: LiblouisBridge.shared)
 				try verify(Data(contents.utf8) == expected)

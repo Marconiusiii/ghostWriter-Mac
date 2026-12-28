@@ -23,6 +23,16 @@ nonisolated enum EBrailleWriter {
 				throw EBrailleExportError.tactileGraphicNeedsDescription(image.source)
 			}
 		}
+		let imageResources = try EPUBWriter.ImageResources(references, resources: resources)
+		guard !resources.referencesDestination else { throw DocumentExporter.Failure.sameFile }
+		var tactileHrefs = Set<String>()
+		for image in references where image.isTactile {
+			guard let href = imageResources.hrefBySource[image.source] else {
+				throw EBrailleExportError.missingTactileGraphic(image.source)
+			}
+			tactileHrefs.insert(href)
+		}
+
 		let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
 		let bookTitle = trimmedTitle.isEmpty ? "Document" : trimmedTitle
 
@@ -46,15 +56,6 @@ nonisolated enum EBrailleWriter {
 		entries["mimetype"] = Data("application/epub+zip".utf8)
 		entries["META-INF/container.xml"] = Data(containerXML.utf8)
 
-		let imageResources = try EPUBWriter.ImageResources(references, resources: resources)
-		guard !resources.referencesDestination else { throw DocumentExporter.Failure.sameFile }
-		var tactileHrefs = Set<String>()
-		for image in references where image.isTactile {
-			guard let href = imageResources.hrefBySource[image.source] else {
-				throw EBrailleExportError.missingTactileGraphic(image.source)
-			}
-			tactileHrefs.insert(href)
-		}
 		entries["package.opf"] = EPUBWriter.xmlData(packageDocument(
 			title: bookTitle,
 			identifier: identifier,

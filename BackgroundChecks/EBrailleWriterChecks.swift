@@ -1,6 +1,13 @@
 import Foundation
+import UniformTypeIdentifiers
 
 enum EBrailleWriterChecks {
+	static let publication = EBrailleMetadata(creator: " A & B ", transcriber: "C <D>", copyrightYear: "2024/2/29")
+
+	static func content(_ data: Data) throws -> String {
+		try string("content.xhtml", WordPackage.entries(from: data, paths: ["content.xhtml"]))
+	}
+
 	private static func checkSettings() throws {
 		let name = "eBrailleSettings-" + UUID().uuidString
 		guard let defaults = UserDefaults(suiteName: name) else { throw CheckFailure() }
@@ -27,7 +34,20 @@ enum EBrailleWriterChecks {
 
 		let reopened = AppSettings(defaults: defaults)
 		try verify(reopened.eBrailleMetadataDefaults == saved)
-		var publication = reopened.eBrailleMetadataDefaults
+		var request = DocumentExporter()
+		request.format = .eBraille
+		for (language, expected) in [("es", BrailleGrade.spanishGrade1), ("de-CH", .germanGrade1),
+			("nl", .dutchUncontracted), ("en", .grade2)] {
+			request.setEBrailleDefaults(reopened.eBrailleMetadataDefaults, language: language)
+			var expectedMetadata = saved
+			expectedMetadata.grade = expected
+			try verify(request.eBraille == expectedMetadata)
+		}
+		reopened.eBrailleGrade = .usGrade1
+		request.setEBrailleDefaults(reopened.eBrailleMetadataDefaults, language: "en-US")
+		try verify(request.eBraille.grade == .usGrade1)
+		reopened.eBrailleGrade = saved.grade
+		var publication = request.eBraille
 		try verify(publication.effectiveCopyrightYear == "2024-02-29")
 		publication.creator = "Another author"
 		publication.grade = .germanGrade2
@@ -82,13 +102,14 @@ enum EBrailleWriterChecks {
 		let svg = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle r="5"/></svg>"#.utf8)
 		try svg.write(to: root.appendingPathComponent("route.svg"))
 		let project = ProjectResourceResolver.Project(document: source, folders: [try ProjectFolder(root)], websiteRoot: nil)
-		let defaults = EBrailleMetadata(creator: " A & B ", transcriber: "C <D>", copyrightYear: "2024/2/29")
+		let defaults = publication
 
 		func publish(_ markdown: String, _ metadata: EBrailleMetadata, language: String = "en-US") async throws -> Data {
-			let options = DocumentExporter()
-			let resources = ProjectExportResources(options: options, source: source, destination: destination, project: project)
-			return try await EBrailleWriter.write(title: "Book", markdown: markdown, metadata: metadata,
-				translator: LiblouisBridge.shared, resources: resources, documentLanguage: language)
+			var options = DocumentExporter()
+			options.format = .eBraille
+			options.eBraille = metadata
+			return try await options.prepareExport(source: source, to: destination, language: language,
+				snapshot: Data(markdown.utf8), project: project).data
 		}
 
 		for invalid in ["", "23", "2023-02-29", "2024-13", "2024--03", "2024-", "2024-12-31-01"] {
@@ -133,6 +154,25 @@ enum EBrailleWriterChecks {
 			throw CheckFailure()
 		} catch is CancellationError {}
 
+		try verify(!FileManager.default.fileExists(atPath: destination.path))
+		var request = DocumentExporter()
+		request.format = .eBraille
+		request.eBraille = defaults
+		try verify(request.format.contentType.preferredFilenameExtension == "ebrl")
+		let image = ExportImageResource.Resolved(data: svg, mediaType: "image/svg+xml", fileName: "route.svg")
+		let recovered = try await DocumentAssets.$selected.withValue(["route.svg": image]) {
+			try await request.prepareExport(source: source, to: destination, language: "en-US")
+		}
+		try verify(!recovered.review.required && recovered.copies.isEmpty)
+		try recovered.write()
+		try verify(try content(Data(contentsOf: destination)).contains("tactile-graphic"))
+		let original = try Data(contentsOf: source)
+		do {
+			_ = try await request.prepareExport(source: source, to: source, language: "en-US")
+			throw CheckFailure()
+		} catch DocumentExporter.Failure.sameFile {}
+		try verify(try Data(contentsOf: source) == original)
+
 		let fallback = try await publish("![Map](missing.svg)", defaults)
 		let plain = try WordPackage.entries(from: fallback, withPrefix: "")
 		let body = try string("content.xhtml", plain)
@@ -150,8 +190,9 @@ enum EBrailleWriterChecks {
 			metadata.educationLevel = "College"
 			metadata.isCompleteTranscription = false
 			let language = grade.languageTag == "de" ? "de-CH" : "en-US"
-			let data = try await publish(sample, metadata, language: language)
-			try data.write(to: destination, options: .atomic)
+			request.eBraille = metadata
+			let plan = try await request.prepareExport(source: source, to: destination, language: language, project: project)
+			try plan.write()
 			try inspect(Data(contentsOf: destination), grade: grade, svg: svg)
 		}
 		print("eBraille archives, ten braille codes, metadata, tactile graphics, navigation, cancellation and recovery passed")

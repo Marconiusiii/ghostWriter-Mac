@@ -3,6 +3,13 @@ import Foundation
 nonisolated struct DocumentExporter: Sendable {
 	var format = DocumentExportFormat.markdown
 	var brf = BRFWriter.Options()
+	var eBraille = EBrailleMetadata()
+
+	mutating func setEBrailleDefaults(_ metadata: EBrailleMetadata, language: String) {
+		eBraille = metadata
+		eBraille.grade = BrailleGrade.suggested(for: language, englishDefault: metadata.grade)
+	}
+
 	var presentationStyle = PresentationStyle()
 	var wordTheme: WordExportTheme?
 	var usesSmartPunctuation = false
@@ -50,7 +57,7 @@ nonisolated struct DocumentExporter: Sendable {
 	func prepareExport(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
 		title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) async throws -> ExportResourceWriter {
 		switch format {
-		case .brf:
+		case .brf, .eBraille:
 			try Task.checkCancellation()
 			let name = source?.deletingPathExtension().lastPathComponent ?? title
 			let markdown = try decoded(input(source, destination, snapshot, name), name: name)
@@ -59,6 +66,12 @@ nonisolated struct DocumentExporter: Sendable {
 			if usesSmartPunctuation {
 				document.blocks = try SmartPunctuation.blocks(document.blocks)
 				exportTitle = SmartPunctuation.convert([.init(text: name)])[0]
+			}
+			if format == .eBraille {
+				let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
+				let data = try await EBrailleWriter.write(title: exportTitle, markdown: markdown, metadata: eBraille,
+					translator: LiblouisBridge.shared, resources: resources, documentLanguage: language, preparedDocument: document)
+				return ExportResourceWriter(destination: destination, data: data, review: resources.review, folder: nil, copies: [])
 			}
 			let data = try await BRFWriter.write(markdown: markdown, title: exportTitle, grade: brf.grade,
 				pageSetup: brf.page, outputPurpose: brf.purpose, includeBraillePageNumbers: brf.includePageNumbers,
@@ -77,8 +90,8 @@ nonisolated struct DocumentExporter: Sendable {
 				title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) throws -> ExportResourceWriter {
 		let name = source?.deletingPathExtension().lastPathComponent ?? title
 		let data = try input(source, destination, snapshot, name)
-		// BRF requires asynchronous translation. Never fall through to the HTML converter.
-		guard format != .brf else { throw Failure.write(destination.lastPathComponent) }
+		// Braille formats require asynchronous translation. Never fall through to the HTML converter.
+		guard format != .brf, format != .eBraille else { throw Failure.write(destination.lastPathComponent) }
 		let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
 		let result = try convert(data, source: source, title: name, language: language, resources: resources)
 		guard !resources.referencesDestination else { throw Failure.sameFile }

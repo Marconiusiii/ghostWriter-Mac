@@ -29,6 +29,8 @@ struct ExportSheet: View {
 			switch options.format {
 			case .markdown:
 				EmptyView()
+			case .eBraille:
+				EBrailleExportOptions(metadata: $options.eBraille)
 			case .brf:
 				BRFExportOptions(options: $options.brf)
 			case .powerPoint:
@@ -48,13 +50,14 @@ struct ExportSheet: View {
 			}
 
 			if exporting { ProgressView("Exporting...") }
-			SheetButtons(action: "Export...") { export() }
+			SheetButtons(action: "Export...", enabled: options.format != .eBraille || options.eBraille.validationMessage == nil) { export() }
 		}
 		.disabled(exporting)
 		.interactiveDismissDisabled(exporting)
 		.ghostSheet("Export")
 		.onAppear {
 			options.brf = settings.brfOptions(for: details.language)
+			options.setEBrailleDefaults(settings.eBrailleMetadataDefaults, language: details.language)
 			options.style = details.style ?? settings.defaultStyle
 		}
 	}
@@ -118,15 +121,25 @@ struct ExportSheet: View {
 		var handled = Set<String>()
 		var offeredAccess = false
 		while true {
-			let project = [.html, .word, .pdf, .epub, .powerPoint].contains(request.format) ? external.map {
+			let project = [.html, .word, .pdf, .epub, .powerPoint, .eBraille].contains(request.format) ? external.map {
 				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
 			} : nil
-			let plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
-				try await DocumentAssets.$selected.withValue(recovered) {
-					try await request.prepareExport(source: source, to: target, language: language,
-						snapshot: current, title: name, project: project)
-				}
-			}.value
+			let plan: ExportResourceWriter
+			do {
+				plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
+					try await DocumentAssets.$selected.withValue(recovered) {
+						try await request.prepareExport(source: source, to: target, language: language,
+							snapshot: current, title: name, project: project)
+					}
+				}.value
+			} catch EBrailleExportError.missingTactileGraphic(let path) {
+				guard recovered[path] == nil else { throw EBrailleExportError.missingTactileGraphic(path) }
+				guard let found = await MissingResourcesView.locate([path], window: window, settings: settings,
+					document: source, external: external != nil) else { return false }
+				guard let image = found[path] else { throw EBrailleExportError.missingTactileGraphic(path) }
+				recovered[path] = image
+				continue
+			}
 			let missing = plan.review.missingImages.subtracting(handled)
 			if !missing.isEmpty {
 				let original: Data
