@@ -33,6 +33,11 @@ enum BrailleTranslationChecks {
 		}
 		let spanish = try await translator.translate("¡El niño preguntó: ¿qué canción?", grade: .spanishGrade1)
 		try verify(spanish.contains("⠖") && spanish.contains("⠢"))
+		for grade in [BrailleGrade.spanishGrade1, .spanishGrade2] {
+			try verify(try await translator.translate("a_b", grade: grade) == "⠁⠠⠃")
+		}
+		let train = try await translator.translate("El tren de Madrid", grade: .spanishGrade2)
+		try verify(train.replacingOccurrences(of: " ", with: "⠀") == "⠨⠑⠀⠴⠢⠀⠙⠀⠨⠍⠁⠲⠊⠙")
 		let phrase = "que de la el los las del"
 		let full = try await translator.translate(phrase, grade: .spanishGrade1)
 		try verify(try await translator.translate(phrase, grade: .spanishGrade2).count < full.count)

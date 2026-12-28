@@ -18,6 +18,7 @@ import Foundation
 			defaults.removePersistentDomain(forName: name)
 			try? FileManager.default.removeItem(at: root)
 		}
+		try await BRFWriterChecks.run(root: root.appendingPathComponent(".brf", isDirectory: true))
 		try await CustomStylesheetChecks.run(root: root.appendingPathComponent(".styles", isDirectory: true))
 		try MarkdownRendererChecks.run(root: root.appendingPathComponent(".renderer", isDirectory: true))
 		try await ProjectFolderChecks.run(root: root.appendingPathComponent(".projects", isDirectory: true), defaults: defaults)

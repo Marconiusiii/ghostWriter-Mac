@@ -114,6 +114,9 @@ nonisolated struct ExportListItem: Equatable, Sendable {
 		}
 
 		func spokenPrefix(for language: String) -> String {
+			if DocumentLanguage.baseLanguage(of: language) == "nl" {
+				return self == .completed ? "Voltooid:" : "Niet voltooid:"
+			}
 			if DocumentLanguage.baseLanguage(of: language) == "de" {
 				return self == .completed ? "Erledigt:" : "Nicht erledigt:"
 			}
