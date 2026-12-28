@@ -30,7 +30,12 @@ struct PresentationTypographyView: View {
 				ForEach(PresentationFontFallback.allCases, id: \.self) { font in Text(font.rawValue).tag(font) }
 			}
 			.pickerStyle(.menu)
-			Stepper("Font Size, \(type.size) pt", value: $type.size, in: 6...144)
+			Stepper(value: $type.size, in: 6...144) {
+				Text("Font Size")
+				Text("\(type.size.formatted()) pt")
+					.monospacedDigit()
+			}
+			.accessibilityValue(Text("\(type.size.formatted()) points"))
 			HStack(spacing: GhostSpace.section) {
 				Toggle("Bold", isOn: $type.bold)
 				Toggle("Italic", isOn: $type.italic)
