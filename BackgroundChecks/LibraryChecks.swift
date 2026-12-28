@@ -8,6 +8,7 @@ import Foundation
 
 	@MainActor static func run() async throws {
 		try ThemeContrastChecks.run()
+		try await BrailleTranslationChecks.run()
 		let name = "ghostWriter-Checks-" + UUID().uuidString
 		let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
 		let defaults = UserDefaults(suiteName: name)!

@@ -6,7 +6,17 @@ mkdir -p build/Checks
 # Link the same pinned ZIPFoundation package used by the Mac target.
 xcodebuild -quiet -project ghostWriterMac/ghostWriterMac.xcodeproj -scheme ghostWriterMac -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 products="$PWD/build/Build/Products/Debug"
+louis=ghostWriterMac/Vendor/liblouis
+resources="$products/ghostWriter Markdown.app/Contents/Resources"
+diff -r "$louis/tables" "$resources/tables"
+cmp "$louis/LICENSE-LGPL-2.1.txt" "$resources/LICENSE-LGPL-2.1.txt"
+# Let Bundle.main find the built app's resources in the standalone check executable.
+if [[ ! -L build/Checks/tables ]]; then
+	ln -s "../Build/Products/Debug/ghostWriter Markdown.app/Contents/Resources/tables" build/Checks/tables
+fi
+[[ build/Checks/tables -ef "$resources/tables" ]]
 xcrun swiftc -parse-as-library -enable-bare-slash-regex -default-isolation MainActor -module-cache-path "$PWD/build/Checks/Modules" \
+	-I "$louis/module" "$louis/liblouis.a" "$sourceRoot"/Braille/*.swift \
 	-I "$products" "$products/ZIPFoundation.o" "$sourceRoot"/PowerPoint/*.swift "$sourceRoot"/Word/*.swift "$sourceRoot"/Markdown/*.swift "$sourceRoot"/Export/*.swift \
 	"$sourceRoot"/Model/*.swift "$sourceRoot"/Editor/Editor{Announcements,HeadingNavigation,StatusController,DocumentBuffer,SaveController,Session}.swift \
 	"$sourceRoot"/Editor/RenderSession.swift "$sourceRoot"/Support/RenderSound.swift \
