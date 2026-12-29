@@ -131,6 +131,7 @@ import Foundation
 		try await LibraryUndoChecks.run(root: root.appendingPathComponent(".undo", isDirectory: true))
 		try DocumentMovementChecks.run(root: root)
 		try await CompilationSelectionChecks.run(root: root.appendingPathComponent(".compilations", isDirectory: true))
+		try await CompilationSourceChecks.run(root: root.appendingPathComponent(".sources", isDirectory: true))
 		try await DocumentLanguageChecks.run(root: root.appendingPathComponent(".languages", isDirectory: true))
 		try await FolderCountChecks.run(root: root.appendingPathComponent(".statistics", isDirectory: true))
 		try await SupportStoreChecks.run(defaults: defaults)
