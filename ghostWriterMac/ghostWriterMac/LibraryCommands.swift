@@ -138,3 +138,23 @@ struct ExportCompilationButton: View {
 		Button("Export Compilation…") { store.presentCompilation(in: folder) }
 	}
 }
+
+struct LibraryContextActions: View {
+	let store: DocumentStore
+	let urls: Set<URL>
+
+	@ViewBuilder var body: some View {
+		if urls.isEmpty {
+			PasteLibraryItems(store: store, folder: store.directory)
+		} else if urls.count > 1 {
+			LibrarySelectionActions(store: store, urls: store.orderedItems(urls))
+		} else if let url = urls.first {
+			if url.hasDirectoryPath {
+				FolderContextMenu(store: store, url: url, includeExport: true)
+				DocumentMovementActions(store: store, url: url, files: store.siblings(of: url))
+			} else {
+				DocumentContextMenu(store: store, url: url, files: store.siblings(of: url))
+			}
+		}
+	}
+}

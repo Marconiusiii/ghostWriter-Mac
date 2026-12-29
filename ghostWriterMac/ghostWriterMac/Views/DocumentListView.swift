@@ -41,7 +41,13 @@ struct DocumentListView: View {
 			}
 			.padding(GhostSpace.row)
 			.foregroundStyle(GhostPalette.text)
-			documentList(files)
+			if store.showsColumns {
+				DocumentColumnView(store: store)
+					.focused($focus, equals: .documents)
+					.focusedValue(\.libraryBrowser, store)
+			} else {
+				documentList(files)
+			}
 		}
 		.background(GhostPalette.panel)
 		.task(id: state == .key && !store.working && !store.disconnected) {
@@ -127,18 +133,7 @@ struct DocumentListView: View {
 			return .handled
 		}
 		.contextMenu(forSelectionType: URL.self) { urls in
-			if urls.isEmpty {
-				PasteLibraryItems(store: store, folder: store.directory)
-			} else if urls.count > 1 {
-				LibrarySelectionActions(store: store, urls: store.orderedItems(urls))
-			} else if let url = urls.first {
-				if url.hasDirectoryPath {
-					FolderContextMenu(store: store, url: url, includeExport: true)
-					DocumentMovementActions(store: store, url: url, files: store.siblings(of: url))
-				} else {
-					DocumentContextMenu(store: store, url: url, files: store.siblings(of: url))
-				}
-			}
+			LibraryContextActions(store: store, urls: urls)
 		} primaryAction: { urls in
 			store.openItems(store.orderedItems(urls))
 		}

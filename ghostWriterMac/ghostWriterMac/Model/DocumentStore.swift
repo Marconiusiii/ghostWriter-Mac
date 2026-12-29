@@ -1,6 +1,8 @@
 import AppKit
 import Observation
 
+enum LibraryPresentation { case list, columns }
+
 enum LibrarySheet: Identifiable {
 	case document(URL), folder(URL), rename(URL), move([URL]), export(URL), wordCount(URL)
 	case compilation(CompilationSelection)
@@ -41,6 +43,41 @@ enum LibrarySheet: Identifiable {
 	private(set) var location: Location = .all {
 		didSet { listRevision &+= 1 }
 	}
+	private(set) var presentation: LibraryPresentation = .list
+	var showsColumns: Bool {
+		if case .folder = location { return presentation == .columns }
+		return false
+	}
+
+	func setPresentation(_ mode: LibraryPresentation) {
+		guard mode != presentation, case .folder = location else { return }
+		let items = orderedItems(selection, includeDescendants: true)
+		presentation = mode
+		guard mode == .columns, let first = items.first else { return }
+		// A browser selection belongs to one column. Prefer the current
+		// folder, then the first selected branch in the visible list order.
+		let parent = items.contains { $0.deletingLastPathComponent() == directory }
+			? directory : first.deletingLastPathComponent()
+		selectColumn(parent, items: items.filter { $0.deletingLastPathComponent() == parent })
+	}
+
+	func selectColumn(_ parent: URL, items: [URL]) {
+		guard showsColumns, parent == root || (parent.hasDirectoryPath && containsItem(parent)) else { return }
+		if parent != directory { navigate(.folder(parent)) }
+		setSelection(Set(items))
+	}
+
+	// Each ancestor supplies one column. A search filters only the active one.
+	var columnPath: [URL] {
+		guard showsColumns else { return [] }
+		var path = [directory]
+		while let last = path.last, last.path != root.path {
+			guard last.pathComponents.starts(with: root.pathComponents) else { return [] }
+			path.append(last.deletingLastPathComponent())
+		}
+		return path.reversed()
+	}
+
 	var trashSelection: URL?
 	var sheet: LibrarySheet?
 	var permanentDeletion: URL?
@@ -180,7 +217,7 @@ enum LibrarySheet: Identifiable {
 		}
 		var folders = folderCounts[directory.path, default: 0]
 		var disclosed = 0
-		if query.isEmpty {
+		if query.isEmpty && !showsColumns {
 			for folder in listExpansion where matches(folder) {
 				disclosed += childrenByPath[folder.path]?.count ?? 0
 				folders += folderCounts[folder.path, default: 0]
@@ -198,7 +235,7 @@ enum LibrarySheet: Identifiable {
 			var parent = url.deletingLastPathComponent()
 			guard parent.pathComponents.starts(with: directory.pathComponents) else { return false }
 			while parent.path != directory.path {
-				guard query.isEmpty, listExpansion.contains(parent) else { return false }
+				guard !showsColumns, query.isEmpty, listExpansion.contains(parent) else { return false }
 				parent.deleteLastPathComponent()
 			}
 		}

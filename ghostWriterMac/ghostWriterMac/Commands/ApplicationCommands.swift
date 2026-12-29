@@ -10,7 +10,7 @@ struct ApplicationCommands: Commands {
 	var body: some Commands {
 		CommandGroup(after: .help) {
 			Button("Markdown Reference") { MarkdownReferenceWindow.show(settings: settings) }
-				.keyboardShortcut("2")
+				.keyboardShortcut("4")
 		}
 		CommandGroup(replacing: .appInfo) {
 			Button("About ghostWriter Markdown") { openWindow(id: Self.aboutID) }

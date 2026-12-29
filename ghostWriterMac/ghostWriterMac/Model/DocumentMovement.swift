@@ -192,6 +192,23 @@ enum MovementTarget: Equatable {
 	private var navigated: URL?
 	private var voiceOverDrag = false
 
+	func beginColumnDrag(_ first: URL, items: [URL], in store: DocumentStore) -> UUID {
+		let token = begin(first, in: store)
+		sources = items
+		initialOrder = store.currentOrder(for: first, selection: Set(items))
+		return token
+	}
+
+	func columnTarget(parent: URL, rows: [URL], row: Int, above: Bool) -> MovementTarget {
+		if row == -1 { return .folder(parent) }
+		if above {
+			if row == rows.count, let last = rows.last { return .row(last, below: true) }
+			return rows.indices.contains(row) ? .row(rows[row], below: false) : .unavailable
+		}
+		guard rows.indices.contains(row) else { return .unavailable }
+		return cursorTarget(rows[row])
+	}
+
 	func hold(_ url: URL, in store: DocumentStore? = nil) {
 		guard held == nil, source == nil else { return }
 		held = url

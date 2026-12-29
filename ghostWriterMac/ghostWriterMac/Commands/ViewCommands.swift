@@ -3,6 +3,7 @@ import SwiftUI
 struct ViewCommands: Commands {
 	@Bindable var settings: AppSettings
 	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
+	@FocusedValue(\.library) private var library
 	@FocusedValue(\.styler) private var styler
 	let editors: EditorWindowManager
 	private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
@@ -17,6 +18,17 @@ struct ViewCommands: Commands {
 
 	var body: some Commands {
 		CommandGroup(after: .toolbar) {
+			if let library, case .folder = library.location, library.sheet == nil {
+				Toggle("as List", isOn: Binding(
+					get: { library.presentation == .list }, set: { _ in library.setPresentation(.list) }
+				))
+				.keyboardShortcut("2")
+				Toggle("as Columns", isOn: Binding(
+					get: { library.presentation == .columns }, set: { _ in library.setPresentation(.columns) }
+				))
+				.keyboardShortcut("3")
+				Divider()
+			}
 			if let styler, let entry = styler.selected {
 				Button("Preview Style") { styler.perform(.preview, entry) }
 			}
