@@ -7,10 +7,6 @@ enum DocumentMovementChecks {
 		defer { defaults.removePersistentDomain(forName: suite) }
 		let storage = DocumentStorage(root: root.appendingPathComponent("Travel Essays", isDirectory: true))
 		try storage.prepare()
-		let folder = try storage.create("Book Drafts", in: storage.root, folder: true)
-		let other = try storage.create("Published", in: storage.root, folder: true)
-		let preface = try storage.create("Preface", in: folder, folder: false)
-		let ending = try storage.create("Afterword", in: folder, folder: false)
 		let files = try (1...5).map { try storage.create("Chapter \($0)", in: storage.root, folder: false) }
 		let first = files[0], second = files[1], third = files[2], fourth = files[3], last = files[4]
 		let text = "# Kyoto\n\nA bell rings through the rain."
@@ -87,6 +83,31 @@ enum DocumentMovementChecks {
 		store.search = "Chapter"
 		try verify(!store.moveItem(last, into: storage.root, position: 3))
 		store.search = ""
+		// Introduce folder rows after testing the document-only pin boundaries.
+		let folder = try storage.create("Book Drafts", in: storage.root, folder: true)
+		let other = try storage.create("Published", in: storage.root, folder: true)
+		let preface = try storage.create("Preface", in: folder, folder: false)
+		let ending = try storage.create("Afterword", in: folder, folder: false)
+		try store.applyCloudSnapshot([:], structureChanged: true)
+		try verify(store.visible == [first, last, second, third, fourth, folder, other])
+		store.move(folder, step: .up)
+		try verify(store.selected == folder && store.selectedDocument == nil)
+		try verify(store.visible == [first, last, second, third, folder, fourth, other])
+		try verify(messages.last == "Moved above Chapter 4.")
+		store.move(folder, step: .down)
+		store.listExpansion.insert(folder)
+		store.metadata.setSort(DocumentSort(field: .manual), for: folder)
+		let rootOrder = store.sort.manualOrder
+		store.move(preface, step: .up)
+		try verify(store.children(in: folder) == [preface, ending] && store.selected == preface)
+		try verify(store.sort.manualOrder == rootOrder)
+		store.move(preface, step: .down)
+		try verify(store.children(in: folder) == [ending, preface])
+		try verify(!store.moveItem(folder, into: folder))
+		_ = drag.begin(last, in: store)
+		try verify(drag.rowTarget(folder, y: 20, height: 40) == .folder(folder))
+		try verify(drag.rowTarget(folder, y: 5, height: 40) == .row(folder, below: false))
+		drag.cancel()
 		store.metadata.toggleInclusion(last)
 		guard let session = store.open(last) else { throw CheckFailure() }
 		session.buffer.selection = NSRange(location: 6, length: 0)
@@ -101,7 +122,8 @@ enum DocumentMovementChecks {
 		try verify(drag.hover(.folder(other)) && messages.last == "Moved into Published.")
 		try verify(drag.hover(.folder(storage.root)) && messages.last == "Moved into On My Mac.")
 		try verify(session.url == moved)
-		try verify(drag.drop(.folder(storage.root)))
+		let beforeDrop = messages.count
+		try verify(drag.drop(.folder(storage.root)) && messages.count == beforeDrop)
 		try verify(session.url == last && messages.last == "Moved into On My Mac.")
 		try verify(store.metadata.details(for: last) == saved)
 		let existing = try storage.create("Chapter 5", in: other, folder: false)

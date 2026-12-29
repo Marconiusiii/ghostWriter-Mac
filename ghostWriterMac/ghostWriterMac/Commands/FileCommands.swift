@@ -123,7 +123,7 @@ struct FileCommands: DocumentCommands {
 					Button("Rename...") { store.sheet = .rename(url) }
 					Button("Duplicate") { store.duplicate(url) }
 					if movingDocument == url {
-						DocumentMovementActions(store: store, url: url, files: store.visible, shortcuts: true)
+						DocumentMovementActions(store: store, url: url, files: store.siblings(of: url), shortcuts: true)
 					}
 					Button("Move To...") { store.sheet = .move(url) }
 						.keyboardShortcut(movingDocument == url ? KeyboardShortcut("m", modifiers: [.command, .shift]) : nil)
@@ -139,9 +139,9 @@ struct FileCommands: DocumentCommands {
 			Divider()
 			Button("Export...") {
 				if let active { active.present(.export, inRender: editors.renderActive) }
-				else if let store, let url = store.selected { store.sheet = .export(url) }
+				else if let store, let url = store.selectedDocument { store.sheet = .export(url) }
 			}
-			.keyboardShortcut("e").disabled(active == nil && store?.selected == nil)
+			.keyboardShortcut("e").disabled(active == nil && store?.selectedDocument == nil)
 			if let store, case .folder(let folder) = store.location {
 				ExportCompilationButton(store: store, folder: folder)
 			}

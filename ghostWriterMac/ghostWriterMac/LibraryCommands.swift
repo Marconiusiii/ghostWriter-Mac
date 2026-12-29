@@ -60,7 +60,7 @@ struct DocumentMovementActions: View {
 	var shortcuts = false
 
 	@ViewBuilder var body: some View {
-		if store.canReorder, let index = files.firstIndex(of: url) {
+		if store.canReorder(url), let index = files.firstIndex(of: url) {
 			let pinned = store.metadata.details(for: url).pinned
 			let up = index > 0 && store.metadata.details(for: files[index - 1]).pinned == pinned
 			let down = index + 1 < files.count && store.metadata.details(for: files[index + 1]).pinned == pinned

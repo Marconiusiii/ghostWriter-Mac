@@ -55,7 +55,7 @@ struct DocumentSort: Equatable, Codable {
 		let rows = files.map { file in
 			let key = metadata.key(file.url)
 			return (file: file, details: metadata.details(forKey: key),
-					title: field == .name ? file.title : "",
+					title: field == .name ? file.url.libraryTitle : "",
 					rank: field == .manual ? ranks[key] ?? Int.max : 0)
 		}
 		return rows.sorted { lhs, rhs in

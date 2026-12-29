@@ -104,13 +104,8 @@ struct DocumentListView: View {
 	private func documentList(_ files: [URL]) -> some View {
 		let drag = store.documentDrag
 		let order = voiceOver ? drag.navigationOrder(in: store) : nil
-		return List(files, id: \.self, selection: Binding<URL?>(get: { store.selected }, set: store.select)) { url in
-			DocumentRow(store: store, url: url, dragOrder: order)
-				.accessibilityFocused($voiceOverRow, equals: url)
-				.accessibilityActions {
-					DocumentMovementActions(store: store, url: url, files: files)
-					Button("Move To...") { store.sheet = .move(url) }
-				}
+		return List(selection: Binding<URL?>(get: { store.selected }, set: store.select)) {
+			LibraryRows(store: store, items: files, order: order, voiceOverRow: $voiceOverRow)
 		}
 		.focused($focus, equals: .documents)
 		.onChange(of: voiceOverRow) { _, row in
@@ -122,20 +117,29 @@ struct DocumentListView: View {
 		.focusedValue(\.movingDocument, store.selected)
 		.contextMenu(forSelectionType: URL.self) { urls in
 			if let url = urls.first {
-				DocumentContextMenu(store: store, url: url, files: files)
+				if url.hasDirectoryPath {
+					FolderContextMenu(store: store, url: url, includeExport: true)
+					DocumentMovementActions(store: store, url: url, files: store.siblings(of: url))
+				} else {
+					DocumentContextMenu(store: store, url: url, files: store.siblings(of: url))
+				}
 			}
 		} primaryAction: { urls in
-			if let url = urls.first { store.open(url) }
+			if let url = urls.first { store.activateItem(url) }
 		}
 		.onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
-			guard let url = store.selected, store.sheet == nil else { return .ignored }
+			guard store.sheet == nil else { return .ignored }
 			let modifiers = press.modifiers.intersection([.command, .option, .control, .shift])
-			if modifiers == [.command, .control], store.canReorder, store.documentDrag.source == nil {
+			if modifiers == .command, press.key == .upArrow {
+				return press.phase == .down && store.openParent() ? .handled : .ignored
+			}
+			guard let url = store.selected else { return .ignored }
+			if modifiers == [.command, .control], store.canReorder(url), store.documentDrag.source == nil {
 				store.move(url, step: press.key == .upArrow ? .up : .down)
 				return .handled
 			}
 			guard press.phase == .down, modifiers == .command, press.key == .downArrow else { return .ignored }
-			store.open(url)
+			store.activateItem(url)
 			return .handled
 		}
 		.listStyle(.inset)
@@ -147,5 +151,48 @@ struct DocumentListView: View {
 extension DocumentStore {
 	func folderName(_ url: URL) -> String {
 		url.path == root.path ? storage.name : DocumentStorageKey.key(for: url, relativeTo: root)
+	}
+}
+
+private struct LibraryRows: View {
+	let store: DocumentStore
+	let items: [URL]
+	let order: ManualOrder?
+	let voiceOverRow: AccessibilityFocusState<URL?>.Binding
+
+	var body: some View {
+		ForEach(items, id: \.self) { url in
+			if url.hasDirectoryPath && store.query.isEmpty && store.hasChildren(url) {
+				DisclosureGroup(isExpanded: Binding(
+					get: { store.listExpansion.contains(url) },
+					set: { expanded in
+						if expanded {
+							store.listExpansion.insert(url)
+						} else {
+							store.listExpansion.remove(url)
+							if let selected = store.selected, selected.pathComponents.starts(with: url.pathComponents) {
+								store.select(url)
+							}
+						}
+					}
+				)) {
+					LibraryRows(store: store, items: store.children(in: url), order: order, voiceOverRow: voiceOverRow)
+				} label: {
+					row(url)
+				}
+				.tag(url)
+			} else {
+				row(url).tag(url)
+			}
+		}
+	}
+
+	private func row(_ url: URL) -> some View {
+		DocumentRow(store: store, url: url, dragOrder: order)
+			.accessibilityFocused(voiceOverRow, equals: url)
+			.accessibilityActions {
+				DocumentMovementActions(store: store, url: url, files: items)
+				Button("Move To...") { store.sheet = .move(url) }
+			}
 	}
 }

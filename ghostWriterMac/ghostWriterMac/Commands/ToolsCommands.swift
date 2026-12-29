@@ -9,9 +9,9 @@ struct ToolsCommands: DocumentCommands {
 		CommandMenu("Tools") {
 			Button("Word Count") {
 				if let active { active.present(.wordCount, inRender: editors.renderActive) }
-				else if let store, let url = store.selected { store.sheet = .wordCount(url) }
+				else if let store, let url = store.selectedDocument { store.sheet = .wordCount(url) }
 			}
-			.disabled(active == nil && store?.selected == nil)
+			.disabled(active == nil && store?.selectedDocument == nil)
 			Button("Styler") {
 				openWindow(id: StylerLibraryView.windowID)
 			}

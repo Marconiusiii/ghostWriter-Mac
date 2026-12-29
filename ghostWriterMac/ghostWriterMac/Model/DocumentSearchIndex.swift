@@ -23,10 +23,10 @@ nonisolated struct DocumentSearchIndex: Sendable {
 		for source in sources {
 			try Task.checkCancellation()
 			let url = source.url
-			if url.deletingPathExtension().lastPathComponent.localizedStandardContains(query) {
+			if (url.hasDirectoryPath ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent).localizedStandardContains(query) {
 				results.insert(url)
 			}
-			guard source.local else { continue }
+			guard !url.hasDirectoryPath, source.local else { continue }
 			let entry: Entry
 			if let cached = entries[url], cached.source == source, source.modified != nil {
 				entry = cached
@@ -51,8 +51,15 @@ struct DocumentCount: Equatable {
 	let shown: Int
 	let total: Int
 	let filtering: Bool
+	let folders: Int
 
 	var summary: String {
+		if folders > 0 {
+			if filtering { return "Showing \(shown) of \(total) " + (total == 1 ? "item" : "items") }
+			let documents = total - folders
+			let folderCount = folders == 1 ? "1 folder" : "\(folders) folders"
+			return folderCount + (documents == 1 ? ", 1 document" : ", \(documents) documents")
+		}
 		if filtering { return "Showing \(shown) of \(total) " + (total == 1 ? "document" : "documents") }
 		return total == 1 ? "1 document" : "\(total) documents"
 	}

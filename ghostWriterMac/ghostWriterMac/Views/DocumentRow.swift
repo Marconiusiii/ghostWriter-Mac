@@ -12,34 +12,56 @@ struct DocumentRow: View {
 
 	var body: some View {
 		let actions = store.metadata.details(for: url)
+		let movement = dragOrder.flatMap { store.documentDrag.movementLabel(for: url, order: $0, in: store) }
+		Group {
+			if url.hasDirectoryPath {
+				Label(url.libraryTitle, systemImage: "folder")
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.ghostRow()
+					.accessibilityLabel(Text(verbatim: movement ?? url.libraryTitle))
+					.accessibilityValue(movement == nil ? Text("Folder") : Text(""))
+					.accessibilityAction { store.activateItem(url) }
+					.accessibilityActions { ExportCompilationButton(store: store, folder: url) }
+					.accessibilityDropPoint(.center, description: Text("Into \(url.libraryTitle)"))
+			} else {
+				document(actions, movement: movement)
+			}
+		}
+		.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+		.onDrag { store.dragProvider(for: url, voiceOver: voiceOver) }
+		.simultaneousGesture(voiceOver && store.canReorder(url) ? heldRow : nil)
+		.onChange(of: pressing) { _, pressed in
+			if !pressed { store.documentDrag.endHold(url) }
+		}
+		.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, row: url, height: height))
+		.overlay(alignment: .top) { insertionMark(below: false) }
+		.overlay(alignment: .bottom) { insertionMark(below: true) }
+		.accessibilityDragPoint(.center, description: Text("Drag \(url.libraryTitle)"))
+		.documentDropPoints(url: url, enabled: store.canReorder(url))
+		.overlay {
+			if store.documentDrag.indicator == .folder(url) {
+				RoundedRectangle(cornerRadius: 5).strokeBorder(GhostPalette.accent, lineWidth: 2)
+			}
+		}
+		.accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
+	}
+
+	private func document(_ actions: DocumentDetails, movement: String?) -> some View {
 		let row = DocumentRowPresentation(
 			document: store.document(for: url),
 			details: actions,
 			folder: store.location == .all ? store.folderName(url.deletingLastPathComponent()) : nil,
 			fields: settings.fileListFields
 		)
-		let movement = dragOrder.flatMap { store.documentDrag.movementLabel(for: url, order: $0, in: store) }
-		Text(label(for: row))
+		return Text(label(for: row))
 			.fixedSize(horizontal: false, vertical: true)
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.ghostRow()
-			.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-			.onDrag { store.dragProvider(for: url, voiceOver: voiceOver) }
-			.simultaneousGesture(voiceOver && store.canReorder ? heldRow : nil)
-			.onChange(of: pressing) { _, pressed in
-				if !pressed { store.documentDrag.endHold(url) }
-			}
-			.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag, row: url, height: height))
-			.overlay(alignment: .top) { insertionMark(below: false) }
-			.overlay(alignment: .bottom) { insertionMark(below: true) }
-			.accessibilityDragPoint(.center, description: Text("Drag \(url.libraryTitle)"))
-			.documentDropPoints(url: url, enabled: store.canReorder)
 			.accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
 			.accessibilityAction { store.open(url) }
 			.accessibilityAction(named: Text("Word Count")) { store.sheet = .wordCount(url) }
 			.accessibilityAction(named: Text("Export...")) { store.sheet = .export(url) }
 			.accessibilityAction(named: Text(actions.pinAction)) { store.metadata.togglePin(url) }
-			.accessibilityAction(named: Text(actions.compilationAction)) { store.metadata.toggleInclusion(url) }
 	}
 
 	// Observe the press alongside the native list, without recognizing VO keys

@@ -35,11 +35,11 @@ enum LibrarySheet: Identifiable {
 	private var pendingOpen: URL?
 	private(set) var folders: [LibraryFolder] = []
 	private(set) var documents: [URL] = [] {
-		didSet { folderFiles = nil; listRevision &+= 1 }
+		didSet { listRevision &+= 1 }
 	}
 	private(set) var deleted: [URL] = []
 	private(set) var location: Location = .all {
-		didSet { folderFiles = nil; listRevision &+= 1 }
+		didSet { listRevision &+= 1 }
 	}
 	var trashSelection: URL?
 	var sheet: LibrarySheet?
@@ -53,7 +53,10 @@ enum LibrarySheet: Identifiable {
 	// Cache only the current scope. Read the observed revisions even on cache
 	// hits so the list keeps tracking changes without observing cache writes.
 	private var listRevision = 0
-	@ObservationIgnored private var folderFiles: [URL]?
+	private var childrenByPath: [String: [URL]] = [:]
+	private var folderCounts: [String: Int] = [:]
+	var sidebarExpansion: Set<URL> = []
+	var listExpansion: Set<URL> = []
 	@ObservationIgnored private var prepared: (revision: Int, metadata: Int, opened: Int, sort: DocumentSort, filtering: Bool, files: [URL])?
 	private(set) var searching = false
 	var search = "" {
@@ -76,10 +79,10 @@ enum LibrarySheet: Identifiable {
 		// Keep the last completed results in place until the latest search
 		// finishes so the list doesn't drop a selection between keystrokes.
 		let index = searchIndex
-		let sources = scopedDocuments.map { url in
+		let sources = scopedItems.map { url in
 			let file = document(for: url)
 			return DocumentSearchIndex.Source(url: url, modified: file.modified, size: file.byteCount,
-												local: !remoteOnly.contains(url))
+												local: !url.hasDirectoryPath && !remoteOnly.contains(url))
 		}
 		searchTask = Task { [weak self] in
 			guard let (next, matches) = try? await index.search(term, in: sources),
@@ -94,6 +97,10 @@ enum LibrarySheet: Identifiable {
 	func waitForSearch() async { await searchTask?.value }
 
 	private(set) var selected: URL?
+	var selectedDocument: URL? {
+		guard let selected, !selected.hasDirectoryPath else { return nil }
+		return selected
+	}
 	var root: URL { storage.root }
 	var directories: [URL] { [root] + folders.flatMap(\.flattened) }
 
@@ -107,13 +114,9 @@ enum LibrarySheet: Identifiable {
 		guard let scope = folders.first(where: { $0.path == folder.path }) else {
 			throw LibraryError.invalidLocation
 		}
-		// Group the existing Library snapshot once, without rescanning the disk,
-		// opening files, or depending on the currently displayed search results.
-		let siblings = Dictionary(grouping: documents + folders.dropFirst()) {
-			$0.deletingLastPathComponent().path
-		}
+		// Use the complete sibling index regardless of search and disclosure.
 		func selection(in directory: URL) -> CompilationSelection {
-			let urls = metadata.manuallyOrdered(siblings[directory.path] ?? [], in: directory)
+			let urls = metadata.manuallyOrdered(childrenByPath[directory.path] ?? [], in: directory)
 			return CompilationSelection(directory: directory, items: urls.map { url in
 				CompilationItem(id: url, isIncluded: metadata.details(for: url).included,
 					children: url.hasDirectoryPath ? selection(in: url) : nil)
@@ -133,14 +136,25 @@ enum LibrarySheet: Identifiable {
 		set { metadata.setSort(newValue, for: sortFolder) }
 	}
 
-	private var scopedDocuments: [URL] {
+	private var scopedItems: [URL] {
 		if location == .all { return documents }
 		if location == .deleted { return [] }
-		if let folderFiles { return folderFiles }
-		let path = directory.path
-		let files = documents.filter { $0.deletingLastPathComponent().path == path }
-		folderFiles = files
-		return files
+		return childrenByPath[directory.path] ?? []
+	}
+
+	func hasChildren(_ folder: URL) -> Bool {
+		childrenByPath[folder.path]?.isEmpty == false
+	}
+
+	func children(in folder: URL) -> [URL] {
+		let items = childrenByPath[folder.path] ?? []
+		return metadata.sort(for: folder).sorted(items.compactMap { fileDetails[$0] }, metadata: metadata)
+	}
+
+	func siblings(of url: URL) -> [URL] {
+		let parent = url.deletingLastPathComponent()
+		if location == .all || parent.path == directory.path { return visible }
+		return children(in: parent)
 	}
 
 	var visible: [URL] {
@@ -151,7 +165,7 @@ enum LibrarySheet: Identifiable {
 		let filtering = !query.isEmpty
 		if let prepared, prepared.revision == revision, prepared.metadata == order,
 			prepared.opened == opened, prepared.sort == sorting, prepared.filtering == filtering { return prepared.files }
-		let scope = scopedDocuments
+		let scope = scopedItems
 		let filtered = filtering ? scope.filter(searchResults.contains) : scope
 		let files = sorting.sorted(filtered.compactMap { fileDetails[$0] }, metadata: metadata)
 		prepared = (revision, order, opened, sorting, filtering, files)
@@ -159,12 +173,33 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func count(showing shown: Int) -> DocumentCount {
-		DocumentCount(shown: shown, total: scopedDocuments.count, filtering: !query.isEmpty)
+		guard case .folder = location else {
+			return DocumentCount(shown: shown, total: scopedItems.count, filtering: !query.isEmpty, folders: 0)
+		}
+		var folders = folderCounts[directory.path, default: 0]
+		var disclosed = 0
+		if query.isEmpty {
+			for folder in listExpansion where matches(folder) {
+				disclosed += childrenByPath[folder.path]?.count ?? 0
+				folders += folderCounts[folder.path, default: 0]
+			}
+		}
+		return DocumentCount(shown: shown + disclosed, total: scopedItems.count + disclosed,
+							filtering: !query.isEmpty, folders: folders)
 	}
 
 	private func matches(_ url: URL) -> Bool {
-		guard location == .all || (location != .deleted && url.deletingLastPathComponent().path == directory.path)
-		else { return false }
+		if location == .deleted { return false }
+		if location == .all {
+			guard !url.hasDirectoryPath else { return false }
+		} else {
+			var parent = url.deletingLastPathComponent()
+			guard parent.pathComponents.starts(with: directory.pathComponents) else { return false }
+			while parent.path != directory.path {
+				guard query.isEmpty, listExpansion.contains(parent) else { return false }
+				parent.deleteLastPathComponent()
+			}
+		}
 		return query.isEmpty || searchResults.contains(url) || (searching && url.libraryTitle.localizedStandardContains(query))
 	}
 
@@ -231,12 +266,22 @@ enum LibrarySheet: Identifiable {
 				details[url] = Document.readMetadata(url, cloud: cloudDetails[url])
 			}
 		}
+		let branches = tree.flatMap(\.flattened)
+		for folder in branches { details[folder] = Document.readMetadata(folder) }
+		// Reuse the scan for browsing and compilation. Each branch has its
+		// own sibling order, independent of which other rows are disclosed.
+		let grouped = Dictionary(grouping: urls + branches) { $0.deletingLastPathComponent().path }
+		childrenByPath = grouped.mapValues(Document.nameOrder)
+		folderCounts = grouped.mapValues { $0.filter(\.hasDirectoryPath).count }
+		let known = Set(branches)
+		sidebarExpansion.formIntersection(known)
+		listExpansion.formIntersection(known)
 		fileDetails = details
 		folders = tree
 		documents = Document.nameOrder(urls)
 		deleted = trash
 		if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
-		if storage.cloud, let selected, !urls.contains(selected) { select(nil) }
+		if let selected, details[selected] == nil { select(nil) }
 		if case .folder(let folder) = location, !directories.contains(folder) { location = .all }
 		if !query.isEmpty { updateSearch() }
 	}
@@ -361,25 +406,61 @@ enum LibrarySheet: Identifiable {
 		let url = url?.standardizedFileURL
 		guard url != selected, url.map({ fileDetails[$0] != nil && matches($0) }) ?? true else { return }
 		selected = url
-		metadata.lastDocument = url
+		if url?.hasDirectoryPath != true { metadata.lastDocument = url }
 	}
 
 	func navigate(_ next: Location?) {
 		guard var next else { return }
-		if case .folder(let url) = next { next = .folder(url.standardizedFileURL) }
+		if case .folder(let url) = next {
+			let folder = url.standardizedFileURL
+			guard folder == root || (folder.hasDirectoryPath && fileDetails[folder] != nil) else { return }
+			next = .folder(folder)
+			expandSidebar(to: folder)
+		}
 		guard location != next else { return }
 		location = next
 		search = ""
 		if next == .deleted { select(nil) }
 	}
 
+	private func expandSidebar(to folder: URL) {
+		var parent = folder.deletingLastPathComponent()
+		while parent.path != root.path && parent.pathComponents.starts(with: root.pathComponents) {
+			sidebarExpansion.insert(parent)
+			parent.deleteLastPathComponent()
+		}
+	}
+
+	func activateItem(_ url: URL) {
+		if url.hasDirectoryPath {
+			navigate(.folder(url))
+			select(nil)
+		} else {
+			open(url)
+		}
+	}
+
+	@discardableResult
+	func openParent() -> Bool {
+		guard case .folder(let folder) = location, folder.path != root.path else { return false }
+		showInParent(folder)
+		return true
+	}
+
+	private func showInParent(_ url: URL) {
+		if !search.isEmpty { search = "" }
+		navigate(.folder(url.deletingLastPathComponent()))
+		if directory != root { sidebarExpansion.insert(directory) }
+		select(url)
+	}
+
 	private func reveal(_ url: URL) {
 		search = ""
 		if url.hasDirectoryPath {
-			location = .folder(url)
+			navigate(.folder(url))
 			select(nil)
 		} else {
-			if location != .all { location = .folder(url.deletingLastPathComponent()) }
+			if location != .all { navigate(.folder(url.deletingLastPathComponent())) }
 			select(url)
 		}
 	}
@@ -472,8 +553,14 @@ enum LibrarySheet: Identifiable {
 				owner.pendingOpen = url
 				owner.sheet = nil
 			} else {
-				reveal(url)
-				if !folder { pendingOpen = url }
+				// The Library sheet selects its result. Direct creation can still
+				// enter the folder for subsequent programmatic document creation.
+				if folder, case .folder = sheet {
+					showInParent(url)
+				} else {
+					reveal(url)
+					if !folder { pendingOpen = url }
+				}
 				sheet = nil
 			}
 		}
@@ -523,12 +610,18 @@ enum LibrarySheet: Identifiable {
 				location = .folder(folder.replacingAncestor(url, with: target))
 			}
 			let next = selected?.replacingAncestor(url, with: target)
+			if url.hasDirectoryPath {
+				sidebarExpansion = Set(sidebarExpansion.map { $0.replacingAncestor(url, with: target) })
+				listExpansion = Set(listExpansion.map { $0.replacingAncestor(url, with: target) })
+			}
 			if let owner { owner.sheet = nil } else { sheet = nil }
 			try reload()
-			if owner == nil, !target.hasDirectoryPath {
+			if owner == nil, target.hasDirectoryPath, next == target {
+				showInParent(target)
+			} else if owner == nil, !target.hasDirectoryPath {
 				reveal(target)
 			} else {
-				select(next.flatMap { visible.contains($0) ? $0 : nil })
+				select(next.flatMap { matches($0) ? $0 : nil })
 			}
 			moved = target
 		}

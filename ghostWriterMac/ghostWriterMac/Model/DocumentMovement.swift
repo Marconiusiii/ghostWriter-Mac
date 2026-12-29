@@ -78,28 +78,29 @@ struct ManualOrder {
 }
 
 extension DocumentStore {
-	var canReorder: Bool {
-		sort.field == .manual && query.isEmpty && location != .deleted && !working && !disconnected
+	func canReorder(_ url: URL) -> Bool {
+		guard location != .deleted, !working, !disconnected, query.isEmpty else { return false }
+		let scope = location == .all ? nil : url.deletingLastPathComponent()
+		return metadata.sort(for: scope).field == .manual
 	}
 
 	func currentOrder(for url: URL) -> ManualOrder? {
 		let url = url.standardizedFileURL
-		guard canReorder else { return nil }
-		let order = ManualOrder(visible, source: url, metadata: metadata)
+		guard canReorder(url) else { return nil }
+		let order = ManualOrder(siblings(of: url), source: url, metadata: metadata)
 		return order.current == nil ? nil : order
 	}
 
 	func order(for url: URL, destination: URL) -> ManualOrder? {
 		let url = url.standardizedFileURL
 		let destination = destination.standardizedFileURL
-		guard !url.hasDirectoryPath else { return nil }
+		guard !destination.pathComponents.starts(with: url.pathComponents) else { return nil }
 		if url.deletingLastPathComponent().path == destination.path {
 			return currentOrder(for: url)
 		}
 		let ordering = metadata.sort(for: destination)
 		guard ordering.field == .manual else { return nil }
-		let files = documents.filter { $0.deletingLastPathComponent().path == destination.path }
-		return ManualOrder(ordering.sorted(files.map(document(for:)), metadata: metadata),
+		return ManualOrder(children(in: destination),
 							source: url, metadata: metadata)
 	}
 
@@ -110,9 +111,12 @@ extension DocumentStore {
 
 	@discardableResult
 	func commit(_ order: ManualOrder, placement: DocumentPlacement, announced: Bool = false) -> Bool {
-		guard canReorder, let current = order.current,
+		guard canReorder(order.source), let current = order.current,
 				let offset = order.offset(for: placement), current != offset else { return false }
-		sort.manualOrder = order.orderedFiles(inserting: order.source, at: offset).map(metadata.key)
+		let scope = location == .all ? nil : order.source.deletingLastPathComponent()
+		var ordering = metadata.sort(for: scope)
+		ordering.manualOrder = order.orderedFiles(inserting: order.source, at: offset).map(metadata.key)
+		metadata.setSort(ordering, for: scope)
 		select(order.source)
 		if case .move = sheet { sheet = nil }
 		if !announced { announceMovement(placement.message(root: root, library: storage.name)) }
@@ -120,7 +124,7 @@ extension DocumentStore {
 	}
 
 	@discardableResult
-	func moveItem(_ url: URL, into folder: URL, position: Int? = nil) -> Bool {
+	func moveItem(_ url: URL, into folder: URL, position: Int? = nil, announced: Bool = false) -> Bool {
 		let url = url.standardizedFileURL
 		let folder = folder.standardizedFileURL
 		guard !working, !disconnected, directories.contains(folder),
@@ -140,7 +144,7 @@ extension DocumentStore {
 				.map(metadata.key)
 			metadata.setSort(ordering, for: folder)
 		}
-		announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name))
+		if !announced { announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name)) }
 		return true
 	}
 }
@@ -182,7 +186,7 @@ enum MovementTarget: Equatable {
 	// Make destinations available before the first cursor move, without
 	// treating a mouse down by itself as a drag.
 	func navigationOrder(in store: DocumentStore) -> ManualOrder? {
-		guard let file = source ?? held, store.canReorder, store.sheet == nil else { return nil }
+		guard let file = source ?? held, store.canReorder(file), store.sheet == nil else { return nil }
 		return initialOrder ?? store.currentOrder(for: file)
 	}
 
@@ -202,7 +206,7 @@ enum MovementTarget: Equatable {
 	}
 
 	func navigate(to url: URL, in store: DocumentStore, spokenByRow: Bool = false) {
-		guard let file = source ?? held, store.canReorder, store.sheet == nil else { return }
+		guard let file = source ?? held, store.canReorder(file), store.sheet == nil else { return }
 		if source == nil {
 			guard file != url else { return }
 			prepare(file, in: store)
@@ -250,7 +254,10 @@ enum MovementTarget: Equatable {
 		// A row's center is the normal destination for cursor navigation.
 		// Keep the explicit upper and lower accessibility drop points at 25/75%.
 		if let navigated, url == source || url == navigated { return .centered(navigated) }
-		if height <= 0 || (height / 3 ... height * 2 / 3).contains(y) { return .centered(url) }
+		if height <= 0 || (height / 3 ... height * 2 / 3).contains(y) {
+			if url.hasDirectoryPath, url != source, !voiceOverDrag || initialOrder == nil { return .folder(url) }
+			return .centered(url)
+		}
 		return .row(url, below: y > height / 2)
 	}
 
@@ -258,10 +265,10 @@ enum MovementTarget: Equatable {
 		guard let source, let store, !store.working, !store.disconnected, store.sheet == nil else { return nil }
 		switch target {
 		case .centered(let url):
-			guard store.canReorder, let order = initialOrder else { return nil }
+			guard store.canReorder(source), let order = initialOrder else { return nil }
 			return centeredPlacement(url, in: order)
 		case .row(let url, let below):
-			guard store.canReorder, let order = initialOrder, let current = order.current else { return nil }
+			guard store.canReorder(source), let order = initialOrder, let current = order.current else { return nil }
 			// Compare with the last preview, not just the start. Reversing
 			// direction must name the neighbor just crossed, even on the way back.
 			let offset: Int
@@ -276,7 +283,8 @@ enum MovementTarget: Equatable {
 			if previous == offset { return last }
 			return order.placement(at: offset, from: previous)
 		case .folder(let folder):
-			guard source.deletingLastPathComponent().path != folder.path,
+			guard !folder.pathComponents.starts(with: source.pathComponents),
+					source.deletingLastPathComponent().path != folder.path,
 					store.directories.contains(folder) else { return nil }
 			return .folder(folder)
 		case .unavailable: return nil
@@ -337,7 +345,7 @@ enum MovementTarget: Equatable {
 		let announced = placement == last || usesRowLabel(target)
 		reset()
 		if case .folder(let folder) = placement {
-			return store.moveItem(source, into: folder)
+			return store.moveItem(source, into: folder, announced: announced)
 		}
 		guard let order = store.currentOrder(for: source), order.group == initial?.group else {
 			store.announceMovement("Move canceled.")

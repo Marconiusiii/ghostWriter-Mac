@@ -54,10 +54,25 @@ import Foundation
 		try verify(AppSettings(defaults: defaults).appearance == .system)
 		let store = DocumentStore(storage: storage, defaults: defaults)
 		try verify(store.failure == nil, store.failure ?? "")
+		store.sheet = .folder(root)
 		store.create("Essays", parent: root, folder: true)
-		let essays = store.directory
+		guard let essays = store.selected else { throw CheckFailure() }
+		try verify(essays.hasDirectoryPath && store.directory == root && store.selectedDocument == nil)
+		try verify(store.visible.contains(essays) && !store.openParent())
+		store.activateItem(essays)
+		try verify(store.visible.isEmpty && store.openParent() && store.selected == essays)
+		store.activateItem(essays)
+		store.sheet = .folder(essays)
 		store.create("Travel", parent: essays, folder: true)
-		let travel = store.directory
+		guard let travel = store.selected else { throw CheckFailure() }
+		try verify(store.directory == essays && store.visible == [travel] && store.sidebarExpansion.contains(essays))
+		store.activateItem(travel)
+		try verify(store.directory == travel && store.selected == nil)
+		try verify(store.openParent() && store.selected == travel)
+		try verify(store.openParent() && store.selected == essays)
+		store.navigate(.all)
+		try verify(store.selected == nil && !store.visible.contains(essays) && !store.openParent())
+		store.navigate(.folder(travel))
 		store.create("Kyoto", parent: travel, folder: false)
 		let document = store.selected!
 		try verify(store.sessions.isEmpty)

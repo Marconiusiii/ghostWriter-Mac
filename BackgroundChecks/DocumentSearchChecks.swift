@@ -32,6 +32,19 @@ enum DocumentSearchChecks {
 		store.search = "  "
 		await store.waitForSearch()
 		try verify(store.visible == [sea] && !store.searching)
+		store.navigate(.folder(storage.root))
+		try verify(store.count(showing: store.visible.count).summary == "1 folder, 1 document")
+		store.listExpansion.insert(folder)
+		try verify(store.count(showing: store.visible.count).summary == "1 folder, 2 documents")
+		store.search = "south"
+		await store.waitForSearch()
+		try verify(store.visible == [folder] && store.count(showing: 1).summary == "Showing 1 of 2 items")
+		store.search = "lighthouse"
+		await store.waitForSearch()
+		try verify(store.visible.isEmpty)
+		store.search = "hawk"
+		await store.waitForSearch()
+		try verify(store.visible == [hills])
 		let remote = DocumentSearchIndex.Source(url: sea, modified: nil, size: nil, local: false)
 		let (_, skipped) = try await DocumentSearchIndex().search("lighthouse", in: [remote])
 		let (_, named) = try await DocumentSearchIndex().search("Café", in: [remote])

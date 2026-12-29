@@ -11,7 +11,7 @@ struct WindowCommands: Commands {
 		}
 		CommandGroup(after: .newItem) {
 			if let library, library.location != .deleted {
-				if let url = library.selected {
+				if let url = library.selectedDocument {
 					Button("Open in New Window") { library.open(url, in: .windows) }
 						.disabled(library.sheet != nil)
 					Button("Open in New Tab") { library.open(url, in: .tabs) }
