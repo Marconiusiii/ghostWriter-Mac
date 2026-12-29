@@ -117,6 +117,7 @@ enum DocumentMovementChecks {
 		try verify(store.visible == [first, last, second, third, folder, fourth, other])
 		try verify(messages.last == "Moved above Chapter 4.")
 		store.move(folder, step: .down)
+		store.setPresentation(.list)
 		store.listExpansion.insert(folder)
 		store.metadata.setSort(DocumentSort(field: .manual), for: folder)
 		let rootOrder = store.sort.manualOrder
