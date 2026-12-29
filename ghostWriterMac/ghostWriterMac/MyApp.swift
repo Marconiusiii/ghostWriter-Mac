@@ -24,7 +24,7 @@ import SwiftUI
 		Window("About ghostWriter Markdown", id: ApplicationCommands.aboutID) {
 			AboutView().ghostTheme(delegate.editors.settings)
 		}
-		.windowStyle(.hiddenTitleBar)
+		.windowStyle(.titleBar)
 		.windowResizability(.contentSize)
 		.commandsRemoved()
 

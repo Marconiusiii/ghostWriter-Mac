@@ -25,6 +25,8 @@ enum GhostSize {
 	static let compilationListHeight: CGFloat = 300
 	static let settingsWindow: CGFloat = 680
 	static let aboutIcon: CGFloat = 96
+	static let acknowledgmentsWidth: CGFloat = 570
+	static let licenseAreaHeight: CGFloat = 340
 	static let fieldBorder: CGFloat = 1
 	static let icon: CGFloat = 28
 	static let inset = NSSize(width: GhostSpace.section, height: GhostSpace.section)
