@@ -78,6 +78,25 @@ enum LibrarySheet: Identifiable {
 		return path.reversed()
 	}
 
+	var displayedColumns: [URL] {
+		var folders = columnPath
+		if showsColumns, let selected, selected.hasDirectoryPath { folders.append(selected) }
+		return folders
+	}
+
+	func columnSelection(in folder: URL) -> Set<URL> {
+		if folder == directory { return selection }
+		guard let child = columnPath.first(where: { $0.deletingLastPathComponent() == folder }) else { return [] }
+		return [child]
+	}
+
+	func enterSelectedColumn() -> Bool {
+		guard showsColumns, let selected, selected.hasDirectoryPath else { return false }
+		activateItem(selected)
+		select(visible.first)
+		return true
+	}
+
 	var trashSelection: URL?
 	var sheet: LibrarySheet?
 	var permanentDeletion: URL?

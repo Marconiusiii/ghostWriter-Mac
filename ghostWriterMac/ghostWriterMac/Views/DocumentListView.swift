@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum LibraryFocus: Hashable { case documents, search }
+private enum LibraryFocus: Hashable { case documents, search, column(URL) }
 
 struct DocumentListView: View {
 	@Bindable var store: DocumentStore
@@ -11,7 +11,7 @@ struct DocumentListView: View {
 	@Environment(\.controlActiveState) private var state
 	@State private var announcement: Task<Void, Never>?
 
-	var body: some View {
+	@ViewBuilder private var contents: some View {
 		let files = store.visible
 		let count = store.count(showing: files.count)
 		VStack(alignment: .leading, spacing: 0) {
@@ -42,23 +42,40 @@ struct DocumentListView: View {
 			.padding(GhostSpace.row)
 			.foregroundStyle(GhostPalette.text)
 			if store.showsColumns {
-				DocumentColumnView(store: store)
-					.focused($focus, equals: .documents)
-					.focusedValue(\.libraryBrowser, store)
+				DocumentColumnView(store: store) { folder in
+					let items = folder == store.directory ? files : store.children(in: folder)
+					return documentList(items, column: folder)
+				}
 			} else {
 				documentList(files)
 			}
 		}
 		.background(GhostPalette.panel)
+	}
+
+	var body: some View {
+		contents
 		.task(id: state == .key && !store.working && !store.disconnected) {
 			guard state == .key, !store.working, !store.disconnected, !initializedFocus else { return }
 			await Task.yield()
 			guard !Task.isCancelled, !initializedFocus else { return }
 			initializedFocus = true
-			if focus == nil { focus = .documents }
+			if focus == nil { focus = store.showsColumns ? .column(store.directory) : .documents }
 		}
 		.focusedSceneValue(\.searchLibrary, store.sheet == nil && !store.working && !store.disconnected
 							? { focus = .search } : nil)
+		.onChange(of: voiceOverRow) { _, row in
+			if let row { store.documentDrag.navigate(to: row, in: store, spokenByRow: true) }
+		}
+		.onChange(of: store.selected) { _, row in
+			if voiceOver, let row { store.documentDrag.navigate(to: row, in: store, spokenByRow: true) }
+		}
+		.onChange(of: focus) { _, next in
+			if case let .column(folder)? = next, folder != store.directory,
+				store.displayedColumns.contains(folder) {
+				store.selectColumn(folder, items: Array(store.columnSelection(in: folder)))
+			}
+		}
 		.onChange(of: store.search) { _, _ in
 			announcement?.cancel()
 			guard state == .key, focus == .search else { return }
@@ -107,25 +124,31 @@ struct DocumentListView: View {
 		.accessibilityValue(Text(store.sort.spokenDescription))
 	}
 
-	private func documentList(_ files: [URL]) -> some View {
+	private func documentList(_ files: [URL], column: URL? = nil) -> some View {
 		let drag = store.documentDrag
 		let order = voiceOver ? drag.navigationOrder(in: store) : nil
-		return List(selection: Binding<Set<URL>>(get: { store.selection }, set: store.setSelection)) {
+		let selection = Binding<Set<URL>>(
+			get: { column.map { store.columnSelection(in: $0) } ?? store.selection },
+			set: { items in
+				if let column {
+					guard store.displayedColumns.contains(column), !items.isEmpty || column == store.directory else { return }
+					store.selectColumn(column, items: Array(items))
+				} else if !store.showsColumns {
+					store.setSelection(items)
+				}
+			}
+		)
+		let title: LocalizedStringKey = column.map { "\($0 == store.root ? store.storage.name : $0.libraryTitle)" } ?? "Documents"
+		return List(selection: selection) {
 			LibraryRows(store: store, items: files, order: order, voiceOverRow: $voiceOverRow)
 		}
-		.focused($focus, equals: .documents)
-		.onChange(of: voiceOverRow) { _, row in
-			if let row { drag.navigate(to: row, in: store, spokenByRow: true) }
-		}
-		.onChange(of: store.selected) { _, row in
-			if voiceOver, let row { drag.navigate(to: row, in: store, spokenByRow: true) }
-		}
+		.focused($focus, equals: column.map(LibraryFocus.column) ?? .documents)
 		.focusedValue(\.libraryBrowser, store)
 		.onCommand(#selector(NSText.copy(_:)), perform: store.selection.isEmpty ? nil : {
 			store.clipboard.copy(store.orderedItems(store.selection), from: store)
 		})
 		.onCommand(#selector(NSText.paste(_:))) {
-			store.clipboard.paste(into: store.directory, in: store, moving: false)
+			store.clipboard.paste(into: column ?? store.directory, in: store, moving: false)
 		}
 		.onKeyPress(keys: [.return], phases: .down) { press in
 			guard press.modifiers.isEmpty, let url = store.selected, store.sheet == nil else { return .ignored }
@@ -135,13 +158,23 @@ struct DocumentListView: View {
 		.contextMenu(forSelectionType: URL.self) { urls in
 			LibraryContextActions(store: store, urls: urls)
 		} primaryAction: { urls in
-			store.openItems(store.orderedItems(urls))
+			open(urls, column: column)
+		}
+		.onKeyPress(keys: [.leftArrow, .rightArrow], phases: .down) { press in
+			guard let column, column == store.directory, store.sheet == nil,
+				press.modifiers.intersection([.command, .option, .control, .shift]).isEmpty else { return .ignored }
+			let moved = press.key == .leftArrow ? store.openParent() : store.enterSelectedColumn()
+			guard moved else { return .ignored }
+			focus = .column(store.directory)
+			return .handled
 		}
 		.onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
 			guard store.sheet == nil else { return .ignored }
 			let modifiers = press.modifiers.intersection([.command, .option, .control, .shift])
 			if modifiers == .command, press.key == .upArrow {
-				return press.phase == .down && store.openParent() ? .handled : .ignored
+				guard press.phase == .down, store.openParent() else { return .ignored }
+				if column != nil { focus = .column(store.directory) }
+				return .handled
 			}
 			guard let url = store.selection.first else { return .ignored }
 			if modifiers == [.command, .control], store.canReorder(url), store.documentDrag.source == nil {
@@ -149,11 +182,18 @@ struct DocumentListView: View {
 				return .handled
 			}
 			guard press.phase == .down, modifiers == .command, press.key == .downArrow else { return .ignored }
-			store.openItems(store.orderedItems(store.selection))
+			open(store.selection, column: column)
 			return .handled
 		}
 		.listStyle(.inset)
-		.ghostList("Documents")
+		.ghostList(title)
+	}
+
+	private func open(_ urls: Set<URL>, column: URL?) {
+		store.openItems(store.orderedItems(urls))
+		if column != nil, urls.count == 1, urls.first?.hasDirectoryPath == true {
+			focus = .column(store.directory)
+		}
 	}
 
 }
@@ -180,7 +220,7 @@ private struct LibraryRows: View {
 
 	var body: some View {
 		ForEach(items, id: \.self) { url in
-			if url.hasDirectoryPath && store.query.isEmpty && store.hasChildren(url) {
+			if !store.showsColumns && url.hasDirectoryPath && store.query.isEmpty && store.hasChildren(url) {
 				DisclosureGroup(isExpanded: Binding(
 					get: { store.listExpansion.contains(url) },
 					set: { expanded in
