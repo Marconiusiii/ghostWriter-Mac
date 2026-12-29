@@ -94,6 +94,41 @@ enum LibraryClipboardChecks {
 		try verify(store.directories.contains(destination.appendingPathComponent("Book", isDirectory: true)))
 		// The folder row already provided the second movement confirmation.
 		try verify(messages == ["Moved into Part."])
+		var completions = 0
+		store.transferCompleted = { completions += 1 }
+		store.navigate(.folder(storage.root))
+		for mode in [LibraryPresentation.list, .columns] {
+			store.setPresentation(mode)
+			let column = store.showsColumns ? storage.root : nil
+			let source = try storage.create("Source \(mode)", in: storage.root, folder: false)
+			let second = try storage.create("Second \(mode)", in: storage.root, folder: false)
+			try store.reload()
+			let before = completions
+			store.setSelection([source, second])
+			clipboard.copy([source, second], from: store)
+			// VoiceOver can be on the destination while selection remains on the sources.
+			try verify(clipboard.paste(in: store, moving: false, focusedRow: destination, column: column))
+			try verify(store.directory == storage.root && completions == before + 1)
+			let targets = [source, second].map { destination.appendingPathComponent($0.lastPathComponent) }
+			try verify(targets.allSatisfy(store.containsItem) && store.containsItem(source))
+			store.select(destination)
+			try verify(!clipboard.paste(in: store, moving: true, focusedRow: nil, column: column))
+			try verify(completions == before + 1 && store.selected == destination)
+			store.failure = nil
+			try verify(store.transfer(targets, operation: .trash))
+			store.select(destination)
+			try verify(clipboard.paste(in: store, moving: true, focusedRow: nil, column: column))
+			try verify(store.selected == destination && store.directory == storage.root)
+			try verify(targets.allSatisfy(store.containsItem) && !store.containsItem(source) && !store.containsItem(second))
+			try verify(completions == before + 2 && messages.last == "Moved into Travel.")
+			clipboard.copy(targets, from: store)
+			try verify(!clipboard.paste(in: store, moving: true, focusedRow: destination, column: column))
+			try verify(completions == before + 2)
+			store.activateItem(destination)
+			try verify(clipboard.paste(in: store, moving: false, focusedRow: nil, column: store.showsColumns ? destination : nil))
+			try verify(store.directory == destination && store.selection.count == 2 && completions == before + 3)
+			store.navigate(.folder(storage.root))
+		}
 		print("Multiple selection, file clipboard, batch conflicts, folder drops and editor continuity passed")
 	}
 }

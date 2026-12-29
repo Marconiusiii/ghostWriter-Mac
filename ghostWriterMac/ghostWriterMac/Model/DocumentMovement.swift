@@ -156,6 +156,7 @@ extension DocumentStore {
 				.map(metadata.key)
 			metadata.setSort(ordering, for: folder)
 		}
+		transferCompleted()
 		if !announced { announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name)) }
 		return true
 	}

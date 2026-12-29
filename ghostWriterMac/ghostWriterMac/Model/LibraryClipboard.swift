@@ -21,7 +21,17 @@ import AppKit
 	}
 
 	@discardableResult
-	func paste(into folder: URL, in store: DocumentStore, moving: Bool) -> Bool {
+	func paste(in store: DocumentStore, moving: Bool, focusedRow: URL?, column: URL?) -> Bool {
+		let parent = column ?? store.directory
+		let row = focusedRow ?? store.selected
+		if let row, row.hasDirectoryPath, row != parent {
+			return paste(into: row, in: store, moving: moving, keepFolderVisible: true)
+		}
+		return paste(into: parent, in: store, moving: moving)
+	}
+
+	@discardableResult
+	func paste(into folder: URL, in store: DocumentStore, moving: Bool, keepFolderVisible: Bool = false) -> Bool {
 		guard let files = board.readObjects(forClasses: [NSURL.self], options: options) as? [URL],
 			!files.isEmpty else { return false }
 		let scopes = files.filter { $0.startAccessingSecurityScopedResource() }
@@ -31,7 +41,8 @@ import AppKit
 			store.failure = "Move Here requires items from this Library. Use Paste to copy documents from Finder."
 			return false
 		}
-		return store.transfer(urls, operation: moving ? .move(folder) : .paste(folder))
+		return store.transfer(urls, operation: moving ? .move(folder) : .paste(folder),
+			keepFolderVisible: keepFolderVisible)
 	}
 }
 
@@ -92,7 +103,8 @@ extension DocumentStore {
 	}
 
 	@discardableResult
-	func transfer(_ urls: [URL], operation: LibraryOperation, announced: Bool = false) -> Bool {
+	func transfer(_ urls: [URL], operation: LibraryOperation, announced: Bool = false,
+		keepFolderVisible: Bool = false) -> Bool {
 		guard !working, !disconnected, !urls.isEmpty else { return false }
 		let sources = transferSources(urls)
 		var results = [URL]()
@@ -147,7 +159,7 @@ extension DocumentStore {
 		case .trash: return true
 		case .duplicate: break
 		case .paste(let folder), .move(let folder):
-			navigate(.folder(folder))
+			if !keepFolderVisible { navigate(.folder(folder)) }
 			if case .move = operation {
 				var order = metadata.sort(for: folder)
 				if order.field == .manual {
@@ -157,6 +169,8 @@ extension DocumentStore {
 				}
 				if !announced { announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name)) }
 			}
+			transferCompleted()
+			if keepFolderVisible { return true }
 		}
 		if !search.isEmpty { search = "" }
 		setSelection(Set(results))

@@ -1,10 +1,19 @@
 import SwiftUI
 
+private struct LibraryMoveHereKey: FocusedValueKey {
+	typealias Value = () -> Void
+}
+
 private struct LibrarySearchKey: FocusedValueKey {
 	typealias Value = () -> Void
 }
 
 extension FocusedValues {
+	var libraryMoveHere: (() -> Void)? {
+		get { self[LibraryMoveHereKey.self] }
+		set { self[LibraryMoveHereKey.self] = newValue }
+	}
+
 	var searchLibrary: (() -> Void)? {
 		get { self[LibrarySearchKey.self] }
 		set { self[LibrarySearchKey.self] = newValue }
@@ -14,14 +23,13 @@ extension FocusedValues {
 struct EditorCommands: Commands {
 	@FocusedValue(\.searchLibrary) private var searchLibrary
 	@FocusedValue(\.libraryBrowser) private var browser
+	@FocusedValue(\.libraryMoveHere) private var moveHere
 	let editors: EditorWindowManager
 
 	var body: some Commands {
 		CommandGroup(after: .pasteboard) {
-			if let browser, browser.sheet == nil, !browser.working, !browser.disconnected {
-				Button("Move Here") {
-					browser.clipboard.paste(into: browser.directory, in: browser, moving: true)
-				}
+			if let browser, let moveHere, browser.sheet == nil, !browser.working, !browser.disconnected {
+				Button("Move Here", action: moveHere)
 				.keyboardShortcut("v", modifiers: [.command, .option])
 				.disabled(!browser.clipboard.hasFiles)
 			}

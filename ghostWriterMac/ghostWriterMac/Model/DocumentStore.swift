@@ -155,6 +155,7 @@ enum LibrarySheet: Identifiable {
 	private(set) var selection: Set<URL> = []
 	var selected: URL? { selection.count == 1 ? selection.first : nil }
 	let clipboard = LibraryClipboard()
+	@ObservationIgnored var transferCompleted: () -> Void = {}
 	var selectedDocument: URL? {
 		guard let selected, !selected.hasDirectoryPath else { return nil }
 		return selected
