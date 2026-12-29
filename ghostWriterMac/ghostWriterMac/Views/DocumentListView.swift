@@ -8,6 +8,7 @@ struct DocumentListView: View {
 	@AccessibilityFocusState(for: .voiceOver) private var voiceOverRow: URL?
 	@Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 	@FocusState private var focus: LibraryFocus?
+	@State private var pendingListFocus: LibraryFocus?
 	@Environment(\.controlActiveState) private var state
 	@State private var announcement: Task<Void, Never>?
 
@@ -139,10 +140,21 @@ struct DocumentListView: View {
 			}
 		)
 		let title: LocalizedStringKey = column.map { "\($0 == store.root ? store.storage.name : $0.libraryTitle)" } ?? "Documents"
+		let target = column.map(LibraryFocus.column) ?? .documents
 		return List(selection: selection) {
 			LibraryRows(store: store, items: files, order: order, voiceOverRow: $voiceOverRow)
 		}
-		.focused($focus, equals: column.map(LibraryFocus.column) ?? .documents)
+		.focused($focus, equals: target)
+		.focusedValue(\.libraryPresentation, Binding(get: { store.presentation }, set: switchPresentation))
+		.task(id: pendingListFocus) {
+			guard pendingListFocus == target else { return }
+			// Let SwiftUI finish removing the old list before requesting
+			// keyboard focus, as on initial Library presentation.
+			await Task.yield()
+			guard !Task.isCancelled, pendingListFocus == target else { return }
+			pendingListFocus = nil
+			focus = target
+		}
 		.focusedValue(\.libraryBrowser, store)
 		.onCommand(#selector(NSText.copy(_:)), perform: store.selection.isEmpty ? nil : {
 			store.clipboard.copy(store.orderedItems(store.selection), from: store)
@@ -187,6 +199,14 @@ struct DocumentListView: View {
 		}
 		.listStyle(.inset)
 		.ghostList(title)
+	}
+
+	// Only the focused file list publishes this command. Search and the
+	// sidebar change the presentation without transferring keyboard focus.
+	private func switchPresentation(_ mode: LibraryPresentation) {
+		guard store.presentation != mode else { return }
+		store.setPresentation(mode)
+		pendingListFocus = store.showsColumns ? .column(store.directory) : .documents
 	}
 
 	private func open(_ urls: Set<URL>, column: URL?) {

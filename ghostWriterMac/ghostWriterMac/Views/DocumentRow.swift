@@ -17,16 +17,19 @@ struct DocumentRow: View {
 		let movement = voiceOver ? store.documentDrag.movementLabel(for: url, order: dragOrder, in: store) : nil
 		Group {
 			if url.hasDirectoryPath {
-				Label(url.libraryTitle, systemImage: "folder")
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.ghostRow()
-					.accessibilityLabel(Text(verbatim: movement ?? url.libraryTitle))
-					.accessibilityValue(movement == nil ? Text("Folder") : Text(""))
-					.accessibilityAction { store.activateItem(url) }
-					.accessibilityActions {
-						if !multiple { ExportCompilationButton(store: store, folder: url) }
-					}
-					.accessibilityDropPoint(.center, description: Text("Into \(url.libraryTitle)"))
+				Label {
+					Text(verbatim: url.libraryTitle)
+				} icon: {
+					rowIcon("folder")
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.ghostRow()
+				.accessibilityLabel(Text(verbatim: movement ?? "\(url.libraryTitle), Folder"))
+				.accessibilityAction { store.activateItem(url) }
+				.accessibilityActions {
+					if !multiple { ExportCompilationButton(store: store, folder: url) }
+				}
+				.accessibilityDropPoint(.center, description: Text("Into \(url.libraryTitle)"))
 			} else {
 				document(actions, movement: movement)
 			}
@@ -54,6 +57,12 @@ struct DocumentRow: View {
 		}
 	}
 
+	private func rowIcon(_ symbol: String) -> some View {
+		Image(systemName: symbol)
+			.frame(width: GhostSize.icon)
+			.accessibilityHidden(true)
+	}
+
 	private func document(_ actions: DocumentDetails, movement: String?) -> some View {
 		let row = DocumentRowPresentation(
 			document: store.document(for: url),
@@ -61,19 +70,23 @@ struct DocumentRow: View {
 			folder: store.location == .all ? store.folderName(url.deletingLastPathComponent()) : nil,
 			fields: settings.fileListFields
 		)
-		return Text(label(for: row))
-			.fixedSize(horizontal: false, vertical: true)
-			.frame(maxWidth: .infinity, alignment: .leading)
-			.ghostRow()
-			.accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
-			.accessibilityAction { store.openItems(store.items(for: url)) }
-			.accessibilityActions {
-				if !multiple {
-					Button("Word Count") { store.sheet = .wordCount(url) }
-					Button("Export...") { store.sheet = .export(url) }
-					Button(actions.pinAction) { store.metadata.togglePin(url) }
-				}
+		return Label {
+			Text(label(for: row))
+		} icon: {
+			rowIcon("doc.text")
+		}
+		.fixedSize(horizontal: false, vertical: true)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.ghostRow()
+		.accessibilityLabel(Text(verbatim: movement ?? row.accessibilityLabel))
+		.accessibilityAction { store.openItems(store.items(for: url)) }
+		.accessibilityActions {
+			if !multiple {
+				Button("Word Count") { store.sheet = .wordCount(url) }
+				Button("Export...") { store.sheet = .export(url) }
+				Button(actions.pinAction) { store.metadata.togglePin(url) }
 			}
+		}
 	}
 
 	// Observe the press alongside the native list, without recognizing VO keys

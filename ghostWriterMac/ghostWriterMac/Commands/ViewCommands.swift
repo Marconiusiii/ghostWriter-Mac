@@ -1,9 +1,14 @@
 import SwiftUI
 
+extension FocusedValues {
+	@Entry var libraryPresentation: Binding<LibraryPresentation>?
+}
+
 struct ViewCommands: Commands {
 	@Bindable var settings: AppSettings
 	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
 	@FocusedValue(\.library) private var library
+	@FocusedValue(\.libraryPresentation) private var focusedPresentation
 	@FocusedValue(\.styler) private var styler
 	let editors: EditorWindowManager
 	private var unavailable: Bool { editors.active == nil || editors.active?.sheet != nil }
@@ -19,12 +24,13 @@ struct ViewCommands: Commands {
 	var body: some Commands {
 		CommandGroup(after: .toolbar) {
 			if let library, case .folder = library.location, library.sheet == nil {
+				let mode = focusedPresentation ?? Binding(get: { library.presentation }, set: library.setPresentation)
 				Toggle("as List", isOn: Binding(
-					get: { library.presentation == .list }, set: { _ in library.setPresentation(.list) }
+					get: { mode.wrappedValue == .list }, set: { _ in mode.wrappedValue = .list }
 				))
 				.keyboardShortcut("2")
 				Toggle("as Columns", isOn: Binding(
-					get: { library.presentation == .columns }, set: { _ in library.setPresentation(.columns) }
+					get: { mode.wrappedValue == .columns }, set: { _ in mode.wrappedValue = .columns }
 				))
 				.keyboardShortcut("3")
 				Divider()
