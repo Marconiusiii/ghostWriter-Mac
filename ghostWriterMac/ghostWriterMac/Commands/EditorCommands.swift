@@ -13,9 +13,19 @@ extension FocusedValues {
 
 struct EditorCommands: Commands {
 	@FocusedValue(\.searchLibrary) private var searchLibrary
+	@FocusedValue(\.libraryBrowser) private var browser
 	let editors: EditorWindowManager
 
 	var body: some Commands {
+		CommandGroup(after: .pasteboard) {
+			if let browser, browser.sheet == nil, !browser.working, !browser.disconnected {
+				Button("Move Here") {
+					browser.clipboard.paste(into: browser.directory, in: browser, moving: true)
+				}
+				.keyboardShortcut("v", modifiers: [.command, .option])
+				.disabled(!browser.clipboard.hasFiles)
+			}
+		}
 		CommandGroup(after: .textEditing) {
 			ForEach(InsertionChoice.indentation) { choice in
 				Button(choice.title) { editors.insertion?.perform(choice) }

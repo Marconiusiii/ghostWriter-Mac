@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 enum LibrarySheet: Identifiable {
-	case document(URL), folder(URL), rename(URL), move(URL), export(URL), wordCount(URL)
+	case document(URL), folder(URL), rename(URL), move([URL]), export(URL), wordCount(URL)
 	case compilation(CompilationSelection)
 
 	var id: String {
@@ -72,7 +72,7 @@ enum LibrarySheet: Identifiable {
 		guard searching else {
 			searchResults = []
 			searchIndex = DocumentSearchIndex()
-			if let selected, !matches(selected) { select(nil) }
+			setSelection(selection)
 			return
 		}
 
@@ -90,13 +90,15 @@ enum LibrarySheet: Identifiable {
 			searchIndex = next
 			searchResults = matches
 			searching = false
-			if let selected, !matches.contains(selected) { select(nil) }
+			setSelection(selection.intersection(matches))
 		}
 	}
 
 	func waitForSearch() async { await searchTask?.value }
 
-	private(set) var selected: URL?
+	private(set) var selection: Set<URL> = []
+	var selected: URL? { selection.count == 1 ? selection.first : nil }
+	let clipboard = LibraryClipboard()
 	var selectedDocument: URL? {
 		guard let selected, !selected.hasDirectoryPath else { return nil }
 		return selected
@@ -247,7 +249,7 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
-	private func reload() throws {
+	func reload() throws {
 		var urls: [URL] = []
 		let tree = try storage.scan(root, documents: &urls)
 		var trash = try storage.items(in: storage.trash)
@@ -281,7 +283,7 @@ enum LibrarySheet: Identifiable {
 		documents = Document.nameOrder(urls)
 		deleted = trash
 		if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
-		if let selected, details[selected] == nil { select(nil) }
+		selection = selection.filter { details[$0] != nil }
 		if case .folder(let folder) = location, !directories.contains(folder) { location = .all }
 		if !query.isEmpty { updateSearch() }
 	}
@@ -403,10 +405,48 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func select(_ url: URL?) {
-		let url = url?.standardizedFileURL
-		guard url != selected, url.map({ fileDetails[$0] != nil && matches($0) }) ?? true else { return }
-		selected = url
-		if url?.hasDirectoryPath != true { metadata.lastDocument = url }
+		let item = url?.standardizedFileURL
+		if let item, fileDetails[item] == nil || !matches(item) { return }
+		setSelection(item.map { [$0] } ?? [])
+	}
+
+	func setSelection(_ items: Set<URL>) {
+		let valid = items.filter { fileDetails[$0] != nil && matches($0) }
+		guard valid != selection else { return }
+		selection = valid
+		if let selectedDocument { metadata.lastDocument = selectedDocument }
+		else if valid.isEmpty { metadata.lastDocument = nil }
+	}
+
+	// Preserve the order of the rows, including disclosed branches. Moving a
+	// selected folder already moves its descendants.
+	func orderedItems(_ items: Set<URL>, includeDescendants: Bool = false) -> [URL] {
+		guard items.count > 1 else { return Array(items) }
+		var result = [URL]()
+		func appendRows(_ rows: [URL]) {
+			for url in rows {
+				let chosen = items.contains(url)
+				if chosen { result.append(url) }
+				if url.hasDirectoryPath, listExpansion.contains(url), query.isEmpty, !chosen || includeDescendants {
+					appendRows(children(in: url))
+				}
+			}
+		}
+		appendRows(visible)
+		return result
+	}
+
+	func items(for url: URL) -> [URL] {
+		selection.contains(url) ? orderedItems(selection) : [url]
+	}
+
+	func openItems(_ urls: [URL]) {
+		if urls.count == 1, let url = urls.first { activateItem(url) }
+		else { for url in urls where !url.hasDirectoryPath { open(url) } }
+	}
+
+	func containsItem(_ url: URL) -> Bool {
+		fileDetails[url] != nil
 	}
 
 	func navigate(_ next: Location?) {
@@ -584,6 +624,28 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
+	func relocateOnDisk(_ url: URL, parent: URL, name: String) throws -> URL {
+		var updates: DocumentAssets.Plan?
+		let target = try storage.relocate(url, to: parent, name: name) { updates = $0 }
+		positions.relocateTree(url, to: target)
+		metadata.relocateTree(url, to: target)
+		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
+			if let updates, file == url {
+				session.applyImageReferences(updates)
+				session.buffer.adoptFile(.library(target), text: updates.text)
+				positions.save(position: session.buffer.position, for: target)
+				session.render.sourceChanged(session)
+			} else {
+				session.buffer.location = .library(file.replacingAncestor(url, with: target))
+			}
+			updateTitle?(session)
+		}
+		if case .folder(let folder) = location {
+			location = .folder(folder.replacingAncestor(url, with: target))
+		}
+		return target
+	}
+
 	@discardableResult
 	func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil) -> URL? {
 		let url = url.standardizedFileURL
@@ -591,24 +653,7 @@ enum LibrarySheet: Identifiable {
 		guard !disconnected, !working, flush(url) else { return nil }
 		var moved: URL?
 		perform(from: owner) {
-			var updates: DocumentAssets.Plan?
-			let target = try storage.relocate(url, to: parent, name: name) { updates = $0 }
-			positions.relocateTree(url, to: target)
-			metadata.relocateTree(url, to: target)
-			for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
-				if let updates, file == url {
-					session.applyImageReferences(updates)
-					session.buffer.adoptFile(.library(target), text: updates.text)
-					positions.save(position: session.buffer.position, for: target)
-					session.render.sourceChanged(session)
-				} else {
-					session.buffer.location = .library(file.replacingAncestor(url, with: target))
-				}
-				updateTitle?(session)
-			}
-			if case .folder(let folder) = location {
-				location = .folder(folder.replacingAncestor(url, with: target))
-			}
+			let target = try relocateOnDisk(url, parent: parent, name: name)
 			let next = selected?.replacingAncestor(url, with: target)
 			if url.hasDirectoryPath {
 				sidebarExpansion = Set(sidebarExpansion.map { $0.replacingAncestor(url, with: target) })
@@ -628,20 +673,24 @@ enum LibrarySheet: Identifiable {
 		return moved
 	}
 
+	func discardOnDisk(_ url: URL) throws {
+		let target = try storage.discard(url)
+		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
+			finish(session)
+			dismissEditor?(session)
+		}
+		positions.relocateTree(url, to: target)
+		metadata.relocateTree(url, to: target)
+		selection = selection.filter { !$0.pathComponents.starts(with: url.pathComponents) }
+		if directory.pathComponents.starts(with: url.pathComponents) { location = .all }
+	}
+
 	func discard(_ url: URL) {
 		let url = url.standardizedFileURL
 		guard !disconnected, !working else { return }
 		guard flush(url) else { return }
 		perform {
-			let target = try storage.discard(url)
-			for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
-				finish(session)
-				dismissEditor?(session)
-			}
-			positions.relocateTree(url, to: target)
-			metadata.relocateTree(url, to: target)
-			if selected?.pathComponents.starts(with: url.pathComponents) == true { select(nil) }
-			if directory.pathComponents.starts(with: url.pathComponents) { location = .all }
+			try discardOnDisk(url)
 			try reload()
 		}
 	}
@@ -757,7 +806,7 @@ extension DocumentStore {
 		positions = EditorPositionStore(defaults: defaults,
 			storageKey: storage.cloud ? "cloudEditingPositions" : "documentEditingPositions")
 		positions.useLibraryRoot(root)
-		selected = nil
+		selection = []
 		location = .all
 		search = ""
 		trashSelection = nil

@@ -104,19 +104,34 @@ struct DocumentListView: View {
 	private func documentList(_ files: [URL]) -> some View {
 		let drag = store.documentDrag
 		let order = voiceOver ? drag.navigationOrder(in: store) : nil
-		return List(selection: Binding<URL?>(get: { store.selected }, set: store.select)) {
+		return List(selection: Binding<Set<URL>>(get: { store.selection }, set: store.setSelection)) {
 			LibraryRows(store: store, items: files, order: order, voiceOverRow: $voiceOverRow)
 		}
 		.focused($focus, equals: .documents)
 		.onChange(of: voiceOverRow) { _, row in
-			if let row { drag.navigate(to: row, in: store, spokenByRow: order != nil) }
+			if let row { drag.navigate(to: row, in: store, spokenByRow: true) }
 		}
 		.onChange(of: store.selected) { _, row in
-			if voiceOver, let row { drag.navigate(to: row, in: store, spokenByRow: order != nil) }
+			if voiceOver, let row { drag.navigate(to: row, in: store, spokenByRow: true) }
 		}
-		.focusedValue(\.movingDocument, store.selected)
+		.focusedValue(\.libraryBrowser, store)
+		.onCommand(#selector(NSText.copy(_:)), perform: store.selection.isEmpty ? nil : {
+			store.clipboard.copy(store.orderedItems(store.selection), from: store)
+		})
+		.onCommand(#selector(NSText.paste(_:))) {
+			store.clipboard.paste(into: store.directory, in: store, moving: false)
+		}
+		.onKeyPress(keys: [.return], phases: .down) { press in
+			guard press.modifiers.isEmpty, let url = store.selected, store.sheet == nil else { return .ignored }
+			store.sheet = .rename(url)
+			return .handled
+		}
 		.contextMenu(forSelectionType: URL.self) { urls in
-			if let url = urls.first {
+			if urls.isEmpty {
+				PasteLibraryItems(store: store, folder: store.directory)
+			} else if urls.count > 1 {
+				LibrarySelectionActions(store: store, urls: store.orderedItems(urls))
+			} else if let url = urls.first {
 				if url.hasDirectoryPath {
 					FolderContextMenu(store: store, url: url, includeExport: true)
 					DocumentMovementActions(store: store, url: url, files: store.siblings(of: url))
@@ -125,7 +140,7 @@ struct DocumentListView: View {
 				}
 			}
 		} primaryAction: { urls in
-			if let url = urls.first { store.activateItem(url) }
+			store.openItems(store.orderedItems(urls))
 		}
 		.onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
 			guard store.sheet == nil else { return .ignored }
@@ -133,13 +148,13 @@ struct DocumentListView: View {
 			if modifiers == .command, press.key == .upArrow {
 				return press.phase == .down && store.openParent() ? .handled : .ignored
 			}
-			guard let url = store.selected else { return .ignored }
+			guard let url = store.selection.first else { return .ignored }
 			if modifiers == [.command, .control], store.canReorder(url), store.documentDrag.source == nil {
-				store.move(url, step: press.key == .upArrow ? .up : .down)
+				store.moveSelection(store.orderedItems(store.selection), step: press.key == .upArrow ? .up : .down)
 				return .handled
 			}
 			guard press.phase == .down, modifiers == .command, press.key == .downArrow else { return .ignored }
-			store.activateItem(url)
+			store.openItems(store.orderedItems(store.selection))
 			return .handled
 		}
 		.listStyle(.inset)
@@ -170,8 +185,8 @@ private struct LibraryRows: View {
 							store.listExpansion.insert(url)
 						} else {
 							store.listExpansion.remove(url)
-							if let selected = store.selected, selected.pathComponents.starts(with: url.pathComponents) {
-								store.select(url)
+							if store.selection.contains(where: { $0.pathComponents.starts(with: url.pathComponents) }) {
+								store.setSelection(store.selection.union([url]))
 							}
 						}
 					}
@@ -191,8 +206,12 @@ private struct LibraryRows: View {
 		DocumentRow(store: store, url: url, dragOrder: order)
 			.accessibilityFocused(voiceOverRow, equals: url)
 			.accessibilityActions {
-				DocumentMovementActions(store: store, url: url, files: items)
-				Button("Move To...") { store.sheet = .move(url) }
+				if store.selection.count > 1 && store.selection.contains(url) {
+					LibrarySelectionActions(store: store, urls: store.orderedItems(store.selection))
+				} else {
+					DocumentMovementActions(store: store, url: url, files: items)
+					Button("Move To...") { store.sheet = .move([url]) }
+				}
 			}
 	}
 }

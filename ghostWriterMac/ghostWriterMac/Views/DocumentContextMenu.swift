@@ -13,11 +13,14 @@ struct DocumentContextMenu: View {
 			NSWorkspace.shared.activateFileViewerSelecting([url])
 		}
 		Divider()
+		Button("Copy") { store.clipboard.copy([url], from: store) }
+		PasteLibraryItems(store: store, folder: store.directory)
+		Divider()
 		Button("Word Count") { store.sheet = .wordCount(url) }
 		DocumentMetadataActions(store: store, url: url)
 		Divider()
 		DocumentMovementActions(store: store, url: url, files: files)
-		Button("Move To...") { store.sheet = .move(url) }
+		Button("Move To...") { store.sheet = .move([url]) }
 		Divider()
 		LibraryActions(store: store, url: url)
 	}

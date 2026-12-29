@@ -137,6 +137,9 @@ enum DocumentAssetsChecks {
 		try verify(try String(contentsOf: duplicate, encoding: .utf8) != updated)
 		store.create("New", parent: library, folder: true)
 		let folder = store.directory
+		try verify(store.transfer([copy, duplicate], operation: .paste(folder)))
+		try verify(store.selection.count == 2)
+		for pasted in store.selection { try check(pasted) }
 		guard let moved = store.relocate(copy, parent: folder, name: "Renamed") else { throw CheckFailure() }
 		try check(moved)
 		store.discard(moved)

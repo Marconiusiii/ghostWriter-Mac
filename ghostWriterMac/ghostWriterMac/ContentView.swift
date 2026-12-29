@@ -14,7 +14,7 @@ struct ContentView: View {
 					case .document(let parent): NewDocumentView(store: store, parent: parent)
 					case .folder(let parent): NewFolderView(store: store, parent: parent)
 					case .rename(let url): RenameItemView(store: store, url: url)
-					case .move(let url): MoveLibraryItemView(store: store, url: url)
+					case .move(let urls): MoveLibraryItemView(store: store, urls: urls)
 					case .wordCount(let url): DocumentCountView(store: store, url: url)
 					case .compilation(let selection):
 						CompilationExportView(store: store, selection: selection)

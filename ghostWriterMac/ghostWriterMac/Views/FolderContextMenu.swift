@@ -7,6 +7,11 @@ struct FolderContextMenu: View {
 
 	var body: some View {
 		Button("Open") { store.navigate(.folder(url)) }
+		if url != store.root {
+			Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+			Button("Copy") { store.clipboard.copy([url], from: store) }
+		}
+		PasteLibraryItems(store: store, folder: url)
 		Divider()
 		if includeExport { ExportCompilationButton(store: store, folder: url) }
 		Button(store.metadata.details(for: url).compilationAction) {

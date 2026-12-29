@@ -5,6 +5,7 @@ enum DocumentMovementChecks {
 		let suite = "Movement-" + UUID().uuidString
 		let defaults = UserDefaults(suiteName: suite)!
 		defer { defaults.removePersistentDomain(forName: suite) }
+		try LibraryClipboardChecks.run(root: root.appendingPathComponent("Clipboard", isDirectory: true), defaults: defaults)
 		let storage = DocumentStorage(root: root.appendingPathComponent("Travel Essays", isDirectory: true))
 		try storage.prepare()
 		let files = try (1...5).map { try storage.create("Chapter \($0)", in: storage.root, folder: false) }

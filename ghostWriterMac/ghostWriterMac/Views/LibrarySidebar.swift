@@ -26,6 +26,7 @@ struct LibrarySidebar: View {
 				.contextMenu {
 					Button("New Library Document") { store.sheet = .document(store.root) }
 					Button("New Folder") { store.sheet = .folder(store.root) }
+					PasteLibraryItems(store: store, folder: store.root)
 					Divider()
 					ExportCompilationButton(store: store, folder: store.root)
 				}

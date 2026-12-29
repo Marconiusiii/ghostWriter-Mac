@@ -2,22 +2,25 @@ import SwiftUI
 
 struct MoveLibraryItemView: View {
 	let store: DocumentStore
-	let url: URL
+	let urls: [URL]
+	private var single: URL? { urls.count == 1 ? urls.first : nil }
 	@State private var destination: URL?
 	@State private var position = ""
 
 	private var options: [URL] {
-		store.directories.filter { !$0.pathComponents.starts(with: url.pathComponents) }
+		store.directories.filter { folder in
+			!urls.contains { folder.pathComponents.starts(with: $0.pathComponents) }
+		}
 	}
 
 	var body: some View {
-		let order = destination.flatMap { store.order(for: url, destination: $0) }
+		let order = single.flatMap { url in destination.flatMap { store.order(for: url, destination: $0) } }
 		let number = Int(position)
 		let valid = order.map { order in number.map { (1...order.count).contains($0) } ?? false } ?? true
-		let changed = destination?.path != url.deletingLastPathComponent().path ||
+		let changed = urls.contains { destination?.path != $0.deletingLastPathComponent().path } ||
 			(order != nil && order?.current.map { $0 + 1 } != number)
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
-			Text("Move \(url.libraryTitle)").ghostHeading()
+			Text(single.map { "Move \($0.libraryTitle)" } ?? "Move \(urls.count) Items").ghostHeading()
 			Picker("Folder", selection: $destination) {
 				Text("Choose Folder").tag(nil as URL?)
 				ForEach(options, id: \.self) { folder in
@@ -40,14 +43,18 @@ struct MoveLibraryItemView: View {
 			}
 			SheetButtons(action: "Move", enabled: destination != nil && valid && changed) {
 				if let destination {
-					store.moveItem(url, into: destination, position: order == nil ? nil : number)
+					if let single {
+						store.moveItem(single, into: destination, position: order == nil ? nil : number)
+					} else {
+						store.transfer(urls, operation: .move(destination))
+					}
 				}
 			}
 		}
 		.ghostSheet("Move To")
-		.onAppear { destination = options.first { $0.path == url.deletingLastPathComponent().path } }
+		.onAppear { if let single { destination = options.first { $0.path == single.deletingLastPathComponent().path } } }
 		.onChange(of: destination) { _, folder in
-			if let folder, let order = store.order(for: url, destination: folder) {
+			if let single, let folder, let order = store.order(for: single, destination: folder) {
 				position = String(order.current.map { $0 + 1 } ?? order.count)
 			} else {
 				position = ""

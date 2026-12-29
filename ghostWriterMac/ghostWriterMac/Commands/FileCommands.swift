@@ -34,7 +34,7 @@ struct FileCommands: DocumentCommands {
 	@FocusedValue(\.styler) private var styler
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
-	@FocusedValue(\.movingDocument) private var movingDocument
+	@FocusedValue(\.libraryBrowser) private var browser
 
 	var body: some Commands {
 		CommandGroup(replacing: .newItem) {
@@ -119,15 +119,8 @@ struct FileCommands: DocumentCommands {
 				Button("Rename...") { active.present(.rename, inRender: editors.renderActive) }
 				Button("Duplicate") { editors.store.duplicate(url, from: active) }
 			} else if let store {
-				if let url = store.selected {
-					Button("Rename...") { store.sheet = .rename(url) }
-					Button("Duplicate") { store.duplicate(url) }
-					if movingDocument == url {
-						DocumentMovementActions(store: store, url: url, files: store.siblings(of: url), shortcuts: true)
-					}
-					Button("Move To...") { store.sheet = .move(url) }
-						.keyboardShortcut(movingDocument == url ? KeyboardShortcut("m", modifiers: [.command, .shift]) : nil)
-					Button("Move to Trash", role: .destructive) { store.discard(url) }
+				if browser === store {
+					LibrarySelectionActions(store: store, urls: store.orderedItems(store.selection), shortcuts: true)
 				}
 				if store.directory != store.root {
 					Menu("Folder") { FolderContextMenu(store: store, url: store.directory) }

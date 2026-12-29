@@ -29,15 +29,19 @@ struct ManualOrder {
 	let source: URL
 	let current: Int?
 	let others: [URL]
+	let moving: [URL]
 	var count: Int { others.count + 1 }
 
-	init(_ files: [URL], source: URL, metadata: DocumentLibraryMetadataStore) {
+	init(_ files: [URL], source: URL, metadata: DocumentLibraryMetadataStore, selection: Set<URL> = []) {
 		self.files = files
 		self.source = source
 		let pinned = metadata.details(for: source).pinned
-		group = files.filter { metadata.details(for: $0).pinned == pinned }
+		let members = selection.contains(source) ? selection : [source]
+		let peers = files.filter { metadata.details(for: $0).pinned == pinned }
+		moving = peers.filter(members.contains)
+		group = peers.filter { !members.contains($0) || $0 == source }
 		current = group.firstIndex(of: source)
-		others = group.filter { $0 != source }
+		others = peers.filter { !members.contains($0) }
 	}
 
 	func placement(for step: DocumentStep) -> DocumentPlacement? {
@@ -69,8 +73,8 @@ struct ManualOrder {
 
 	func orderedFiles(inserting file: URL, at offset: Int) -> [URL] {
 		var reordered = others
-		reordered.insert(file, at: offset)
-		let members = Set(group)
+		reordered.insert(contentsOf: moving.count > 1 ? moving : [file], at: offset)
+		let members = Set(group).union(moving)
 		let remainder = files.filter { !members.contains($0) }
 		// The sort keeps pin groups separate. Preserve the other group's order.
 		return reordered + remainder
@@ -84,10 +88,12 @@ extension DocumentStore {
 		return metadata.sort(for: scope).field == .manual
 	}
 
-	func currentOrder(for url: URL) -> ManualOrder? {
+	func currentOrder(for url: URL, selection: Set<URL> = []) -> ManualOrder? {
 		let url = url.standardizedFileURL
-		guard canReorder(url) else { return nil }
-		let order = ManualOrder(siblings(of: url), source: url, metadata: metadata)
+		guard canReorder(url), selection.count < 2 ||
+			selection.allSatisfy({ $0.deletingLastPathComponent() == url.deletingLastPathComponent() }) else { return nil }
+		let order = ManualOrder(siblings(of: url), source: url, metadata: metadata, selection: selection)
+		guard selection.isEmpty || order.moving.count == selection.count else { return nil }
 		return order.current == nil ? nil : order
 	}
 
@@ -104,6 +110,12 @@ extension DocumentStore {
 							source: url, metadata: metadata)
 	}
 
+	func moveSelection(_ urls: [URL], step: DocumentStep) {
+		guard let source = urls.first, let order = currentOrder(for: source, selection: Set(urls)),
+			let placement = order.placement(for: step) else { return }
+		commit(order, placement: placement)
+	}
+
 	func move(_ url: URL, step: DocumentStep) {
 		guard let order = currentOrder(for: url), let placement = order.placement(for: step) else { return }
 		commit(order, placement: placement)
@@ -117,7 +129,7 @@ extension DocumentStore {
 		var ordering = metadata.sort(for: scope)
 		ordering.manualOrder = order.orderedFiles(inserting: order.source, at: offset).map(metadata.key)
 		metadata.setSort(ordering, for: scope)
-		select(order.source)
+		setSelection(Set(order.moving))
 		if case .move = sheet { sheet = nil }
 		if !announced { announceMovement(placement.message(root: root, library: storage.name)) }
 		return true
@@ -175,19 +187,22 @@ enum MovementTarget: Equatable {
 	// A mouse hold can precede a system drag, or end without pointer travel.
 	// Keep it separate so a click or ordinary row navigation never starts a move.
 	private var held: URL?
+	private var sources = [URL]()
+	var activeSource: URL? { source ?? held }
 	private var navigated: URL?
 	private var voiceOverDrag = false
 
-	func hold(_ url: URL) {
+	func hold(_ url: URL, in store: DocumentStore? = nil) {
 		guard held == nil, source == nil else { return }
 		held = url
+		sources = store?.items(for: url) ?? [url]
 	}
 
 	// Make destinations available before the first cursor move, without
 	// treating a mouse down by itself as a drag.
 	func navigationOrder(in store: DocumentStore) -> ManualOrder? {
 		guard let file = source ?? held, store.canReorder(file), store.sheet == nil else { return nil }
-		return initialOrder ?? store.currentOrder(for: file)
+		return initialOrder ?? store.currentOrder(for: file, selection: Set(sources))
 	}
 
 	private func centeredPlacement(_ url: URL, in order: ManualOrder) -> DocumentPlacement? {
@@ -197,7 +212,21 @@ enum MovementTarget: Equatable {
 		return order.placement(at: index, from: previous, nameNeighbor: true)
 	}
 
-	func movementLabel(for url: URL, order: ManualOrder, in store: DocumentStore) -> String? {
+	private func cursorTarget(_ url: URL) -> MovementTarget {
+		url.hasDirectoryPath && url != activeSource ? .folder(url) : .centered(url)
+	}
+
+	private func accepts(_ folder: URL) -> Bool {
+		!sources.isEmpty && !sources.contains { folder.pathComponents.starts(with: $0.pathComponents) } &&
+			sources.contains { $0.deletingLastPathComponent().path != folder.path }
+	}
+
+	func movementLabel(for url: URL, order: ManualOrder?, in store: DocumentStore) -> String? {
+		guard activeSource != nil else { return nil }
+		if case .folder(let folder) = cursorTarget(url) {
+			return accepts(folder) ? DocumentPlacement.folder(folder).message(root: store.root, library: store.storage.name) : "Can't move here."
+		}
+		guard let order else { return url == activeSource ? nil : "Can't move here." }
 		guard let placement = centeredPlacement(url, in: order) else {
 			// The held document has no direction until the cursor moves.
 			return url == order.source ? nil : "Can't move here."
@@ -206,13 +235,13 @@ enum MovementTarget: Equatable {
 	}
 
 	func navigate(to url: URL, in store: DocumentStore, spokenByRow: Bool = false) {
-		guard let file = source ?? held, store.canReorder(file), store.sheet == nil else { return }
+		guard let file = activeSource, store.sheet == nil else { return }
 		if source == nil {
 			guard file != url else { return }
 			prepare(file, in: store)
 		}
 		navigated = url
-		hover(.centered(url), spokenByRow: spokenByRow)
+		hover(cursorTarget(url), spokenByRow: spokenByRow)
 	}
 
 	func release(_ url: URL) {
@@ -220,7 +249,7 @@ enum MovementTarget: Equatable {
 		held = nil
 		// Once AppKit has a drag session its drop delegate owns completion.
 		guard id == nil else { return }
-		if let navigated { _ = drop(.centered(navigated)) }
+		if let navigated { _ = drop(cursorTarget(navigated)) }
 	}
 
 	func endHold(_ url: URL) {
@@ -244,7 +273,8 @@ enum MovementTarget: Equatable {
 		source = url
 		self.store = store
 		navigated = nil
-		initialOrder = store.currentOrder(for: url)
+		if held != url { sources = store.items(for: url) }
+		initialOrder = store.currentOrder(for: url, selection: Set(sources))
 		indicator = nil
 		rejected = false
 		last = nil
@@ -253,10 +283,9 @@ enum MovementTarget: Equatable {
 	func rowTarget(_ url: URL, y: CGFloat, height: CGFloat) -> MovementTarget {
 		// A row's center is the normal destination for cursor navigation.
 		// Keep the explicit upper and lower accessibility drop points at 25/75%.
-		if let navigated, url == source || url == navigated { return .centered(navigated) }
+		if let navigated, url == source { return cursorTarget(navigated) }
 		if height <= 0 || (height / 3 ... height * 2 / 3).contains(y) {
-			if url.hasDirectoryPath, url != source, !voiceOverDrag || initialOrder == nil { return .folder(url) }
-			return .centered(url)
+			return cursorTarget(url)
 		}
 		return .row(url, below: y > height / 2)
 	}
@@ -283,9 +312,7 @@ enum MovementTarget: Equatable {
 			if previous == offset { return last }
 			return order.placement(at: offset, from: previous)
 		case .folder(let folder):
-			guard !folder.pathComponents.starts(with: source.pathComponents),
-					source.deletingLastPathComponent().path != folder.path,
-					store.directories.contains(folder) else { return nil }
+			guard accepts(folder), store.directories.contains(folder) else { return nil }
 			return .folder(folder)
 		case .unavailable: return nil
 		}
@@ -294,7 +321,8 @@ enum MovementTarget: Equatable {
 	// Native drag callbacks can arrive before the cursor reaches the row.
 	// Use the row's label for the whole drag, regardless of callback order.
 	private func usesRowLabel(_ target: MovementTarget) -> Bool {
-		guard voiceOverDrag, initialOrder != nil else { return false }
+		guard voiceOverDrag else { return false }
+		if case .folder(let url) = target { return navigated == url }
 		switch target {
 		case .row, .centered: return true
 		case .folder, .unavailable: return false
@@ -342,12 +370,14 @@ enum MovementTarget: Equatable {
 			return false
 		}
 		let initial = initialOrder
+		let moving = sources
 		let announced = placement == last || usesRowLabel(target)
 		reset()
 		if case .folder(let folder) = placement {
-			return store.moveItem(source, into: folder, announced: announced)
+			return store.transfer(moving, operation: .move(folder), announced: announced)
 		}
-		guard let order = store.currentOrder(for: source), order.group == initial?.group else {
+		guard let order = store.currentOrder(for: source, selection: Set(moving)),
+			order.files == initial?.files, order.group == initial?.group else {
 			store.announceMovement("Move canceled.")
 			return false
 		}
@@ -370,6 +400,7 @@ enum MovementTarget: Equatable {
 		held = nil
 		navigated = nil
 		source = nil
+		sources = []
 		indicator = nil
 		initialOrder = nil
 		last = nil
