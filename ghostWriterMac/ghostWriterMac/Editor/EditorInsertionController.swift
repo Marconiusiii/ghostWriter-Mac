@@ -89,7 +89,9 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation, NSToolbar
 				let edit = MarkdownEdit(command, in: source, selected: selection,
 										unit: settings.indentUnit) else { return }
 		text.breakUndoCoalescing()
-		guard replace(in: text, range: edit.range, with: edit.replacement) else { return }
+		if edit.range.length != 0 || !edit.replacement.isEmpty {
+			guard replace(in: text, range: edit.range, with: edit.replacement) else { return }
+		}
 		text.setSelectedRange(edit.selection)
 		text.scrollRangeToVisible(edit.selection)
 		announcements.confirm(edit.confirmation, end: NSMaxRange(edit.selection), fromSheet: fromSheet)

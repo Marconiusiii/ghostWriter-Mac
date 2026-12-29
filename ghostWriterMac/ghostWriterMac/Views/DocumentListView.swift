@@ -158,6 +158,35 @@ struct DocumentListView: View {
 			pendingListFocus = nil
 			focus = target
 		}
+		.background {
+			LibraryKeyEquivalents { event in
+				guard focus == target, store.sheet == nil, !store.working, !store.disconnected else { return false }
+				let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+				let key = event.charactersIgnoringModifiers?.lowercased()
+				if key == "v", flags == .command || flags == [.command, .option] {
+					guard store.clipboard.hasFiles else { return false }
+					if !event.isARepeat { paste(moving: flags.contains(.option)) }
+					return true
+				}
+				guard !store.selection.isEmpty else { return false }
+				if flags == .command, key == "c" || key == "d" {
+					guard !event.isARepeat else { return true }
+					let items = store.orderedItems(store.selection)
+					if key == "c" { store.clipboard.copy(items, from: store) }
+					else { store.transfer(items, operation: .duplicate) }
+					return true
+				}
+				guard flags.subtracting([.numericPad, .function]) == [.command, .control, .shift],
+					store.documentDrag.source == nil, let arrow = event.specialKey,
+					arrow == .upArrow || arrow == .downArrow else { return false }
+				let items = store.orderedItems(store.selection)
+				let step: DocumentStep = arrow == .upArrow ? .top : .bottom
+				guard let first = items.first,
+					store.currentOrder(for: first, selection: Set(items))?.placement(for: step) != nil else { return false }
+				if !event.isARepeat { store.moveSelection(items, step: step) }
+				return true
+			}
+		}
 		.focusedValue(\.libraryBrowser, store)
 		.focusedValue(\.libraryMoveHere, { paste(moving: true) })
 		.onCommand(#selector(NSText.copy(_:)), perform: store.selection.isEmpty ? nil : {
@@ -280,5 +309,27 @@ private struct LibraryRows: View {
 					Button("Move To...") { store.sheet = .move([url]) }
 				}
 			}
+	}
+}
+
+// SwiftUI's list key presses run after menu equivalents. Participate in
+// AppKit's key-equivalent pass without adding a control or taking focus.
+private struct LibraryKeyEquivalents: NSViewRepresentable {
+	let handle: (NSEvent) -> Bool
+
+	final class KeyView: NSView {
+		var handle: ((NSEvent) -> Bool)?
+
+		override func performKeyEquivalent(with event: NSEvent) -> Bool {
+			guard event.type == .keyDown, window?.isKeyWindow == true, window?.attachedSheet == nil,
+				NSApp.modalWindow == nil, !(window?.firstResponder is NSTextView) else { return false }
+			return handle?(event) == true
+		}
+	}
+
+	func makeNSView(context: Context) -> KeyView { KeyView() }
+
+	func updateNSView(_ view: KeyView, context: Context) {
+		view.handle = handle
 	}
 }

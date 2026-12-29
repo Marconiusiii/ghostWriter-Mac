@@ -15,7 +15,9 @@ import AppKit
 	func copy(_ urls: [URL], from store: DocumentStore) {
 		guard !urls.isEmpty, urls.allSatisfy(store.containsItem), urls.allSatisfy(store.flush) else { return }
 		board.clearContents()
-		if !board.writeObjects(urls.map { $0 as NSURL }) {
+		if board.writeObjects(urls.map { $0 as NSURL }) {
+			store.announceMovement(urls.count == 1 ? "Copied \(urls[0].lastPathComponent)." : "Copied \(urls.count) items.")
+		} else {
 			store.failure = "Could not copy the selection. Select the items and copy again."
 		}
 	}
@@ -42,7 +44,7 @@ import AppKit
 			return false
 		}
 		return store.transfer(urls, operation: moving ? .move(folder) : .paste(folder),
-			keepFolderVisible: keepFolderVisible)
+			keepFolderVisible: keepFolderVisible, fromClipboard: true)
 	}
 }
 
@@ -104,7 +106,7 @@ extension DocumentStore {
 
 	@discardableResult
 	func transfer(_ urls: [URL], operation: LibraryOperation, announced: Bool = false,
-		keepFolderVisible: Bool = false) -> Bool {
+		keepFolderVisible: Bool = false, fromClipboard: Bool = false) -> Bool {
 		guard !working, !disconnected, !urls.isEmpty else { return false }
 		let sources = transferSources(urls)
 		var results = [URL]()
@@ -157,7 +159,8 @@ extension DocumentStore {
 		if case .move = sheet { sheet = nil }
 		switch operation {
 		case .trash: return true
-		case .duplicate: break
+		case .duplicate:
+			announceMovement(completed == 1 ? "Duplicated \(sources[0].lastPathComponent)." : "Duplicated \(completed) items.")
 		case .paste(let folder), .move(let folder):
 			if !keepFolderVisible { navigate(.folder(folder)) }
 			if case .move = operation {
@@ -167,7 +170,16 @@ extension DocumentStore {
 					order.manualOrder = (children(in: folder).filter { !moved.contains($0) } + results).map(metadata.key)
 					metadata.setSort(order, for: folder)
 				}
-				if !announced { announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name)) }
+				if !announced {
+					if completed == 1 || !fromClipboard {
+						announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name))
+					} else {
+						let name = folder == root ? storage.name : folder.lastPathComponent
+						announceMovement("Moved \(completed) items into \(name).")
+					}
+				}
+			} else {
+				announceMovement(completed == 1 ? "Pasted item." : "Pasted \(completed) items.")
 			}
 			transferCompleted()
 			if keepFolderVisible { return true }

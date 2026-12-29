@@ -47,12 +47,10 @@ nonisolated struct HeadingIndex: Sendable {
 		return nil
 	}
 
-	func message(for index: Int?, moving direction: HeadingNavigationDirection) -> String {
-		guard let index else {
-			if entries.isEmpty { return "No headings." }
-			return direction == .next ? "No next heading." : "No previous heading."
-		}
-		return String(localized: "Heading \(index + 1) of \(entries.count), \(entries[index].spokenLabel).")
+	func message(for index: Int?, moving direction: HeadingNavigationDirection) -> String? {
+		guard index == nil else { return nil }
+		if entries.isEmpty { return "No headings." }
+		return direction == .next ? "No next heading." : "No previous heading."
 	}
 }
 
@@ -123,12 +121,16 @@ final class EditorHeadingNavigation: NSObject, NSAccessibilityCustomRotorItemSea
 		guard let text, !text.hasMarkedText(), text.window?.firstResponder === text else { return }
 		let current = index
 		let result = current.destination(from: text.selectedRange().location, moving: direction)
-		if let result { jump(to: result) }
 		feedback?.cancel()
+		if let result {
+			jump(to: result)
+			return
+		}
+		guard let message = current.message(for: result, moving: direction) else { return }
 		feedback = Task { [weak text] in
 			guard !Task.isCancelled, let text, text.window?.isKeyWindow == true,
 					text.window?.firstResponder === text else { return }
-			EditorAnnouncements.heading(current.message(for: result, moving: direction))
+			EditorAnnouncements.heading(message)
 		}
 	}
 

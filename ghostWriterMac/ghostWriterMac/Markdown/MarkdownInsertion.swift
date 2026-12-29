@@ -456,6 +456,10 @@ struct MarkdownEdit {
 
 	init?(_ command: MarkdownInsertionCommand, in source: NSString, selected: NSRange, unit: IndentUnit) {
 		guard selected.location != NSNotFound, NSMaxRange(selected) <= source.length else { return nil }
+		if let decoration = InlineDecoration(command) {
+			self = decoration.edit(source, selected)
+			return
+		}
 		let scope: NSRange
 		switch command {
 		case .footnote:
@@ -488,5 +492,91 @@ struct MarkdownEdit {
 		range = scope
 		replacement = output
 		confirmation = command.confirmation(level: result.indentationLevel)
+	}
+}
+
+private extension MarkdownEdit {
+	init(range: NSRange, replacement: String, selection: NSRange, confirmation: String) {
+		self.range = range
+		self.replacement = replacement
+		self.selection = selection
+		self.confirmation = confirmation
+	}
+}
+
+private struct InlineDecoration {
+	let name: String
+	let markers: [String]
+
+	init?(_ command: MarkdownInsertionCommand) {
+		switch command {
+		case .bold: (name, markers) = ("Bold", ["**", "__"])
+		case .italic: (name, markers) = ("Italic", ["*", "_"])
+		case .strikethrough: (name, markers) = ("Strikethrough", ["~~"])
+		case .inlineCode: (name, markers) = ("Inline Code", ["`"])
+		default: return nil
+		}
+	}
+
+	func edit(_ source: NSString, _ selected: NSRange) -> MarkdownEdit {
+		let start = selected.location
+		let end = NSMaxRange(selected)
+		let content = source.substring(with: selected)
+		func result(_ range: NSRange, _ replacement: String, _ offset: Int, _ length: Int, _ state: String) -> MarkdownEdit {
+			MarkdownEdit(range: range, replacement: replacement,
+				selection: NSRange(location: offset, length: length), confirmation: "\(name) \(state)")
+		}
+		func escaped(_ offset: Int) -> Bool {
+			var index = offset
+			while index > 0, source.character(at: index - 1) == 92 { index -= 1 }
+			return (offset - index) % 2 == 1
+		}
+
+		for marker in markers {
+			let width = marker.utf16.count
+			let unit = marker.utf16.first!
+			func run(at offset: Int, step: Int) -> Int {
+				var index = offset
+				while index >= 0, index < source.length, source.character(at: index) == unit {
+					index += step
+				}
+				return abs(offset - index)
+			}
+			func matches(_ count: Int) -> Bool {
+				count == width || (count == 3 && (marker.hasPrefix("*") || marker.hasPrefix("_")))
+			}
+
+			let left = run(at: start - 1, step: -1)
+			let right = run(at: end, step: 1)
+			if matches(left), matches(right), !escaped(start - left), !escaped(end) {
+				let range = NSRange(location: start - width, length: selected.length + 2 * width)
+				return result(range, content, range.location, selected.length, selected.length == 0 ? "Off" : "Removed")
+			}
+
+			// A selection may include the delimiters themselves.
+			if selected.length > 2 * width, matches(run(at: start, step: 1)),
+				matches(run(at: end - 1, step: -1)), !escaped(start), !escaped(end - width) {
+				let inner = NSRange(location: start + width, length: selected.length - 2 * width)
+				let value = source.substring(with: inner)
+				let nested = String(marker.prefix(1)) + String(marker.prefix(1))
+				if !value.contains(marker) || (width == 1 && value.hasPrefix(nested) && value.hasSuffix(nested)) {
+					return result(selected, value, start, inner.length, "Removed")
+				}
+			}
+
+			// Exit an existing span without rewriting it or adding an undo step.
+			if selected.length == 0, matches(right), !escaped(start) {
+				let line = source.lineRange(for: selected)
+				let prefix = NSRange(location: line.location, length: start - line.location)
+				let opening = source.range(of: marker, options: .backwards, range: prefix)
+				if opening.location != NSNotFound, !escaped(opening.location),
+					matches(run(at: opening.location, step: -1) + width - 1) {
+					return result(selected, "", end + width, 0, "Off")
+				}
+			}
+		}
+		let marker = markers[0]
+		return result(selected, marker + content + marker, start + marker.utf16.count,
+			selected.length, selected.length == 0 ? "On" : "Applied")
 	}
 }

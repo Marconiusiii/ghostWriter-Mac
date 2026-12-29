@@ -17,6 +17,16 @@ struct InsertionChoice: Identifiable {
 		self.shortcut = shortcut
 	}
 
+	// Match the same shortcuts shown in the menus. Sheet commands still use the menu.
+	static func directEdit(character: Character, modifiers: NSEvent.ModifierFlags) -> InsertionChoice? {
+		guard modifiers == .command || modifiers == [.command, .option] else { return nil }
+		let flags: EventModifiers = modifiers == .command ? .command : [.command, .option]
+		return (indentation + InsertionSection.sections.flatMap(\.choices)).first { choice in
+			guard case .edit = choice.action, let shortcut = choice.shortcut else { return false }
+			return shortcut.key.character == character && shortcut.modifiers == flags
+		}
+	}
+
 	static let indentation: [InsertionChoice] = [
 		.init("Indent", .edit(.indent), KeyboardShortcut("]")),
 		.init("Outdent", .edit(.outdent), KeyboardShortcut("["))

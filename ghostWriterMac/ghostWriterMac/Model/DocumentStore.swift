@@ -677,7 +677,10 @@ enum LibrarySheet: Identifiable {
 			}
 			metadata.relocateTree(url, to: target, copying: true)
 			try reload()
-			if let owner { open(target, from: owner) } else { reveal(target) }
+			if let owner { open(target, from: owner) } else {
+				reveal(target)
+				announceMovement("Duplicated \(url.lastPathComponent).")
+			}
 		}
 	}
 

@@ -20,6 +20,21 @@ private final class EditorWindow: NSWindow {
 			return true
 		}
 
+		if event.type == .keyDown, isKeyWindow, NSApp.modalWindow == nil,
+			let controller = windowController as? EditorWindowController,
+			controller.insertion.available {
+			let keys = modifiers.subtracting([.numericPad, .function])
+			if keys == [.command, .option], event.keyCode == kVK_UpArrow || event.keyCode == kVK_DownArrow {
+				controller.insertion.moveHeading(event.keyCode == kVK_UpArrow ? .previous : .next)
+				return true
+			}
+			if let character = event.charactersIgnoringModifiers?.lowercased(), character.count == 1,
+				let choice = InsertionChoice.directEdit(character: Character(character), modifiers: modifiers) {
+				controller.insertion.perform(choice)
+				return true
+			}
+		}
+
 		// Give document tabs precedence over AppKit's next-key-view behavior
 		// only for the two tab shortcuts in a multi-document editor window.
 		guard event.type == .keyDown, event.keyCode == kVK_Tab,

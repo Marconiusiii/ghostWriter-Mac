@@ -68,6 +68,19 @@ import Observation
 	}
 }
 
+private final class PresentationStyleWindow: NSWindow {
+	override func performKeyEquivalent(with event: NSEvent) -> Bool {
+		let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+		guard event.type == .keyDown, modifiers == [.command, .option],
+			event.charactersIgnoringModifiers == "/", isKeyWindow, attachedSheet == nil,
+			NSApp.modalWindow == nil, let controller = windowController as? PresentationStyleWindowController else {
+			return super.performKeyEquivalent(with: event)
+		}
+		controller.read()
+		return true
+	}
+}
+
 @MainActor final class PresentationStyleWindowController: NSWindowController, NSWindowDelegate {
 	@MainActor @Observable final class Windows {
 		var active: PresentationStyleWindowController?
@@ -80,7 +93,7 @@ import Observation
 
 	init(session: PresentationStyleSession, content: NSViewController, size: NSSize) {
 		self.session = session
-		let window = NSWindow(contentViewController: content)
+		let window = PresentationStyleWindow(contentViewController: content)
 		super.init(window: window)
 		window.title = session.title
 		window.isDocumentEdited = session.changed

@@ -59,10 +59,39 @@ enum MarkdownInsertionChecks {
 			try apply(.heading(level: level), "Old\nNew\nNext", "Old\n" + String(repeating: "#", count: level) + " New\nNext",
 						range: NSRange(location: 5, length: 0))
 		}
-		try apply(.bold, "A👻BC", "A**👻B**C", range: NSRange(location: 1, length: 3), caret: 8)
+		try apply(.bold, "A👻BC", "A**👻B**C", range: NSRange(location: 1, length: 3))
 		try apply(.italic, "", "**", caret: 1)
-		try apply(.strikethrough, "word", "~~word~~", caret: 8)
-		try apply(.inlineCode, "é", "`é`", caret: 3)
+		let formats: [(MarkdownInsertionCommand, String, String)] = [
+			(.bold, "**", "Bold"), (.italic, "*", "Italic"),
+			(.strikethrough, "~~", "Strikethrough"), (.inlineCode, "`", "Inline Code")
+		]
+		for (command, marker, label) in formats {
+			func check(_ source: String, _ selection: NSRange, _ expected: String, _ next: NSRange, _ state: String) throws {
+				guard let edit = MarkdownEdit(command, in: source as NSString, selected: selection, unit: .tab)
+					else { throw CheckFailure() }
+				try verify((source as NSString).replacingCharacters(in: edit.range, with: edit.replacement) == expected)
+				try verify(edit.selection == next && edit.confirmation == "\(label) \(state)")
+			}
+			let width = marker.utf16.count
+			let plain = "A👻BC"
+			let marked = "A\(marker)👻B\(marker)C"
+			let selection = NSRange(location: 1, length: 3)
+			let inside = NSRange(location: 1 + width, length: 3)
+			let caret = NSRange(location: 1, length: 0)
+			let empty = NSRange(location: 1 + width, length: 0)
+			try check(plain, selection, marked, inside, "Applied")
+			try check(marked, inside, plain, selection, "Removed")
+			try check(marked, NSRange(location: 1, length: 3 + width * 2), plain, selection, "Removed")
+			try check("AC", caret, "A\(marker)\(marker)C", empty, "On")
+			try check("A\(marker)\(marker)C", empty, "AC", caret, "Off")
+			try check(marked, NSRange(location: 4 + width, length: 0), marked,
+				NSRange(location: 4 + width * 2, length: 0), "Off")
+		}
+		try apply(.bold, "__word__", "word", range: NSRange(location: 2, length: 4))
+		try apply(.italic, "**word**", "***word***", range: NSRange(location: 2, length: 4))
+		try apply(.bold, "***word***", "*word*", range: NSRange(location: 3, length: 4))
+		try apply(.strikethrough, "word", "~~word~~")
+		try apply(.inlineCode, "é", "`é`")
 		try apply(.codeBlock, "", "```\n\n```", caret: 4)
 		try apply(.blockQuote, "A\r\nB\r\nC", "> A\r\n> B\r\nC", range: NSRange(location: 0, length: 6))
 		try apply(.bulletedList, "1. A\n2. B", "- A\n- B")

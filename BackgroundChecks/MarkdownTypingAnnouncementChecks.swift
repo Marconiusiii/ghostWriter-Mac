@@ -17,6 +17,10 @@ enum MarkdownTypingAnnouncementChecks {
 		feedback.confirm("Muted", end: 2)
 		settings.editorVerbosity = .light
 		feedback.confirm("Bullet added", end: 2)
+		settings.editorVerbosity = .full
+		feedback.confirm("Bold Off", end: 8)
+		type("**word** ")
+		settings.editorVerbosity = .light
 		type("**Light**")
 		settings.editorVerbosity = .full
 		try verify(AppSettings(defaults: defaults).editorVerbosity == .full)
@@ -38,7 +42,7 @@ enum MarkdownTypingAnnouncementChecks {
 		feedback.confirm("Link created.", end: 7, fromSheet: true)
 		type("[A](#a) ")
 		try await Task.sleep(for: .milliseconds(850))
-		let expected = ["Bullet added", "Bold applied.", "Bold applied.", "Heading level 2.", "Italics applied.",
+		let expected = ["Bullet added", "Bold Off", "Bold applied.", "Bold applied.", "Heading level 2.", "Italics applied.",
 						"Strikethrough applied.", "Inline code applied.", "Link created.", "Image created.", "Link created."]
 		try verify(messages.sorted() == expected.sorted(), "Unexpected confirmations \(messages)")
 	}

@@ -94,6 +94,13 @@ enum LibraryClipboardChecks {
 		try verify(store.directories.contains(destination.appendingPathComponent("Book", isDirectory: true)))
 		// The folder row already provided the second movement confirmation.
 		try verify(messages == ["Moved into Part."])
+		messages.removeAll()
+		clipboard.copy([copies[0]], from: store)
+		try verify(messages == ["Copied \(copies[0].lastPathComponent)."])
+		try verify(clipboard.paste(into: destination, in: store, moving: false))
+		try verify(messages.last == "Pasted item." && messages.count == 2)
+		try verify(store.transfer([copies[0]], operation: .duplicate))
+		try verify(messages.last == "Duplicated \(copies[0].lastPathComponent)." && messages.count == 3)
 		var completions = 0
 		store.transferCompleted = { completions += 1 }
 		store.navigate(.folder(storage.root))
@@ -104,11 +111,13 @@ enum LibraryClipboardChecks {
 			let second = try storage.create("Second \(mode)", in: storage.root, folder: false)
 			try store.reload()
 			let before = completions
+			messages.removeAll()
 			store.setSelection([source, second])
 			clipboard.copy([source, second], from: store)
 			// VoiceOver can be on the destination while selection remains on the sources.
 			try verify(clipboard.paste(in: store, moving: false, focusedRow: destination, column: column))
 			try verify(store.directory == storage.root && completions == before + 1)
+			try verify(messages == ["Copied 2 items.", "Pasted 2 items."])
 			let targets = [source, second].map { destination.appendingPathComponent($0.lastPathComponent) }
 			try verify(targets.allSatisfy(store.containsItem) && store.containsItem(source))
 			store.select(destination)
@@ -120,10 +129,10 @@ enum LibraryClipboardChecks {
 			try verify(clipboard.paste(in: store, moving: true, focusedRow: nil, column: column))
 			try verify(store.selected == destination && store.directory == storage.root)
 			try verify(targets.allSatisfy(store.containsItem) && !store.containsItem(source) && !store.containsItem(second))
-			try verify(completions == before + 2 && messages.last == "Moved into Travel.")
+			try verify(completions == before + 2 && messages == ["Copied 2 items.", "Pasted 2 items.", "Moved 2 items into Travel."])
 			clipboard.copy(targets, from: store)
 			try verify(!clipboard.paste(in: store, moving: true, focusedRow: destination, column: column))
-			try verify(completions == before + 2)
+			try verify(completions == before + 2 && messages.count == 4)
 			store.activateItem(destination)
 			try verify(clipboard.paste(in: store, moving: false, focusedRow: nil, column: store.showsColumns ? destination : nil))
 			try verify(store.directory == destination && store.selection.count == 2 && completions == before + 3)
