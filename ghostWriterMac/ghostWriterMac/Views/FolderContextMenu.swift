@@ -13,6 +13,7 @@ struct FolderContextMenu: View {
 		}
 		PasteLibraryItems(store: store, folder: url)
 		Divider()
+		FolderCountButton(store: store, folder: url)
 		if includeExport { ExportCompilationButton(store: store, folder: url) }
 		Button(store.metadata.details(for: url).compilationAction) {
 			store.metadata.toggleInclusion(url)

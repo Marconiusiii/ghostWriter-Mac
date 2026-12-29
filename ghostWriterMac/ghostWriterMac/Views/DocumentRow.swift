@@ -29,7 +29,10 @@ struct DocumentRow: View {
 				.folderDisclosureValue(expanded, dragging: movement != nil)
 				.accessibilityAction { store.activateItem(url) }
 				.accessibilityActions {
-					if !multiple { ExportCompilationButton(store: store, folder: url) }
+					if !multiple {
+						FolderCountButton(store: store, folder: url)
+						ExportCompilationButton(store: store, folder: url)
+					}
 				}
 				.accessibilityDropPoint(.center, description: Text("Into \(url.libraryTitle)"))
 			} else {
@@ -85,6 +88,7 @@ struct DocumentRow: View {
 		.accessibilityActions {
 			if !multiple {
 				Button("Word Count") { store.sheet = .wordCount(url) }
+				DocumentLanguageButton(store: store, url: url)
 				Button("Export...") { store.sheet = .export(url) }
 				Button(actions.pinAction) { store.metadata.togglePin(url) }
 			}

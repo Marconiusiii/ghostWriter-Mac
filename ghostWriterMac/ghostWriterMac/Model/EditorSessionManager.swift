@@ -21,9 +21,11 @@ enum EditorDocumentLocation: Equatable {
 
 @MainActor @Observable final class EditorSessionManager {
 	private(set) var all: [EditorSession] = []
+	private let externalLanguages: ExternalDocumentLanguageStore
 	private let externalPositions: EditorPositionStore
 
 	init(defaults: UserDefaults) {
+		externalLanguages = ExternalDocumentLanguageStore(defaults: defaults)
 		externalPositions = EditorPositionStore(defaults: defaults, storageKey: "externalEditingPositions",
 												useFullPath: true)
 	}
@@ -56,7 +58,8 @@ enum EditorDocumentLocation: Equatable {
 
 	func openExternal(_ document: ExternalMarkdownDocument) throws -> EditorSession {
 		if let session = existing(at: document.url) { return session }
-		let session = try EditorSession(location: .external(document.url), positions: externalPositions)
+		let session = try EditorSession(location: .external(document.url), positions: externalPositions,
+										externalLanguages: externalLanguages)
 		session.externalDocument = document
 		all.append(session)
 		return session
@@ -70,7 +73,7 @@ enum EditorDocumentLocation: Equatable {
 			number += 1
 			name = "Untitled \(number)"
 		}
-		let session = try EditorSession(location: .untitled, text: text, draftTitle: name)
+		let session = try EditorSession(location: .untitled, externalLanguages: externalLanguages, text: text, draftTitle: name)
 		all.append(session)
 		return session
 	}

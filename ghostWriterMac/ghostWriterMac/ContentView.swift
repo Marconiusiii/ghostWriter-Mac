@@ -16,6 +16,11 @@ struct ContentView: View {
 					case .rename(let url): RenameItemView(store: store, url: url)
 					case .move(let urls): MoveLibraryItemView(store: store, urls: urls)
 					case .wordCount(let url): DocumentCountView(store: store, url: url)
+					case .folderCount(let folder): FolderCountView(store: store, folder: folder)
+					case .language(let url):
+						DocumentLanguageView(language: store.metadata.details(for: url).language) {
+							store.setLanguage($0, for: url)
+						}
 					case .compilation(let selection):
 						CompilationExportView(store: store, selection: selection)
 					case .export(let url): ExportSheet(store: store, url: url)

@@ -17,6 +17,7 @@ struct DocumentContextMenu: View {
 		PasteLibraryItems(store: store, folder: store.directory)
 		Divider()
 		Button("Word Count") { store.sheet = .wordCount(url) }
+		DocumentLanguageButton(store: store, url: url)
 		DocumentMetadataActions(store: store, url: url)
 		Divider()
 		DocumentMovementActions(store: store, url: url, files: files)

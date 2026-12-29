@@ -12,6 +12,14 @@ struct ToolsCommands: DocumentCommands {
 				else if let store, let url = store.selectedDocument { store.sheet = .wordCount(url) }
 			}
 			.disabled(active == nil && store?.selectedDocument == nil)
+			if let store, let folder = store.statisticsFolder {
+				FolderCountButton(store: store, folder: folder)
+			}
+			Button("Document Language…") {
+				if let active { active.present(.language, inRender: editors.renderActive) }
+				else if let store, let url = store.selectedDocument { store.sheet = .language(url) }
+			}
+			.disabled(active == nil && store?.selectedDocument == nil)
 			Button("Styler") {
 				openWindow(id: StylerLibraryView.windowID)
 			}

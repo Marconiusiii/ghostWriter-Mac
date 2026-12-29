@@ -73,6 +73,8 @@ extension View {
 					TableInsertionView(insert: session.insert)
 				case .footnote:
 					FootnoteInsertionView(insert: session.insert)
+				case .language:
+					DocumentLanguageView(language: session.details.language, save: session.setLanguage)
 				case .wordCount:
 					DocumentCountView(store: store, url: session.url, owner: session)
 				case .export:

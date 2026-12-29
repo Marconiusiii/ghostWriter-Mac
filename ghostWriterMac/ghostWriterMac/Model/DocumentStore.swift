@@ -4,7 +4,7 @@ import Observation
 enum LibraryPresentation: String { case list, columns }
 
 enum LibrarySheet: Identifiable {
-	case document(URL), folder(URL), rename(URL), move([URL]), export(URL), wordCount(URL)
+	case document(URL), folder(URL), rename(URL), move([URL]), export(URL), wordCount(URL), language(URL), folderCount(URL)
 	case compilation(CompilationSelection)
 
 	var id: String {
@@ -166,6 +166,20 @@ enum LibrarySheet: Identifiable {
 	}
 	var root: URL { storage.root }
 	var directories: [URL] { [root] + folders.flatMap(\.flattened) }
+
+	var statisticsFolder: URL? {
+		if let selected, selected.hasDirectoryPath { return selected }
+		if case .folder(let folder) = location { return folder }
+		return nil
+	}
+
+	func setLanguage(_ tag: String, for url: URL) {
+		if let session = session(for: url) {
+			session.setLanguage(tag)
+		} else if containsItem(url) {
+			metadata.setLanguage(tag, for: url)
+		}
+	}
 
 	func presentCompilation(in folder: URL) {
 		guard sheet == nil, !working, !disconnected else { return }

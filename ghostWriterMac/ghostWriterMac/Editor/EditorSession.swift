@@ -4,7 +4,7 @@ import Observation
 // Resolve the current URL at the time of the action. An open file or one
 // of its parent folders may be moved while an editor sheet is visible.
 enum EditorSheet: Identifiable {
-	case document, saveToLibrary, rename, export, link, table, footnote, outline, jumpToLine, wordCount
+	case document, saveToLibrary, rename, export, link, table, footnote, outline, jumpToLine, wordCount, language
 	var id: Self { self }
 }
 
@@ -19,6 +19,7 @@ enum EditorSheet: Identifiable {
 	@ObservationIgnored var editedStateChanged: ((Bool) -> Void)?
 	private var positions: EditorPositionStore?
 	private var metadata: DocumentLibraryMetadataStore?
+	private let externalLanguages: ExternalDocumentLanguageStore?
 	private var localDetails = DocumentDetails()
 	private let autosave = EditorSaveController()
 	private(set) var closed = false
@@ -71,6 +72,16 @@ enum EditorSheet: Identifiable {
 		return metadata.details(for: libraryURL)
 	}
 
+	func setLanguage(_ tag: String) {
+		if let libraryURL, let metadata {
+			metadata.setLanguage(tag, for: libraryURL)
+		} else {
+			localDetails.language = tag
+			if let externalURL { externalLanguages?.save(tag, for: externalURL) }
+		}
+		render.scheduleUpdate(self)
+	}
+
 	func setStyle(_ style: DocumentStyle?) {
 		if let libraryURL, let metadata {
 			metadata.setStyle(style, for: libraryURL)
@@ -80,13 +91,18 @@ enum EditorSheet: Identifiable {
 	}
 
 	init(location: EditorDocumentLocation, positions: EditorPositionStore? = nil,
-		metadata: DocumentLibraryMetadataStore? = nil, text: String = "", draftTitle: String = "Untitled") throws {
+		metadata: DocumentLibraryMetadataStore? = nil, externalLanguages: ExternalDocumentLanguageStore? = nil,
+		text: String = "", draftTitle: String = "Untitled") throws {
 		self.draftTitle = draftTitle
+		self.externalLanguages = externalLanguages
 		self.positions = positions
 		self.metadata = metadata
 		let position = location.url.flatMap { positions?.position(for: $0) } ?? 0
 		buffer = try EditorDocumentBuffer(location: location, position: position, text: text)
 		status = EditorStatusController(buffer: buffer)
+		if case .external(let file) = location, let externalLanguages {
+			localDetails.language = externalLanguages.language(for: file)
+		}
 	}
 
 	func applyImageReferences(_ plan: DocumentAssets.Plan) {
@@ -119,6 +135,10 @@ enum EditorSheet: Identifiable {
 		buffer.adoptFile(location, text: text)
 		if let url {
 			positions.save(position: buffer.position, for: url)
+			if case .external = location {
+				externalLanguages?.save(localDetails.language, for: url)
+			}
+			metadata?.setLanguage(localDetails.language, for: url)
 			metadata?.setStyle(localDetails.style, for: url)
 			metadata?.recordOpened(url)
 		}

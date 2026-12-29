@@ -32,12 +32,16 @@ struct LibrarySidebar: View {
 			Label(store.storage.name, systemImage: store.storage.cloud ? "icloud" : "internaldrive")
 				.ghostRow().tag(Location.folder(store.root))
 				.folderDestination(store: store, url: store.root, name: store.storage.name)
-				.accessibilityActions { ExportCompilationButton(store: store, folder: store.root) }
+				.accessibilityActions {
+					FolderCountButton(store: store, folder: store.root)
+					ExportCompilationButton(store: store, folder: store.root)
+				}
 				.contextMenu {
 					Button("New Library Document") { store.sheet = .document(store.root) }
 					Button("New Folder") { store.sheet = .folder(store.root) }
 					PasteLibraryItems(store: store, folder: store.root)
 					Divider()
+					FolderCountButton(store: store, folder: store.root)
 					ExportCompilationButton(store: store, folder: store.root)
 				}
 			if items.contains(.folders) {
@@ -95,7 +99,10 @@ private struct LibraryFolderRow: View {
 		Label(url.libraryTitle, systemImage: "folder")
 			.ghostRow()
 			.folderDestination(store: store, url: url, name: url.lastPathComponent)
-			.accessibilityActions { ExportCompilationButton(store: store, folder: url) }
+			.accessibilityActions {
+				FolderCountButton(store: store, folder: url)
+				ExportCompilationButton(store: store, folder: url)
+			}
 			.accessibilityAction(named: Text(details.compilationAction)) {
 				store.metadata.toggleInclusion(url)
 			}

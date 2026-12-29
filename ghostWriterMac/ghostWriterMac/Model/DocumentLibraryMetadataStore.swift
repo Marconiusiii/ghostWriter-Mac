@@ -104,6 +104,10 @@ struct DocumentDetails: Codable, Equatable {
 		records[key] ?? DocumentDetails()
 	}
 
+	func setLanguage(_ tag: String, for url: URL) {
+		records[key(url), default: DocumentDetails()].language = tag
+	}
+
 	func setStyle(_ style: DocumentStyle?, for url: URL) {
 		records[key(url), default: DocumentDetails()].style = style
 	}

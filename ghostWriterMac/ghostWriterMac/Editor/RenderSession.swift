@@ -62,7 +62,9 @@ import Observation
 					settings.liveRendering else { return }
 			// Selection changes also schedule autosave. Only parse changed content.
 			let text = session.buffer.readText?() ?? session.buffer.text
-			guard text != lastSource || lastFile != session.url || (session.externalURL != nil && projectChanged(session, settings: settings)) else { return }
+			guard text != lastSource || lastFile != session.url ||
+				lastLanguage != DocumentLanguage.resolvedTag(session.details.language) ||
+				(session.externalURL != nil && projectChanged(session, settings: settings)) else { return }
 			await generate(text, session: session, settings: settings,
 							fontSize: fontSize, explicit: false, live: true)
 		}

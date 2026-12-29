@@ -28,6 +28,25 @@ nonisolated enum DocumentLanguage {
 		return normalized
 	}
 
+	// Validate user input before saving. An invalid custom choice must never
+	// silently turn into Automatic. Allow the underscore used by macOS locales.
+	static func customTag(_ input: String) -> String? {
+		let tag = input.trimmingCharacters(in: .whitespacesAndNewlines)
+			.replacingOccurrences(of: "_", with: "-").lowercased()
+		guard tag.wholeMatch(of: /[a-z]{2,3}(?:-[a-z]{3}){0,3}(?:-[a-z]{4})?(?:-[a-z]{2}|-[0-9]{3})?(?:-[a-z0-9]{5,8}|-[0-9][a-z0-9]{3})*(?:-[a-wy-z0-9](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?/) != nil else { return nil }
+		var extensions = Set<Substring>()
+		var variants = Set<Substring>()
+		for part in tag.split(separator: "-").dropFirst() {
+			if part == "x" { break }
+			if part.count == 1 {
+				guard extensions.insert(part).inserted else { return nil }
+			} else if extensions.isEmpty, part.count >= 5 || (part.count == 4 && part.first?.isNumber == true) {
+				guard variants.insert(part).inserted else { return nil }
+			}
+		}
+		return normalizedTag(tag)
+	}
+
 	static func normalizedTag(_ tag: String) -> String {
 		let cleaned = tag
 			.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -42,7 +61,10 @@ nonisolated enum DocumentLanguage {
 			return automatic
 		}
 
-		return ([language.lowercased()] + components.dropFirst().enumerated().map { index, part in
+		var extensionStarted = false
+		return ([language.lowercased()] + components.dropFirst().map { part in
+			if part.count == 1 { extensionStarted = true }
+			if extensionStarted { return part.lowercased() }
 			if part.count == 4, part.allSatisfy(\.isLetter) {
 				return part.prefix(1).uppercased() + part.dropFirst().lowercased()
 			}

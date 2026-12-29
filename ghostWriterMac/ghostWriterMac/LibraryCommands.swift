@@ -139,6 +139,24 @@ struct DocumentMovementActions: View {
 	}
 }
 
+struct FolderCountButton: View {
+	let store: DocumentStore
+	let folder: URL
+
+	var body: some View {
+		Button("Total Word Count") { store.sheet = .folderCount(folder) }
+	}
+}
+
+struct DocumentLanguageButton: View {
+	let store: DocumentStore
+	let url: URL
+
+	var body: some View {
+		Button("Document Language…") { store.sheet = .language(url) }
+	}
+}
+
 struct ExportCompilationButton: View {
 	let store: DocumentStore
 	let folder: URL
