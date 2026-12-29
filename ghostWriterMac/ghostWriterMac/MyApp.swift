@@ -21,8 +21,8 @@ import SwiftUI
 			ViewCommands(settings: delegate.editors.settings, editors: delegate.editors)
 		}
 
-		Window("About ghostWriter Markdown", id: ApplicationCommands.aboutID) {
-			AboutView().ghostTheme(delegate.editors.settings)
+		Window("Acknowledgments", id: ApplicationCommands.acknowledgmentsID) {
+			AcknowledgmentsView().ghostTheme(delegate.editors.settings)
 		}
 		.windowStyle(.titleBar)
 		.windowResizability(.contentSize)

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ApplicationCommands: Commands {
 	let settings: AppSettings
-	static let aboutID = "about"
+	static let acknowledgmentsID = "acknowledgments"
 	static let supportID = "support"
 
 	@Environment(\.openWindow) private var openWindow
@@ -13,7 +13,9 @@ struct ApplicationCommands: Commands {
 				.keyboardShortcut("4")
 		}
 		CommandGroup(replacing: .appInfo) {
-			Button("About ghostWriter Markdown") { openWindow(id: Self.aboutID) }
+			Button("About ghostWriter Markdown") {
+				AboutPanel.show(settings: settings, openWindow: openWindow)
+			}
 			Button("Support ghostWriter...") { openWindow(id: Self.supportID) }
 		}
 	}
