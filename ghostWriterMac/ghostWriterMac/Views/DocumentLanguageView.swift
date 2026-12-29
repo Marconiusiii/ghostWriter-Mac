@@ -42,7 +42,8 @@ struct DocumentLanguageView: View {
 				dismiss()
 			}
 		}
-		.ghostSheet("Document Language")
+		.ghostSheet("Document Language", minimumWidth: GhostSize.compactSheet)
+		.fixedSize()
 		.alert("Invalid Language Tag", isPresented: $invalid) {
 			Button("OK") {}
 		} message: {

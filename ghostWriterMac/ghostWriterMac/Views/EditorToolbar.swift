@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 
 final class EditorToolbar: NSObject, NSToolbarDelegate {
 	private let session: EditorSession
@@ -6,6 +7,7 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 	private let insertion: EditorInsertionController
 	private let outline = NSToolbarItem.Identifier("editor.outline")
 	private let insert = NSToolbarItem.Identifier("editor.insert")
+	private let language = NSToolbarItem.Identifier("editor.language")
 	private let render = NSToolbarItem.Identifier("editor.render")
 	private let newDocument = NSToolbarItem.Identifier("editor.new")
 	private let save = NSToolbarItem.Identifier("editor.save")
@@ -39,11 +41,11 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 	}
 
 	func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-		[newDocument, save, outline, insert, render, export, .flexibleSpace, .space]
+		[newDocument, save, outline, insert, language, render, export, .flexibleSpace, .space]
 	}
 
 	func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-		[newDocument, .flexibleSpace, save, outline, insert, render, export]
+		[newDocument, .flexibleSpace, save, outline, insert, language, render, export]
 	}
 
 	func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
@@ -66,6 +68,16 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 		case outline:
 			item.target = insertion
 			item.ghostAction("Outline", symbol: .outline, action: #selector(EditorInsertionController.showOutline))
+		case language:
+			let title = String(localized: "Document Language")
+			item.ghostAction(title, symbol: .language, action: #selector(chooseLanguage))
+			let button = NSButton(title: "", target: self, action: #selector(chooseLanguage))
+			button.bezelStyle = .toolbar
+			button.image = item.image
+			button.imagePosition = .imageLeading
+			button.setAccessibilityLabel(title)
+			item.view = button
+			updateLanguage(button)
 		case render:
 			item.ghostAction("Render", symbol: .render, action: #selector(renderDocument))
 		case export:
@@ -75,6 +87,23 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 		return item
 	}
 
+	private func updateLanguage(_ button: NSButton) {
+		let tag = withObservationTracking {
+			session.details.language
+		} onChange: { [weak self, weak button] in
+			Task { @MainActor [weak self, weak button] in
+				guard let button else { return }
+				self?.updateLanguage(button)
+			}
+		}
+		let name = tag.isEmpty ? String(localized: "Automatic") : DocumentLanguage.localizedName(for: tag)
+		guard button.title != name else { return }
+		button.title = name
+		button.setAccessibilityValue(name)
+		button.sizeToFit()
+	}
+
+	@objc private func chooseLanguage() { session.present(.language, inRender: false) }
 	@objc private func renderDocument() { if let manager { session.renderDocument(settings: manager.settings) } }
 	@objc private func create() { manager?.newDocument() }
 	@objc private func saveDocument() { manager?.save(session) }

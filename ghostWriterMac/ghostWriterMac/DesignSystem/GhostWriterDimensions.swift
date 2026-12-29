@@ -21,6 +21,7 @@ enum GhostSize {
 	static let windowHeight: CGFloat = 420
 	static let editorPointSizes = 1.0...512.0
 	static let settings: CGFloat = 400
+	static let compactSheet: CGFloat = 320
 	static let compilationWidth: CGFloat = 540
 	static let compilationListHeight: CGFloat = 300
 	static let settingsWindow: CGFloat = 680

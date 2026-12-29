@@ -6,6 +6,7 @@ enum GhostToolbarSymbol: String {
 	case save = "tray.and.arrow.down"
 	case outline = "list.bullet.indent"
 	case insert = "plus"
+	case language = "globe"
 	case render = "doc.richtext"
 	case export = "tray.and.arrow.up"
 
