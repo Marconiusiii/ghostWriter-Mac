@@ -21,7 +21,7 @@ nonisolated struct OutlineEntry: Identifiable, Hashable {
 
 	var spokenLabel: String {
 		let name = title.isEmpty ? "Empty heading" : title
-		return String(localized: "\(name), heading level \(level)")
+		return String(localized: "Heading Level \(level), \(name)")
 	}
 }
 

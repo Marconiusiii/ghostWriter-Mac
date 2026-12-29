@@ -9,10 +9,6 @@ final class EditorAnnouncements {
 		])
 	}
 
-	static func heading(_ message: String) {
-		AccessibilityNotification.Announcement(message).post()
-	}
-
 	private let settings: AppSettings
 	private let active: () -> Bool
 	private let post: (String) -> Void

@@ -39,13 +39,24 @@ enum OutlineNavigationChecks {
 		try verify(headings.destination(from: NSNotFound, moving: .previous) == 5)
 		try verify(headings.destination(from: headings.ranges[0].location, moving: .next, filter: "FIRST") == 3)
 		try verify(headings.destination(from: nil, moving: .previous, filter: "absent") == nil)
-		try verify(headings.message(for: 1, moving: .next) == nil)
-		try verify(headings.message(for: 0, moving: .previous) == nil)
+		let labels = [
+			"Heading Level 1, First", "Heading Level 2, Second", "Heading Level 3, Third",
+			"Heading Level 4, First", "Heading Level 5, C#", "Heading Level 6, Last"
+		]
+		try verify(headings.entries.map(\.spokenLabel) == labels)
+		for (index, label) in labels.enumerated() {
+			try verify(headings.message(for: index, moving: .next) == label)
+			try verify(headings.message(for: index, moving: .previous) == label)
+		}
+		let full = HeadingIndex("# Introduction\n## Creating Your First Document 👻")
+		let destination = full.destination(from: 0, moving: .next)
+		try verify(full.message(for: destination, moving: .next) == "Heading Level 2, Creating Your First Document 👻")
+		try verify(full.destination(from: nil, moving: .next, filter: "Heading Level 2") == destination)
 		try verify(headings.message(for: nil, moving: .next) == "No next heading.")
 		try verify(headings.message(for: nil, moving: .previous) == "No previous heading.")
 		let underlined = HeadingIndex("Title\n===\nPart\n---\n\n- Item\n---\n## ")
 		try verify(underlined.entries.map(\.title) == ["Title", "Part", ""])
-		try verify(underlined.entries.last?.spokenLabel == "Empty heading, heading level 2")
+		try verify(underlined.entries.last?.spokenLabel == "Heading Level 2, Empty heading")
 		let many = HeadingIndex((1...1000).map { "## Part \($0)\nParagraph 👻" }.joined(separator: "\n"))
 		try verify(many.entries.count == 1000)
 		for (i, range) in many.ranges.enumerated() {
