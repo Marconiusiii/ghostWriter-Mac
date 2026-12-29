@@ -17,6 +17,7 @@ struct DocumentRow: View {
 		let movement = voiceOver ? store.documentDrag.movementLabel(for: url, order: dragOrder, in: store) : nil
 		Group {
 			if url.hasDirectoryPath {
+				let expanded = store.disclosureState(for: url)
 				Label {
 					Text(verbatim: url.libraryTitle)
 				} icon: {
@@ -25,6 +26,7 @@ struct DocumentRow: View {
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.ghostRow()
 				.accessibilityLabel(Text(verbatim: movement ?? "\(url.libraryTitle), Folder"))
+				.folderDisclosureValue(expanded, dragging: movement != nil)
 				.accessibilityAction { store.activateItem(url) }
 				.accessibilityActions {
 					if !multiple { ExportCompilationButton(store: store, folder: url) }
@@ -67,8 +69,8 @@ struct DocumentRow: View {
 		let row = DocumentRowPresentation(
 			document: store.document(for: url),
 			details: actions,
-			folder: store.location == .all ? store.folderName(url.deletingLastPathComponent()) : nil,
-			fields: settings.fileListFields
+			folder: store.location == .all || store.location == .recents ? store.folderName(url.deletingLastPathComponent()) : nil,
+			fields: store.location == .recents ? settings.fileListFields.union([.folder]) : settings.fileListFields
 		)
 		return Label {
 			Text(label(for: row))
@@ -114,6 +116,22 @@ struct DocumentRow: View {
 			label.append(detail)
 		}
 		return label
+	}
+}
+
+private extension View {
+	@ViewBuilder
+	func folderDisclosureValue(_ expanded: Bool?, dragging: Bool) -> some View {
+		if let expanded {
+			let value = expanded ? Text("Expanded") : Text("Collapsed")
+			if #available(macOS 15, *) {
+				accessibilityValue(value, isEnabled: !dragging)
+			} else {
+				accessibilityValue(dragging ? Text(verbatim: "") : value)
+			}
+		} else {
+			self
+		}
 	}
 }
 

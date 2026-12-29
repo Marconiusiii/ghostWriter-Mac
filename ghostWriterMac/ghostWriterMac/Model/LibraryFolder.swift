@@ -7,5 +7,5 @@ struct LibraryFolder: Identifiable, Hashable {
 }
 
 enum Location: Hashable {
-	case all, folder(URL), deleted
+	case recents, all, folder(URL), deleted
 }

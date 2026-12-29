@@ -14,7 +14,7 @@ struct ICloudMigrationView: View {
 			}
 			Toggle("Copy current documents and images to \(target)", isOn: $copy).ghostControl().disabled(store.disconnected)
 			if copy {
-				Text("Copies go into a new folder. Originals and Recently Deleted stay in \(store.storage.name).")
+				Text("Copies go into a new folder. Originals and items in Deleted stay in \(store.storage.name).")
 					.fixedSize(horizontal: false, vertical: true)
 			}
 			SheetButtons(action: "Switch Library") {

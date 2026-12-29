@@ -11,6 +11,7 @@ enum DocumentSortChecks {
 		let first = try storage.create("Chapter 2", in: drafts, folder: false)
 		let last = try storage.create("Chapter 10", in: drafts, folder: false)
 		let store = DocumentStore(storage: storage, defaults: defaults)
+		store.navigate(.all)
 		let early = Date(timeIntervalSince1970: 1600000000)
 		let late = early.addingTimeInterval(3600)
 		let files = [Document(url: first, created: early, modified: late),
@@ -44,6 +45,7 @@ enum DocumentSortChecks {
 		store.metadata.togglePin(first)
 		store.relocate(drafts, parent: storage.root, name: "Book")
 		let reopened = DocumentStore(storage: storage, defaults: defaults)
+		reopened.navigate(.all)
 		try verify(reopened.sort.field == .name && reopened.sort.direction == .ascending)
 		reopened.navigate(.folder(store.directory))
 		try verify(reopened.sort.field == .manual && reopened.visible.map(\.libraryTitle) == ["Chapter 10", "Chapter 2"])

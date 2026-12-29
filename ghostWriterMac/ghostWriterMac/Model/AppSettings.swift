@@ -51,7 +51,27 @@ enum RenderLocation: String {
 	case window, split
 }
 
+enum LibrarySidebarItem: String, CaseIterable {
+	case recents, allDocuments, folders
+
+	var label: String {
+		switch self {
+		case .recents: "Show Recents"
+		case .allDocuments: "Show All Documents"
+		case .folders: "Show Library Folders"
+		}
+	}
+}
+
 @Observable final class AppSettings {
+	private(set) var sidebarItems: Set<LibrarySidebarItem>
+
+	func setSidebarItem(_ item: LibrarySidebarItem, visible: Bool) {
+		if visible { sidebarItems.insert(item) }
+		else { sidebarItems.remove(item) }
+		defaults.set(sidebarItems.map(\.rawValue), forKey: "librarySidebarItems")
+	}
+
 	private(set) var fileListFields: Set<FileListField>
 
 	func setFileListField(_ field: FileListField, visible: Bool) {
@@ -256,6 +276,8 @@ enum RenderLocation: String {
 		renderSound = defaults.object(forKey: "renderSound") as? Bool ?? true
 		let renderSize = defaults.integer(forKey: "renderZoom")
 		renderZoom = TextZoom.levels.contains(renderSize) ? renderSize : TextZoom.standard
+		let savedItems = defaults.stringArray(forKey: "librarySidebarItems")
+		sidebarItems = Set(savedItems?.compactMap(LibrarySidebarItem.init(rawValue:)) ?? LibrarySidebarItem.allCases)
 		if let savedFields = defaults.stringArray(forKey: "fileListFields") {
 			fileListFields = Set(savedFields.compactMap(FileListField.init(rawValue:)))
 		} else {

@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-enum LibraryPresentation { case list, columns }
+enum LibraryPresentation: String { case list, columns }
 
 enum LibrarySheet: Identifiable {
 	case document(URL), folder(URL), rename(URL), move([URL]), export(URL), wordCount(URL)
@@ -37,13 +37,16 @@ enum LibrarySheet: Identifiable {
 	private var pendingOpen: URL?
 	private(set) var folders: [LibraryFolder] = []
 	private(set) var documents: [URL] = [] {
-		didSet { listRevision &+= 1 }
+		didSet {
+			recentCache = nil
+			listRevision &+= 1
+		}
 	}
 	private(set) var deleted: [URL] = []
-	private(set) var location: Location = .all {
+	private(set) var location: Location {
 		didSet { listRevision &+= 1 }
 	}
-	private(set) var presentation: LibraryPresentation = .list
+	private(set) var presentation: LibraryPresentation
 	var showsColumns: Bool {
 		if case .folder = location { return presentation == .columns }
 		return false
@@ -53,6 +56,7 @@ enum LibrarySheet: Identifiable {
 		guard mode != presentation, case .folder = location else { return }
 		let items = orderedItems(selection, includeDescendants: true)
 		presentation = mode
+		defaults.set(mode.rawValue, forKey: "libraryPresentation")
 		guard mode == .columns, let first = items.first else { return }
 		// A browser selection belongs to one column. Prefer the current
 		// folder, then the first selected branch in the visible list order.
@@ -195,10 +199,37 @@ enum LibrarySheet: Identifiable {
 		set { metadata.setSort(newValue, for: sortFolder) }
 	}
 
+	// Keep only ten references, independent of pins, user sorting and last-opened dates.
+	@ObservationIgnored private var recentCache: [URL]?
+	private var recentDocuments: [URL] {
+		if let recentCache { return recentCache }
+		var newest: [(url: URL, modified: Date)] = []
+		for url in documents {
+			guard let date = fileDetails[url]?.modified else { continue }
+			if newest.count == 10, let last = newest.last, date < last.modified { continue }
+			let index = newest.firstIndex {
+				date > $0.modified || (date == $0.modified && url.path < $0.url.path)
+			} ?? newest.count
+			if index < 10 {
+				newest.insert((url, date), at: index)
+				if newest.count > 10 { newest.removeLast() }
+			}
+		}
+		let files = newest.map(\.url)
+		recentCache = files
+		return files
+	}
+
 	private var scopedItems: [URL] {
+		if location == .recents { return recentDocuments }
 		if location == .all { return documents }
 		if location == .deleted { return [] }
 		return childrenByPath[directory.path] ?? []
+	}
+
+	func disclosureState(for url: URL) -> Bool? {
+		guard !showsColumns, url.hasDirectoryPath, query.isEmpty, hasChildren(url) else { return nil }
+		return listExpansion.contains(url)
 	}
 
 	func hasChildren(_ folder: URL) -> Bool {
@@ -212,21 +243,21 @@ enum LibrarySheet: Identifiable {
 
 	func siblings(of url: URL) -> [URL] {
 		let parent = url.deletingLastPathComponent()
-		if location == .all || parent.path == directory.path { return visible }
+		if location == .all || location == .recents || parent.path == directory.path { return visible }
 		return children(in: parent)
 	}
 
 	var visible: [URL] {
 		let revision = listRevision
 		let order = metadata.orderRevision
-		let sorting = sort
+		let sorting = location == .recents ? DocumentSort() : sort
 		let opened = sorting.field == .lastOpened ? metadata.openedRevision : 0
 		let filtering = !query.isEmpty
 		if let prepared, prepared.revision == revision, prepared.metadata == order,
 			prepared.opened == opened, prepared.sort == sorting, prepared.filtering == filtering { return prepared.files }
 		let scope = scopedItems
 		let filtered = filtering ? scope.filter(searchResults.contains) : scope
-		let files = sorting.sorted(filtered.compactMap { fileDetails[$0] }, metadata: metadata)
+		let files = location == .recents ? filtered : sorting.sorted(filtered.compactMap { fileDetails[$0] }, metadata: metadata)
 		prepared = (revision, order, opened, sorting, filtering, files)
 		return files
 	}
@@ -249,7 +280,9 @@ enum LibrarySheet: Identifiable {
 
 	func matches(_ url: URL) -> Bool {
 		if location == .deleted { return false }
-		if location == .all {
+		if location == .recents {
+			guard recentDocuments.contains(url) else { return false }
+		} else if location == .all {
 			guard !url.hasDirectoryPath else { return false }
 		} else {
 			var parent = url.deletingLastPathComponent()
@@ -284,6 +317,15 @@ enum LibrarySheet: Identifiable {
 		fileDetails[url] ?? Document(url: url)
 	}
 
+	// Keep the window's edited-state callback and refresh only the saved file.
+	private func observeLibrarySaves(_ session: EditorSession) {
+		let updateWindow = session.editedStateChanged
+		session.editedStateChanged = { [weak self, weak session] edited in
+			updateWindow?(edited)
+			if !edited, let file = session?.libraryURL { self?.refreshFile(file) }
+		}
+	}
+
 	func refreshOpenDocuments() {
 		for (_, url) in editorSessions.library { refreshFile(url) }
 	}
@@ -294,9 +336,11 @@ enum LibrarySheet: Identifiable {
 		let current = Document.readMetadata(URL(fileURLWithPath: file.path), cloud: cloudDetails[file])
 		if current != fileDetails[file] {
 			if current.modified != fileDetails[file]?.modified || current.created != fileDetails[file]?.created {
+				recentCache = nil
 				listRevision &+= 1
 			}
 			fileDetails[file] = current
+			if location == .recents { setSelection(selection.intersection(recentDocuments)) }
 			if !query.isEmpty { updateSearch() }
 		}
 	}
@@ -309,6 +353,8 @@ enum LibrarySheet: Identifiable {
 		local = storage
 		self.defaults = defaults
 		self.storage = storage
+		location = .folder(storage.root)
+		presentation = defaults.string(forKey: "libraryPresentation").flatMap(LibraryPresentation.init(rawValue:)) ?? .list
 		metadata = DocumentLibraryMetadataStore(root: storage.root, defaults: defaults)
 		positions = EditorPositionStore(defaults: defaults)
 		positions.useLibraryRoot(storage.root)
@@ -356,7 +402,8 @@ enum LibrarySheet: Identifiable {
 		deleted = trash
 		if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
 		selection = selection.filter { details[$0] != nil }
-		if case .folder(let folder) = location, !directories.contains(folder) { location = .all }
+		if case .folder(let folder) = location, !directories.contains(folder) { location = .folder(root) }
+		if location == .recents { setSelection(selection.intersection(recentDocuments)) }
 		if !query.isEmpty { updateSearch() }
 	}
 
@@ -399,6 +446,7 @@ enum LibrarySheet: Identifiable {
 			let session = try editorSessions.openLibrary(document, positions: positions, metadata: metadata)
 			metadata.recordOpened(document)
 			presentEditor?(session, mode)
+			observeLibrarySaves(session)
 			return session
 		} catch {
 			let message = error is DocumentAvailability ? error.localizedDescription : "Could not open \(url.libraryTitle). \(error.localizedDescription) Check the file's permissions and UTF-8 encoding."
@@ -539,6 +587,24 @@ enum LibrarySheet: Identifiable {
 		fileDetails[url] != nil
 	}
 
+	func sidebarLocation(showing items: Set<LibrarySidebarItem>) -> Location? {
+		switch location {
+		case .recents where !items.contains(.recents),
+			.all where !items.contains(.allDocuments),
+			.folder where directory != root && !items.contains(.folders):
+			return nil
+		default: return location
+		}
+	}
+
+	func setSidebarItem(_ item: LibrarySidebarItem, visible: Bool, settings: AppSettings) {
+		let wasVisible = sidebarLocation(showing: settings.sidebarItems) != nil
+		settings.setSidebarItem(item, visible: visible)
+		if wasVisible && sidebarLocation(showing: settings.sidebarItems) == nil {
+			navigate(.folder(root))
+		}
+	}
+
 	func navigate(_ next: Location?) {
 		guard var next else { return }
 		if case .folder(let url) = next {
@@ -645,6 +711,7 @@ enum LibrarySheet: Identifiable {
 		}
 		session.applyImageReferences(plan)
 		session.adoptFile(.library(target), text: plan.text, positions: positions, metadata: metadata)
+		observeLibrarySaves(session)
 		session.render.sourceChanged(session)
 		updateTitle?(session)
 		do { try reload() }
@@ -782,7 +849,7 @@ enum LibrarySheet: Identifiable {
 		positions.relocateTree(url, to: target)
 		metadata.relocateTree(url, to: target)
 		selection = selection.filter { !$0.pathComponents.starts(with: url.pathComponents) }
-		if directory.pathComponents.starts(with: url.pathComponents) { location = .all }
+		if directory.pathComponents.starts(with: url.pathComponents) { location = .folder(root) }
 		return target
 	}
 
@@ -912,7 +979,7 @@ extension DocumentStore {
 			storageKey: storage.cloud ? "cloudEditingPositions" : "documentEditingPositions")
 		positions.useLibraryRoot(root)
 		selection = []
-		location = .all
+		location = .folder(root)
 		search = ""
 		trashSelection = nil
 		permanentDeletion = nil
@@ -959,7 +1026,9 @@ extension DocumentStore {
 				if fileDetails[url] != current { fileDetails[url] = current }
 			}
 			if changedContent {
+				recentCache = nil
 				listRevision &+= 1
+				if location == .recents { setSelection(selection.intersection(recentDocuments)) }
 				if !query.isEmpty { updateSearch() }
 			}
 		}

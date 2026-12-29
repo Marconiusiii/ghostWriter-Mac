@@ -138,6 +138,8 @@ enum DocumentMigrationChecks {
 		try storage.prepare()
 		let file = try storage.create("Story", in: storage.root, folder: false)
 		let store = DocumentStore(storage: storage, defaults: defaults)
+		try verify(store.location == .folder(storage.root))
+		store.navigate(.all)
 		var snapshot = [file: Document.readMetadata(file)]
 		try store.applyCloudSnapshot(snapshot, structureChanged: true)
 		store.select(file)

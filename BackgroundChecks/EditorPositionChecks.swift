@@ -21,8 +21,12 @@ enum EditorPositionChecks {
 		try verify(session.buffer.position == prefix.count && store.saveAll())
 		store.finish(session)
 		let reopened = DocumentStore(storage: storage, defaults: defaults)
-		try verify(reopened.sessions.isEmpty && reopened.selected == session.url)
-		let entry = reopened.selected!
+		try verify(reopened.sessions.isEmpty && reopened.location == .folder(storage.root) && reopened.selected == nil)
+		guard let entry = reopened.metadata.lastDocument else { throw CheckFailure() }
+		try verify(entry == session.url)
+		reopened.navigate(.folder(entry.deletingLastPathComponent()))
+		reopened.select(entry)
+		try verify(reopened.selected == entry)
 		let opened = reopened.open(entry)!
 		try verify(opened.buffer.text == fullText && opened.buffer.position == prefix.count)
 		reopened.discard(entry)

@@ -83,7 +83,7 @@ struct ManualOrder {
 
 extension DocumentStore {
 	func canReorder(_ url: URL) -> Bool {
-		guard location != .deleted, !working, !disconnected, query.isEmpty else { return false }
+		guard location != .deleted, location != .recents, !working, !disconnected, query.isEmpty else { return false }
 		let scope = location == .all ? nil : url.deletingLastPathComponent()
 		return metadata.sort(for: scope).field == .manual
 	}

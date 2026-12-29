@@ -141,7 +141,7 @@ extension DocumentStore {
 			}
 			if !inverse.steps.isEmpty { try? reload() }
 			if !reversed {
-				failure = "Could not \(verb) all items. Check the Library and Recently Deleted for the affected files."
+				failure = "Could not \(verb) all items. Check the Library and Deleted for the affected files."
 			} else if case LibraryError.exists = error {
 				failure = "Could not \(verb) \(change.action.rawValue). Move or rename the item blocking the original location."
 			} else {

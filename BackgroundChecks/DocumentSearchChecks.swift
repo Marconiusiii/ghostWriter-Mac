@@ -13,6 +13,7 @@ enum DocumentSearchChecks {
 		try "# Sunset\n\nA lighthouse on the rocks.".write(to: sea, atomically: true, encoding: .utf8)
 		try "A hawk in the valley.".write(to: hills, atomically: true, encoding: .utf8)
 		let store = DocumentStore(storage: storage, defaults: defaults)
+		store.navigate(.all)
 		try verify(store.count(showing: store.visible.count).summary == "2 documents")
 		store.search = "cafe"
 		await store.waitForSearch()

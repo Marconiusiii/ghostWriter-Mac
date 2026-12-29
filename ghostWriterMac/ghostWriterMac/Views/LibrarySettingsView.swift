@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct LibrarySettingsView: View {
+	@Environment(AppSettings.self) private var settings
 	@Bindable var store: DocumentStore
 	@State private var choosingStorage = false
 
@@ -17,6 +18,16 @@ struct LibrarySettingsView: View {
 			if store.working { ProgressView("Updating Library") }
 			if let message = store.storageStatus {
 				Text(message).fixedSize(horizontal: false, vertical: true)
+			}
+			VStack(alignment: .leading, spacing: GhostSpace.row) {
+				Text("Sidebar").ghostHeading()
+				ForEach(LibrarySidebarItem.allCases, id: \.self) { item in
+					Toggle(item.label, isOn: Binding(
+						get: { settings.sidebarItems.contains(item) },
+						set: { store.setSidebarItem(item, visible: $0, settings: settings) }
+					))
+					.toggleStyle(.checkbox)
+				}
 			}
 		}
 		.disabled(store.working)

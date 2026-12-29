@@ -20,7 +20,7 @@ struct DocumentListView: View {
 				HStack {
 					store.locationTitle.ghostHeading()
 					Spacer()
-					sortMenu
+					if store.location != .recents { sortMenu }
 				}
 				HStack {
 					TextField("Search Documents", text: $store.search)
@@ -268,9 +268,10 @@ struct DocumentListView: View {
 extension DocumentStore {
 	var locationTitle: Text {
 		switch location {
+		case .recents: Text("Recents")
 		case .all: Text("All Documents")
 		case .folder(let url): Text(verbatim: url == root ? storage.name : url.libraryTitle)
-		case .deleted: Text("Recently Deleted")
+		case .deleted: Text("Deleted")
 		}
 	}
 
@@ -287,7 +288,7 @@ private struct LibraryRows: View {
 
 	var body: some View {
 		ForEach(items, id: \.self) { url in
-			if !store.showsColumns && url.hasDirectoryPath && store.query.isEmpty && store.hasChildren(url) {
+			if store.disclosureState(for: url) != nil {
 				DisclosureGroup(isExpanded: Binding(
 					get: { store.listExpansion.contains(url) },
 					set: { expanded in

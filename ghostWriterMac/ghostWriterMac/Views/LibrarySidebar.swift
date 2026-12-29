@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct LibrarySidebar: View {
 	let store: DocumentStore
+	@Environment(AppSettings.self) private var settings
 	@Environment(\.controlActiveState) private var state
 	@State private var sidebarHeight: CGFloat = 0
 	@State private var overlap: CGFloat = 0
@@ -15,10 +16,19 @@ struct LibrarySidebar: View {
 	}
 
 	var body: some View {
-		List(selection: Binding<Location?>(get: { store.location }, set: store.navigate)) {
-			Label("All Documents", systemImage: "doc.on.doc")
-				.ghostRow().tag(Location.all)
-				.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag))
+		let items = settings.sidebarItems
+		List(selection: Binding<Location?>(get: {
+			store.sidebarLocation(showing: items)
+		}, set: store.navigate)) {
+			if items.contains(.recents) {
+				Label("Recents", systemImage: "clock")
+					.ghostRow().tag(Location.recents)
+			}
+			if items.contains(.allDocuments) {
+				Label("All Documents", systemImage: "doc.on.doc")
+					.ghostRow().tag(Location.all)
+					.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag))
+			}
 			Label(store.storage.name, systemImage: store.storage.cloud ? "icloud" : "internaldrive")
 				.ghostRow().tag(Location.folder(store.root))
 				.folderDestination(store: store, url: store.root, name: store.storage.name)
@@ -30,8 +40,10 @@ struct LibrarySidebar: View {
 					Divider()
 					ExportCompilationButton(store: store, folder: store.root)
 				}
-			SidebarFolders(store: store, folders: store.folders)
-			Label("Recently Deleted", systemImage: "trash")
+			if items.contains(.folders) {
+				SidebarFolders(store: store, folders: store.folders)
+			}
+			Label("Deleted", systemImage: "trash")
 				.ghostRow().tag(Location.deleted)
 				.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag))
 		}
