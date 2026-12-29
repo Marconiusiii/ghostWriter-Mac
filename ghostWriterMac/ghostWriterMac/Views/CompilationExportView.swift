@@ -43,7 +43,6 @@ struct CompilationExportView: View {
 							editing.toggle()
 						}
 						.ghostSecondary()
-						.keyboardShortcut(editing ? .cancelAction : nil)
 					}
 				}
 				List(selection: $selected) {
@@ -87,6 +86,16 @@ struct CompilationExportView: View {
 		}
 		.ghostSheet("Export Compilation")
 		.frame(width: GhostSize.compilationWidth)
+		.onExitCommand(perform: finishEditingWithEscape)
+	}
+
+	private var finishEditingWithEscape: (() -> Void)? {
+		guard editing else { return nil }
+		return {
+			selected = nil
+			editing = false
+			store.announceMovement(String(localized: "Done Editing"))
+		}
 	}
 
 	private func move(_ url: URL, step: DocumentStep) {
