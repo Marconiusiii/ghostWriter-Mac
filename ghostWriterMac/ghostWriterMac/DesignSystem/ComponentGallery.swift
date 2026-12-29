@@ -15,7 +15,7 @@ private struct ComponentGallery: View {
 			Toggle("Include in compilation", isOn: $enabled).ghostControl()
 			Slider(value: $size, in: 75...400) { Text("Text Zoom") }.ghostControl()
 			HStack {
-				Button("New", systemImage: "square.and.pencil") {}.ghostToolbarAction()
+				Button("New Library Document", systemImage: GhostToolbarSymbol.newDocument.rawValue) {}.ghostToolbarAction()
 				Button("Cancel") {}.ghostSecondary()
 				Button("Save") {}.ghostPrimary().disabled(!enabled)
 			}

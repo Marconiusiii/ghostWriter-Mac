@@ -25,8 +25,15 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 
 	func makeToolbar() -> NSToolbar {
 		let toolbar = NSToolbar(identifier: "Editor Toolbar")
+		// Set the initial presentation before AppKit restores the shared configuration.
+		if toolbar.displayMode == .default {
+			toolbar.displayMode = .iconAndLabel
+		}
 		toolbar.delegate = self
 		toolbar.allowsUserCustomization = true
+		if #available(macOS 15, *) {
+			toolbar.allowsDisplayModeCustomization = true
+		}
 		toolbar.autosavesConfiguration = true
 		return toolbar
 	}
@@ -43,7 +50,7 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 				willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
 		if id == insert {
 			let item = NSMenuToolbarItem(itemIdentifier: id)
-			item.ghostLabel("Insert", symbol: "plus.circle")
+			item.ghostLabel("Insert", symbol: .insert)
 			item.autovalidates = false
 			item.isEnabled = insertion.editorFocused
 			item.menu = insertion.menu()
@@ -53,16 +60,16 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 		item.target = self
 		switch id {
 		case newDocument:
-			item.ghostAction("New Document", symbol: "square.and.pencil", action: #selector(create))
+			item.ghostAction("New Document", symbol: .newDocument, action: #selector(create))
 		case save:
-			item.ghostAction("Save", symbol: "square.and.arrow.down", action: #selector(saveDocument))
+			item.ghostAction("Save", symbol: .save, action: #selector(saveDocument))
 		case outline:
 			item.target = insertion
-			item.ghostAction("Outline", symbol: "list.bullet.indent", action: #selector(EditorInsertionController.showOutline))
+			item.ghostAction("Outline", symbol: .outline, action: #selector(EditorInsertionController.showOutline))
 		case render:
-			item.ghostAction("Render", symbol: "doc.richtext", action: #selector(renderDocument))
+			item.ghostAction("Render", symbol: .render, action: #selector(renderDocument))
 		case export:
-			item.ghostAction("Export", symbol: "square.and.arrow.up", action: #selector(exportDocument))
+			item.ghostAction("Export", symbol: .export, action: #selector(exportDocument))
 		default: return nil
 		}
 		return item

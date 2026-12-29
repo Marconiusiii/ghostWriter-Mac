@@ -120,6 +120,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 		window.tabbingIdentifier = "ghostWriter.editors"
 		window.contentMinSize = NSSize(width: GhostSize.editor, height: GhostSize.windowHeight)
 		window.contentViewController = layout
+		window.toolbarStyle = .expanded
 		window.toolbar = tools.makeToolbar()
 		window.setContentSize(NSSize(width: GhostSize.editorWidth, height: GhostSize.defaultHeight))
 		host.view.layoutSubtreeIfNeeded()

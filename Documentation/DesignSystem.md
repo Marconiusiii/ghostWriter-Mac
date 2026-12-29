@@ -51,6 +51,16 @@ Apply the editor font at its base point size multiplied by editor zoom. Default 
 - Use ghostSettingsPane in each native Settings tab. Avoid scroll areas. Allow translated labels and large type to determine the required size.
 - Apply editor zoom to the native font. Preserve the native input system, undo stack, selection and marked text.
 
+## Toolbar actions
+
+Use native macOS controls and familiar SF Symbols. Reuse the iOS symbol for an equivalent action when it fits Mac conventions. Keep the layout appropriate to each platform. Choose symbols from GhostToolbarSymbol in IconStyles.swift for both SwiftUI and AppKit. Use the shared medium-weight symbol treatment and let native controls manage selection, focus, and disabled states.
+
+Keep the Library toolbar focused on sidebar navigation, New Library Document, and New Folder. New Document in the editor creates a standalone document. Both creation commands use the pencil symbol, so keep their distinct names. Import remains in File.
+
+Place the editor toolbar below the title. Start with icons and text so actions like Outline, Insert, Render, and Export are clear. Keep the native display choices and allow people to rearrange items. Preserve the toolbar and item identifiers across updates so AppKit can restore the saved layout. Never reset the display mode when switching tabs or opening another document.
+
+Give every action a descriptive text label, including in icon-only mode. Match the corresponding menu command and use the same name for accessibility and toolbar customization. Keep commands available in menus when the toolbar is hidden or the window is narrow. Use the plain plus for Insert, the downward tray arrow for Save, and the upward tray arrow for Export. Leave the Render window toolbar-free.
+
 ## Verification
 
 Run BackgroundChecks/run-checks.sh from the repository root. It checks authored color pairs in the asset catalog, local document operations and cursor persistence. Ordinary text requires at least 4.5:1. Meaningful boundaries and large text require at least 3:1.
