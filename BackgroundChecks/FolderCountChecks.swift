@@ -19,6 +19,33 @@ enum FolderCountChecks {
 		try Data("Must be excluded.".utf8).write(to: omitted)
 		try Data([0xff]).write(to: broken)
 		let store = DocumentStore(storage: storage, defaults: defaults)
+		for mode in [LibraryPresentation.list, .columns] {
+			store.navigate(.folder(store.root))
+			store.setPresentation(mode)
+			store.select(nil)
+			try verify(store.wordCountSheet?.id == LibrarySheet.folderCount(store.root).id)
+			store.select(book)
+			try verify(store.wordCountSheet?.id == LibrarySheet.folderCount(book).id)
+			store.activateItem(book)
+			try verify(store.wordCountSheet?.id == LibrarySheet.folderCount(book).id)
+			store.select(title)
+			try verify(store.wordCountSheet?.id == LibrarySheet.wordCount(title).id)
+			store.select(chapter)
+			try verify(store.wordCountSheet?.id == LibrarySheet.folderCount(chapter).id)
+			store.setSelection([chapter, title])
+			try verify(store.wordCountSheet == nil)
+		}
+		for location in [Location.all, .recents, .deleted] {
+			store.navigate(location)
+			store.select(nil)
+			try verify(store.wordCountSheet == nil)
+			if location != .deleted {
+				store.select(title)
+				try verify(store.wordCountSheet?.id == LibrarySheet.wordCount(title).id)
+			}
+		}
+		store.navigate(.folder(store.root))
+		store.setPresentation(.list)
 		let quiet: (Int, Int, String) -> Void = { _, _, _ in }
 		let blank = try await store.countFolder(empty, progress: quiet)
 		try verify(blank.attempted == 0 && blank.text == FolderTextCount())

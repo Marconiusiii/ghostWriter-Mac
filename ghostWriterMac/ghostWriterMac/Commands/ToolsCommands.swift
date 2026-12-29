@@ -9,12 +9,9 @@ struct ToolsCommands: DocumentCommands {
 		CommandMenu("Tools") {
 			Button("Word Count") {
 				if let active { active.present(.wordCount, inRender: editors.renderActive) }
-				else if let store, let url = store.selectedDocument { store.sheet = .wordCount(url) }
+				else if let store { store.sheet = store.wordCountSheet }
 			}
-			.disabled(active == nil && store?.selectedDocument == nil)
-			if let store, let folder = store.statisticsFolder {
-				FolderCountButton(store: store, folder: folder)
-			}
+			.disabled(active == nil && store?.wordCountSheet == nil)
 			Button("Document Language…") {
 				if let active { active.present(.language, inRender: editors.renderActive) }
 				else if let store, let url = store.selectedDocument { store.sheet = .language(url) }

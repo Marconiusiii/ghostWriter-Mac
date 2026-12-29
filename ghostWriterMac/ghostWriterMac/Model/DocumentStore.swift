@@ -167,9 +167,12 @@ enum LibrarySheet: Identifiable {
 	var root: URL { storage.root }
 	var directories: [URL] { [root] + folders.flatMap(\.flattened) }
 
-	var statisticsFolder: URL? {
-		if let selected, selected.hasDirectoryPath { return selected }
-		if case .folder(let folder) = location { return folder }
+	var wordCountSheet: LibrarySheet? {
+		guard location != .deleted else { return nil }
+		if let selected, matches(selected) {
+			return selected.hasDirectoryPath ? .folderCount(selected) : .wordCount(selected)
+		}
+		if selection.isEmpty, case .folder(let folder) = location { return .folderCount(folder) }
 		return nil
 	}
 

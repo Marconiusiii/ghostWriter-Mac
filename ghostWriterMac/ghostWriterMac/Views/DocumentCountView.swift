@@ -1,5 +1,14 @@
 import SwiftUI
 
+extension FolderTextCount {
+	// Each statistic is one independently readable line in both count sheets.
+	@ViewBuilder var resultLines: some View {
+		Text("Words: \(words.formatted())")
+		Text("Sentences: \(sentences.formatted())")
+		Text("Characters: \(characters.formatted())")
+	}
+}
+
 struct DocumentCountView: View {
 	let store: DocumentStore
 	let url: URL?
@@ -15,9 +24,7 @@ struct DocumentCountView: View {
 			Text("Word Count").ghostHeading()
 			Text(title).font(GhostType.documentTitle)
 			if let result {
-				LabeledContent("Words", value: result.words.formatted())
-				LabeledContent("Sentences", value: result.sentences.formatted())
-				LabeledContent("Characters", value: result.characters.formatted())
+				result.resultLines
 			} else if let failure {
 				Text(failure).fixedSize(horizontal: false, vertical: true)
 			} else {

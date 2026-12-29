@@ -16,10 +16,8 @@ struct FolderCountView: View {
 			Text(verbatim: store.folderName(folder)).font(GhostType.documentTitle)
 			if let result {
 				if !result.failures.isEmpty { Text("Partial Total").ghostHeading() }
-				LabeledContent("Words", value: result.text.words.formatted())
-				LabeledContent("Sentences", value: result.text.sentences.formatted())
-				LabeledContent("Characters", value: result.text.characters.formatted())
-				LabeledContent("Documents Counted", value: "\(result.counted.formatted()) of \(result.attempted.formatted())")
+				result.text.resultLines
+				Text("Documents Counted: \(result.counted.formatted()) of \(result.attempted.formatted())")
 				if !result.failures.isEmpty {
 					Text("Files Not Counted").ghostHeading()
 					List(result.failures, id: \.self) { message in
