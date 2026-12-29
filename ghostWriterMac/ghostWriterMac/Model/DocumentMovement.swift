@@ -126,12 +126,15 @@ extension DocumentStore {
 		guard canReorder(order.source), let current = order.current,
 				let offset = order.offset(for: placement), current != offset else { return false }
 		let scope = location == .all ? nil : order.source.deletingLastPathComponent()
+		let previous = LibraryUndo.Order(scope, in: self)
 		var ordering = metadata.sort(for: scope)
 		ordering.manualOrder = order.orderedFiles(inserting: order.source, at: offset).map(metadata.key)
 		metadata.setSort(ordering, for: scope)
 		setSelection(Set(order.moving))
+		let fromSheet = sheet != nil
 		if case .move = sheet { sheet = nil }
-		if !announced { announceMovement(placement.message(root: root, library: storage.name)) }
+		registerLibraryUndo(LibraryUndo(action: .move, order: previous, reordered: order.moving))
+		if !announced { reportLibraryResult(placement.message(root: root, library: storage.name), afterSheet: fromSheet) }
 		return true
 	}
 
@@ -149,7 +152,9 @@ extension DocumentStore {
 			guard let position, let order, let placement = order.placement(at: position - 1) else { return false }
 			return commit(order, placement: placement)
 		}
-		guard let target = relocate(url, parent: folder, name: url.libraryTitle) else { return false }
+		let fromSheet = sheet != nil
+		let previous = LibraryUndo.Order(folder, in: self)
+		guard let target = relocate(url, parent: folder, name: url.libraryTitle, recordChange: false) else { return false }
 		if let order {
 			var ordering = metadata.sort(for: folder)
 			ordering.manualOrder = order.orderedFiles(inserting: target, at: (position ?? order.count) - 1)
@@ -157,7 +162,10 @@ extension DocumentStore {
 			metadata.setSort(ordering, for: folder)
 		}
 		transferCompleted()
-		if !announced { announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name)) }
+		registerLibraryUndo(LibraryUndo(action: .move, steps: [.init(target, to: url)], order: previous))
+		if !announced {
+			reportLibraryResult(DocumentPlacement.folder(folder).message(root: root, library: storage.name), afterSheet: fromSheet)
+		}
 		return true
 	}
 }

@@ -247,7 +247,7 @@ enum LibrarySheet: Identifiable {
 							filtering: !query.isEmpty, folders: folders)
 	}
 
-	private func matches(_ url: URL) -> Bool {
+	func matches(_ url: URL) -> Bool {
 		if location == .deleted { return false }
 		if location == .all {
 			guard !url.hasDirectoryPath else { return false }
@@ -263,6 +263,21 @@ enum LibrarySheet: Identifiable {
 	}
 
 	let documentDrag = DocumentDrag()
+	@ObservationIgnored weak var libraryUndoManager: UndoManager? {
+		willSet {
+			if libraryUndoManager !== newValue { libraryUndoManager?.removeAllActions(withTarget: self) }
+		}
+	}
+	@ObservationIgnored var completedAnnouncement: ((String) -> Void)?
+	@ObservationIgnored private var resultAfterDismissal: String?
+	func reportLibraryResult(_ message: String, afterSheet: Bool = false) {
+		if afterSheet && completedAnnouncement != nil {
+			resultAfterDismissal = message
+		} else {
+			(completedAnnouncement ?? announceMovement)(message)
+		}
+	}
+
 	@ObservationIgnored var announceMovement: (String) -> Void = { _ in }
 
 	func document(for url: URL) -> Document {
@@ -400,6 +415,10 @@ enum LibrarySheet: Identifiable {
 		} else {
 			url = pendingOpen
 			pendingOpen = nil
+			if let result = resultAfterDismissal {
+				resultAfterDismissal = nil
+				reportLibraryResult(result)
+			}
 		}
 		if let url { open(url, from: owner) }
 	}
@@ -693,7 +712,8 @@ enum LibrarySheet: Identifiable {
 			try reload()
 			if let owner { open(target, from: owner) } else {
 				reveal(target)
-				announceMovement("Duplicated \(url.lastPathComponent).")
+				registerLibraryUndo(LibraryUndo(action: .duplicate, steps: [.init(target)]))
+				reportLibraryResult("Duplicated \(url.lastPathComponent).")
 			}
 		}
 	}
@@ -721,10 +741,11 @@ enum LibrarySheet: Identifiable {
 	}
 
 	@discardableResult
-	func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil) -> URL? {
+	func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil, recordChange: Bool = true) -> URL? {
 		let url = url.standardizedFileURL
 		let parent = parent.standardizedFileURL
 		guard !disconnected, !working, flush(url) else { return nil }
+		let fromSheet = sheet != nil
 		var moved: URL?
 		perform(from: owner) {
 			let target = try relocateOnDisk(url, parent: parent, name: name)
@@ -742,13 +763,18 @@ enum LibrarySheet: Identifiable {
 			} else {
 				select(next.flatMap { matches($0) ? $0 : nil })
 			}
+			if recordChange && owner == nil {
+				let rename = url.deletingLastPathComponent() == parent
+				registerLibraryUndo(LibraryUndo(action: rename ? .rename : .move, steps: [.init(target, to: url)]))
+				if rename { reportLibraryResult("Renamed to \(target.lastPathComponent).", afterSheet: fromSheet) }
+			}
 			moved = target
 		}
 		return moved
 	}
 
-	func discardOnDisk(_ url: URL) throws {
-		let target = try storage.discard(url)
+	func discardOnDisk(_ url: URL, to exact: URL? = nil, original: URL? = nil) throws -> URL {
+		let target = try storage.discard(url, to: exact, original: original)
 		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
 			finish(session)
 			dismissEditor?(session)
@@ -757,16 +783,19 @@ enum LibrarySheet: Identifiable {
 		metadata.relocateTree(url, to: target)
 		selection = selection.filter { !$0.pathComponents.starts(with: url.pathComponents) }
 		if directory.pathComponents.starts(with: url.pathComponents) { location = .all }
+		return target
 	}
 
 	func discard(_ url: URL) {
-		let url = url.standardizedFileURL
-		guard !disconnected, !working else { return }
-		guard flush(url) else { return }
-		perform {
-			try discardOnDisk(url)
-			try reload()
-		}
+		transfer([url.standardizedFileURL], operation: .trash)
+	}
+
+	@discardableResult
+	func restoreOnDisk(_ url: URL, to exact: URL? = nil) throws -> URL {
+		let target = try storage.restore(url, folders: directories, to: exact)
+		positions.relocateTree(url, to: target)
+		metadata.relocateTree(url, to: target)
+		return target
 	}
 
 	func restore(_ url: URL) {
@@ -774,11 +803,12 @@ enum LibrarySheet: Identifiable {
 		guard !disconnected, !working else { return }
 		guard deleted.contains(url) else { return }
 		perform {
-			let target = try storage.restore(url, folders: directories)
-			positions.relocateTree(url, to: target)
-			metadata.relocateTree(url, to: target)
+			let original = storage.originalLocation(of: url)
+			let target = try restoreOnDisk(url)
 			try reload()
 			reveal(target)
+			registerLibraryUndo(LibraryUndo(action: .restore, steps: [.init(target, to: url, original: original)]))
+			reportLibraryResult("Restored \(target.lastPathComponent).")
 		}
 	}
 
@@ -873,6 +903,7 @@ extension DocumentStore {
 			remoteOnly = offline
 			throw error
 		}
+		libraryUndoManager?.removeAllActions(withTarget: self)
 		monitor.stop()
 		disconnected = false
 		metadata = DocumentLibraryMetadataStore(root: root, defaults: defaults,

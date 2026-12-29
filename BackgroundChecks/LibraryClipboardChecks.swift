@@ -125,6 +125,8 @@ enum LibraryClipboardChecks {
 			try verify(completions == before + 1 && store.selected == destination)
 			store.failure = nil
 			try verify(store.transfer(targets, operation: .trash))
+			try verify(messages.last == "Moved 2 items to Trash.")
+			messages.removeLast()
 			store.select(destination)
 			try verify(clipboard.paste(in: store, moving: true, focusedRow: nil, column: column))
 			try verify(store.selected == destination && store.directory == storage.root)

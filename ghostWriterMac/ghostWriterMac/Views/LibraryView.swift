@@ -23,6 +23,7 @@ struct LibraryView: View {
 	let store: DocumentStore
 	@State private var initializedFocus = false
 	@Environment(\.controlActiveState) private var state
+	@Environment(\.undoManager) private var undoManager
 
 	var body: some View {
 		NavigationSplitView {
@@ -53,9 +54,13 @@ struct LibraryView: View {
 		}
 		.navigationSplitViewStyle(.balanced)
 		.trackDocumentDrag(store.documentDrag)
+		.onChange(of: undoManager, initial: true) { _, manager in
+			if let manager { store.libraryUndoManager = manager }
+		}
 		.onChange(of: state, initial: true) { _, value in
 			guard value == .key else { return }
 			if let window = NSApp.keyWindow {
+				store.libraryUndoManager = undoManager ?? window.undoManager
 				// SwiftUI installs the toolbar as the window becomes key.
 				Task { @MainActor [weak window] in
 					await Task.yield()
@@ -68,6 +73,14 @@ struct LibraryView: View {
 			store.transferCompleted = {
 				if let sound = Self.transferSound { AudioServicesPlaySystemSound(sound) }
 			}
+			store.completedAnnouncement = { message in
+				guard let window = NSApp.keyWindow?.sheetParent ?? NSApp.keyWindow else { return }
+				// Finish the current selection update before posting to the Library window.
+				DispatchQueue.main.async { [weak window] in
+					guard let window, window.isKeyWindow else { return }
+					EditorAnnouncements.status(message, in: window)
+				}
+			}
 			store.announceMovement = { message in
 				var announcement = AttributedString(message)
 				announcement.accessibilitySpeechAnnouncementPriority = .high
@@ -75,6 +88,7 @@ struct LibraryView: View {
 			}
 		}
 		.onDisappear {
+			store.completedAnnouncement = nil
 			initializedFocus = false
 			store.documentDrag.cancel()
 		}

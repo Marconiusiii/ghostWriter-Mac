@@ -175,11 +175,12 @@ struct DocumentStorage {
 		return target
 	}
 
-	func discard(_ url: URL) throws -> URL {
-		let target = try destination(url.libraryTitle, in: trash, folder: url.hasDirectoryPath, unique: true, preserving: url)
-		let record = DeletedItemRecord(originalRelativePath: DocumentStorageKey.key(for: url, relativeTo: root))
+	func discard(_ url: URL, to exact: URL? = nil, original: URL? = nil) throws -> URL {
+		let target = try exact ?? destination(url.libraryTitle, in: trash, folder: url.hasDirectoryPath, unique: true, preserving: url)
+		guard target.deletingLastPathComponent() == trash else { throw LibraryError.invalidLocation }
+		let record = DeletedItemRecord(originalRelativePath: DocumentStorageKey.key(for: original ?? url, relativeTo: root))
 		let sidecar = DeletedItemRecord.file(for: target)
-		try JSONEncoder().encode(record).write(to: sidecar, options: .atomic)
+		try JSONEncoder().encode(record).write(to: sidecar, options: .withoutOverwriting)
 		do { try DocumentAssets.move(url, to: target) }
 		catch {
 			try? files.removeItem(at: sidecar)
@@ -188,12 +189,23 @@ struct DocumentStorage {
 		return target
 	}
 
-	func restore(_ url: URL, folders: [URL]) throws -> URL {
+	func originalLocation(of url: URL) -> URL? {
 		let sidecar = DeletedItemRecord.file(for: url)
 		let record = try? JSONDecoder().decode(DeletedItemRecord.self, from: Data(contentsOf: sidecar))
-		let original = record.map { root.appendingPathComponent($0.originalRelativePath, isDirectory: url.hasDirectoryPath) }
+		return record.map { root.appendingPathComponent($0.originalRelativePath, isDirectory: url.hasDirectoryPath) }
+	}
+
+	func restore(_ url: URL, folders: [URL], to exact: URL? = nil) throws -> URL {
+		let sidecar = DeletedItemRecord.file(for: url)
+		let original = originalLocation(of: url)
 		let parent = folders.first { $0.path == original?.deletingLastPathComponent().path } ?? root
-		let target = try relocate(url, to: parent, name: original?.libraryTitle ?? url.libraryTitle, unique: true)
+		let target: URL
+		if let exact {
+			try DocumentAssets.move(url, to: exact)
+			target = exact
+		} else {
+			target = try relocate(url, to: parent, name: original?.libraryTitle ?? url.libraryTitle, unique: true)
+		}
 		try? files.removeItem(at: sidecar)
 		return target
 	}

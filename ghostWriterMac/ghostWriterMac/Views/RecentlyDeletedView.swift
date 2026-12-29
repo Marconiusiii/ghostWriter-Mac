@@ -13,6 +13,7 @@ struct RecentlyDeletedView: View {
 					.contextMenu { TrashActions(store: store, url: url) }
 			}
 			.ghostList("Recently Deleted")
+			.background { LibraryKeyEquivalents(handle: store.handleLibraryUndo) }
 		}
 		.background(GhostPalette.panel)
 	}

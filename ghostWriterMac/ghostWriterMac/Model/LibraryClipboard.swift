@@ -16,7 +16,7 @@ import AppKit
 		guard !urls.isEmpty, urls.allSatisfy(store.containsItem), urls.allSatisfy(store.flush) else { return }
 		board.clearContents()
 		if board.writeObjects(urls.map { $0 as NSURL }) {
-			store.announceMovement(urls.count == 1 ? "Copied \(urls[0].lastPathComponent)." : "Copied \(urls.count) items.")
+			store.reportLibraryResult(urls.count == 1 ? "Copied \(urls[0].lastPathComponent)." : "Copied \(urls.count) items.")
 		} else {
 			store.failure = "Could not copy the selection. Select the items and copy again."
 		}
@@ -110,6 +110,15 @@ extension DocumentStore {
 		guard !working, !disconnected, !urls.isEmpty else { return false }
 		let sources = transferSources(urls)
 		var results = [URL]()
+		var undo: LibraryUndo
+		switch operation {
+		case .move(let folder): undo = LibraryUndo(action: .move, order: .init(folder, in: self))
+		case .duplicate: undo = LibraryUndo(action: .duplicate)
+		case .paste: undo = LibraryUndo(action: .paste)
+		case .trash: undo = LibraryUndo(action: .trash)
+		}
+		// A partial transfer still needs a way to reverse its completed items.
+		defer { registerLibraryUndo(undo) }
 		var completed = 0
 		do {
 			try validateTransfer(sources, operation: operation)
@@ -117,10 +126,13 @@ extension DocumentStore {
 			for source in sources {
 				switch operation {
 				case .trash:
-					try discardOnDisk(source)
+					let target = try discardOnDisk(source)
+					undo.steps.append(.init(target, to: source, trash: storage.trash))
 				case .move(let folder):
 					if source.deletingLastPathComponent().path == folder.path { continue }
-					results.append(try relocateOnDisk(source, parent: folder, name: source.libraryTitle))
+					let target = try relocateOnDisk(source, parent: folder, name: source.libraryTitle)
+					undo.steps.append(.init(target, to: source))
+					results.append(target)
 				case .duplicate, .paste:
 					let parent: URL
 					if case .paste(let folder) = operation { parent = folder }
@@ -136,6 +148,7 @@ extension DocumentStore {
 						try CoordinatedFileAccess.write(target) { try FileManager.default.copyItem(at: source, to: $0) }
 					}
 					if containsItem(source) { metadata.relocateTree(source, to: target, copying: true) }
+					undo.steps.append(.init(target))
 					results.append(target)
 				}
 				completed += 1
@@ -156,11 +169,15 @@ extension DocumentStore {
 			failure = "The files changed, but the Library could not refresh. Reopen the Library."
 			return false
 		}
+		let fromSheet = sheet != nil
 		if case .move = sheet { sheet = nil }
+		var message: String?
 		switch operation {
-		case .trash: return true
+		case .trash:
+			reportLibraryResult(completed == 1 ? "Moved to Trash." : "Moved \(completed) items to Trash.")
+			return true
 		case .duplicate:
-			announceMovement(completed == 1 ? "Duplicated \(sources[0].lastPathComponent)." : "Duplicated \(completed) items.")
+			message = completed == 1 ? "Duplicated \(sources[0].lastPathComponent)." : "Duplicated \(completed) items."
 		case .paste(let folder), .move(let folder):
 			if !keepFolderVisible { navigate(.folder(folder)) }
 			if case .move = operation {
@@ -172,20 +189,22 @@ extension DocumentStore {
 				}
 				if !announced {
 					if completed == 1 || !fromClipboard {
-						announceMovement(DocumentPlacement.folder(folder).message(root: root, library: storage.name))
+						message = DocumentPlacement.folder(folder).message(root: root, library: storage.name)
 					} else {
 						let name = folder == root ? storage.name : folder.lastPathComponent
-						announceMovement("Moved \(completed) items into \(name).")
+						message = "Moved \(completed) items into \(name)."
 					}
 				}
 			} else {
-				announceMovement(completed == 1 ? "Pasted item." : "Pasted \(completed) items.")
+				message = completed == 1 ? "Pasted item." : "Pasted \(completed) items."
 			}
 			transferCompleted()
-			if keepFolderVisible { return true }
 		}
-		if !search.isEmpty { search = "" }
-		setSelection(Set(results))
+		if !keepFolderVisible {
+			if !search.isEmpty { search = "" }
+			setSelection(Set(results))
+		}
+		if let message { reportLibraryResult(message, afterSheet: fromSheet) }
 		return true
 	}
 }

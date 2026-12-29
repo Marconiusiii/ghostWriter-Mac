@@ -163,6 +163,7 @@ struct DocumentListView: View {
 		.background {
 			LibraryKeyEquivalents { event in
 				guard focus == target, store.sheet == nil, !store.working, !store.disconnected else { return false }
+				if store.handleLibraryUndo(event) { return true }
 				let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
 				let key = event.charactersIgnoringModifiers?.lowercased()
 				if key == "o", flags == .command, let openSelection {
@@ -175,6 +176,10 @@ struct DocumentListView: View {
 					return true
 				}
 				guard !store.selection.isEmpty else { return false }
+				if flags == .command, event.specialKey == .delete {
+					if !event.isARepeat { store.transfer(store.orderedItems(store.selection), operation: .trash) }
+					return true
+				}
 				if flags == .command, key == "c" || key == "d" {
 					guard !event.isARepeat else { return true }
 					let items = store.orderedItems(store.selection)
@@ -323,7 +328,7 @@ private struct LibraryRows: View {
 
 // SwiftUI's list key presses run after menu equivalents. Participate in
 // AppKit's key-equivalent pass without adding a control or taking focus.
-private struct LibraryKeyEquivalents: NSViewRepresentable {
+struct LibraryKeyEquivalents: NSViewRepresentable {
 	let handle: (NSEvent) -> Bool
 
 	final class KeyView: NSView {
