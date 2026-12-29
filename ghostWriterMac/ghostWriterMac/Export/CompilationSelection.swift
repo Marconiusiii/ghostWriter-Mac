@@ -55,15 +55,24 @@ extension CompilationSelection {
 		}
 	}
 
+	@MainActor func placement(for source: URL, step: DocumentStep) -> DocumentPlacement? {
+		if let index = items.firstIndex(where: { $0.id == source }) {
+			return placement(at: index, for: step)
+		}
+		return childIndex(containing: source).flatMap { items[$0].children?.placement(for: source, step: step) }
+	}
+
+	private func childIndex(containing source: URL) -> Int? {
+		let path = source.pathComponents
+		return items.firstIndex { $0.children != nil && path.starts(with: $0.id.pathComponents) }
+	}
+
 	@MainActor mutating func move(_ source: URL, step: DocumentStep) -> DocumentPlacement? {
 		if let index = items.firstIndex(where: { $0.id == source }) {
 			guard let target = placement(at: index, for: step), move(source, to: target) else { return nil }
 			return target
 		}
-		let path = source.pathComponents
-		guard let parent = items.firstIndex(where: { $0.children != nil && path.starts(with: $0.id.pathComponents) }) else {
-			return nil
-		}
+		guard let parent = childIndex(containing: source) else { return nil }
 		return items[parent].children?.move(source, step: step)
 	}
 

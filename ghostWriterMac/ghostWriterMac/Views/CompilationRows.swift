@@ -10,10 +10,13 @@ struct CompilationRows: View {
 	var body: some View {
 		ForEach($selection.items) { (item: Binding<CompilationItem>) in
 			row(item)
-
 		}
-		.onMove { offsets, destination in
-			guard editing else { return }
+		.onMove(perform: moveAction)
+	}
+
+	private var moveAction: ((IndexSet, Int) -> Void)? {
+		guard editing, selection.items.count > 1 else { return nil }
+		return { offsets, destination in
 			move(from: offsets, to: destination)
 		}
 	}
@@ -27,20 +30,22 @@ struct CompilationRows: View {
 			} label: {
 				label(item)
 			}
+			.tag(url)
 		} else {
-			label(item)
+			label(item).tag(url)
 		}
 	}
 
 	@ViewBuilder private func label(_ item: Binding<CompilationItem>) -> some View {
 		let url = item.wrappedValue.id
 		if editing {
-			Label(url.libraryTitle, systemImage: url.hasDirectoryPath ? "folder" : "doc")
+			let included = parentIncluded && item.wrappedValue.isIncluded
+			let kind = url.hasDirectoryPath ? String(localized: "Folder") : String(localized: "Document")
+			let status = included ? String(localized: "Included") : String(localized: "Excluded")
+			Label("\(url.libraryTitle), \(kind), \(status)", systemImage: url.hasDirectoryPath ? "folder" : "doc")
 				.ghostRow()
-				.tag(url)
 				.contextMenu { actions(for: url) }
 				.accessibilityActions { actions(for: url) }
-				.moveDisabled(selection.items.count < 2)
 		} else {
 			Toggle(isOn: item.isIncluded) {
 				if url.hasDirectoryPath {
@@ -52,7 +57,6 @@ struct CompilationRows: View {
 			.toggleStyle(.checkbox)
 			.ghostControl()
 			.ghostRow()
-			.moveDisabled(true)
 			.disabled(!parentIncluded)
 		}
 	}

@@ -141,7 +141,8 @@ struct DocumentListView: View {
 		)
 		let title: LocalizedStringKey = column.map { "\($0 == store.root ? store.storage.name : $0.libraryTitle)" } ?? "Documents"
 		let target = column.map(LibraryFocus.column) ?? .documents
-		let targets = store.openTargets(focusedRow: voiceOver ? voiceOverRow : nil)
+		let focusedRow = voiceOver ? voiceOverRow : nil
+		let targets = store.openTargets(focusedRow: focusedRow)
 		let openSelection: (() -> Void)? = targets.isEmpty ? nil : { open(targets, column: column) }
 		func paste(moving: Bool) {
 			store.clipboard.paste(in: store, moving: moving, focusedRow: voiceOver ? voiceOverRow : nil, column: column)
@@ -200,6 +201,7 @@ struct DocumentListView: View {
 		}
 		.focusedValue(\.libraryBrowser, store)
 		.focusedValue(\.libraryOpen, openSelection)
+		.focusedValue(\.libraryExportFocus, focusedRow.map(LibraryExportFocus.row))
 		.focusedValue(\.libraryMoveHere, { paste(moving: true) })
 		.onCommand(#selector(NSText.copy(_:)), perform: store.selection.isEmpty ? nil : {
 			store.clipboard.copy(store.orderedItems(store.selection), from: store)

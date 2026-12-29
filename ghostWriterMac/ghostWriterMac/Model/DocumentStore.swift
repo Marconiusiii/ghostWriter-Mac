@@ -3,6 +3,11 @@ import Observation
 
 enum LibraryPresentation: String { case list, columns }
 
+enum LibraryExportFocus: Equatable {
+	case sidebar(Location?)
+	case row(URL)
+}
+
 enum LibrarySheet: Identifiable {
 	case document(URL), folder(URL), rename(URL), move([URL]), export(URL), wordCount(URL), language(URL), folderCount(URL)
 	case compilation(CompilationSelection)
@@ -182,6 +187,27 @@ enum LibrarySheet: Identifiable {
 		} else if containsItem(url) {
 			metadata.setLanguage(tag, for: url)
 		}
+	}
+
+	func exportTarget(focus: LibraryExportFocus?) -> URL? {
+		guard sheet == nil, !working, !disconnected else { return nil }
+		if case .sidebar(let location) = focus {
+			guard case .folder(let folder) = location else { return nil }
+			return folder
+		}
+		guard location != .deleted, selection.count <= 1 else { return nil }
+		if case .row(let row) = focus, let target = openTargets(focusedRow: row).first {
+			return target
+		}
+		if let selected { return matches(selected) ? selected : nil }
+		if case .folder(let folder) = location { return folder }
+		return nil
+	}
+
+	func presentExport(focus: LibraryExportFocus?) {
+		guard let target = exportTarget(focus: focus) else { return }
+		if target.hasDirectoryPath { presentCompilation(in: target) }
+		else { sheet = .export(target) }
 	}
 
 	func presentCompilation(in folder: URL) {

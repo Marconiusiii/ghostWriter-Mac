@@ -43,6 +43,7 @@ struct CompilationExportView: View {
 							editing.toggle()
 						}
 						.ghostSecondary()
+						.keyboardShortcut(editing ? .cancelAction : nil)
 					}
 				}
 				List(selection: $selected) {
@@ -61,20 +62,35 @@ struct CompilationExportView: View {
 					case [.command, .control, .shift]: step = up ? .top : .bottom
 					default: return .ignored
 					}
-					if let target = selection.move(selected, step: step) { announce(target) }
+					move(selected, step: step)
 					return .handled
+				}
+				if editing {
+					HStack(spacing: GhostSpace.small) {
+						ForEach([DocumentStep.top, .up, .down, .bottom], id: \.self) { step in
+							Button(step.rawValue) {
+								if let selected { move(selected, step: step) }
+							}
+							.ghostSecondary()
+							.disabled(selected.flatMap { selection.placement(for: $0, step: step) } == nil)
+						}
+					}
 				}
 			}
 
 			HStack {
 				Spacer()
 				Button("Cancel") { dismiss() }
-					.keyboardShortcut(.cancelAction)
+					.keyboardShortcut(editing ? nil : .cancelAction)
 					.ghostSecondary()
 			}
 		}
 		.ghostSheet("Export Compilation")
 		.frame(width: GhostSize.compilationWidth)
+	}
+
+	private func move(_ url: URL, step: DocumentStep) {
+		if let target = selection.move(url, step: step) { announce(target) }
 	}
 
 	private func announce(_ placement: DocumentPlacement) {

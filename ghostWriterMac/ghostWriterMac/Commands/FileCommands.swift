@@ -4,7 +4,16 @@ private struct LibraryKey: FocusedValueKey {
 	typealias Value = DocumentStore
 }
 
+private struct LibraryExportKey: FocusedValueKey {
+	typealias Value = LibraryExportFocus
+}
+
 extension FocusedValues {
+	var libraryExportFocus: LibraryExportFocus? {
+		get { self[LibraryExportKey.self] }
+		set { self[LibraryExportKey.self] = newValue }
+	}
+
 	var library: DocumentStore? {
 		get { self[LibraryKey.self] }
 		set { self[LibraryKey.self] = newValue }
@@ -35,6 +44,7 @@ struct FileCommands: DocumentCommands {
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.libraryBrowser) private var browser
+	@FocusedValue(\.libraryExportFocus) private var exportFocus
 	@FocusedValue(\.libraryOpen) private var openLibraryItems
 
 	var body: some Commands {
@@ -138,14 +148,12 @@ struct FileCommands: DocumentCommands {
 				}
 			}
 			Divider()
-			Button("Export...") {
+			let target = store?.exportTarget(focus: exportFocus)
+			Button(target?.hasDirectoryPath == true ? "Export Compilation…" : "Export…") {
 				if let active { active.present(.export, inRender: editors.renderActive) }
-				else if let store, let url = store.selectedDocument { store.sheet = .export(url) }
+				else { store?.presentExport(focus: exportFocus) }
 			}
-			.keyboardShortcut("e").disabled(active == nil && store?.selectedDocument == nil)
-			if let store, case .folder(let folder) = store.location {
-				ExportCompilationButton(store: store, folder: folder)
-			}
+			.keyboardShortcut("e").disabled(active == nil && target == nil)
 		}
 	}
 }

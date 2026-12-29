@@ -51,6 +51,15 @@ enum CompilationSelectionChecks {
 		guard case .compilation(var sheet) = store.sheet else { throw CheckFailure() }
 		try verify(sheet == original && sheet.hasReorderableContents)
 		try verify(sheet.items.last?.children?.hasReorderableContents == false)
+		try verify(sheet.placement(for: two, step: .up) == nil)
+		try verify(sheet.placement(for: two, step: .down) == .below(nested))
+		try verify(sheet.placement(for: ten, step: .bottom) == nil)
+		try verify(sheet.placement(for: outside, step: .top) == nil)
+		try verify(sheet.move(notes, step: .top) == .top)
+		try verify(sheet.items[1].children?.items[1].children?.items.first?.isIncluded == false)
+		try verify(sheet.includedDocuments == original.includedDocuments)
+		try verify(sheet.move(notes, step: .bottom) == .bottom)
+		try verify(sheet == original)
 		sheet.items[1].isIncluded = true
 		try verify(sheet.move(two, step: .up) == nil)
 		try verify(sheet.move(two, step: .down) == .below(nested))
@@ -113,6 +122,36 @@ enum CompilationSelectionChecks {
 		try verify(reopened.metadata.sort(for: book) == saved)
 		try verify(!reopened.metadata.details(for: book).included)
 		try verify(!reopened.metadata.details(for: notes).included)
+		for mode in [LibraryPresentation.list, .columns] {
+			store.navigate(.folder(book))
+			store.search = ""
+			await store.waitForSearch()
+			store.setPresentation(mode)
+			store.select(nil)
+			try verify(store.exportTarget(focus: nil) == book)
+			store.select(introduction)
+			try verify(store.exportTarget(focus: nil) == introduction)
+			try verify(store.exportTarget(focus: .sidebar(.folder(book))) == book)
+			try verify(store.exportTarget(focus: .sidebar(.folder(storage.root))) == storage.root)
+			try verify(store.exportTarget(focus: .sidebar(.all)) == nil)
+			try verify(store.exportTarget(focus: .row(section)) == section)
+			try verify(store.exportTarget(focus: .row(discarded)) == introduction)
+			store.presentExport(focus: nil)
+			guard case .export(let document) = store.sheet, document == introduction else { throw CheckFailure() }
+			try verify(store.exportTarget(focus: nil) == nil)
+			store.sheet = nil
+			store.sheetDismissed()
+			store.select(section)
+			store.presentExport(focus: nil)
+			guard case .compilation(let result) = store.sheet, result == chapters else { throw CheckFailure() }
+			store.sheet = nil
+			store.sheetDismissed()
+			store.setSelection([section, introduction])
+			try verify(store.exportTarget(focus: nil) == nil)
+			try verify(store.exportTarget(focus: .row(section)) == nil)
+			store.navigate(.deleted)
+			try verify(store.exportTarget(focus: nil) == nil)
+		}
 		print("Compilation scope, mixed ordering, nested exclusions, temporary moves and Library isolation passed")
 	}
 }

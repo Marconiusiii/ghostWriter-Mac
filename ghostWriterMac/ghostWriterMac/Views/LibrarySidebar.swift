@@ -7,6 +7,7 @@ struct LibrarySidebar: View {
 	@Environment(\.controlActiveState) private var state
 	@State private var sidebarHeight: CGFloat = 0
 	@State private var overlap: CGFloat = 0
+	@AccessibilityFocusState(for: .voiceOver) private var focusedFolder: URL?
 
 	// A full-height sidebar can account for the title but miss the
 	// expanded toolbar. Only add the portion still under the toolbar.
@@ -31,6 +32,7 @@ struct LibrarySidebar: View {
 			}
 			Label(store.storage.name, systemImage: store.storage.cloud ? "icloud" : "internaldrive")
 				.ghostRow().tag(Location.folder(store.root))
+				.accessibilityFocused($focusedFolder, equals: store.root)
 				.folderDestination(store: store, url: store.root, name: store.storage.name)
 				.accessibilityActions {
 					FolderCountButton(store: store, folder: store.root)
@@ -45,13 +47,14 @@ struct LibrarySidebar: View {
 					ExportCompilationButton(store: store, folder: store.root)
 				}
 			if items.contains(.folders) {
-				SidebarFolders(store: store, folders: store.folders)
+				SidebarFolders(store: store, folders: store.folders, focusedFolder: $focusedFolder)
 			}
 			Label("Deleted", systemImage: "trash")
 				.ghostRow().tag(Location.deleted)
 				.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag))
 		}
 		.listStyle(.sidebar)
+		.focusedValue(\.libraryExportFocus, .sidebar(focusedFolder.map(Location.folder) ?? store.sidebarLocation(showing: items)))
 		.ghostList("Sidebar")
 		.safeAreaPadding(.top, overlap)
 		.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
@@ -66,6 +69,7 @@ struct LibrarySidebar: View {
 private struct SidebarFolders: View {
 	let store: DocumentStore
 	let folders: [LibraryFolder]
+	let focusedFolder: AccessibilityFocusState<URL?>.Binding
 
 	var body: some View {
 		ForEach(folders) { folder in
@@ -77,13 +81,15 @@ private struct SidebarFolders: View {
 						else { store.sidebarExpansion.remove(folder.id) }
 					}
 				)) {
-					SidebarFolders(store: store, folders: children)
+					SidebarFolders(store: store, folders: children, focusedFolder: focusedFolder)
 				} label: {
 					LibraryFolderRow(store: store, url: folder.id)
+						.accessibilityFocused(focusedFolder, equals: folder.id)
 				}
 				.tag(Location.folder(folder.id))
 			} else {
 				LibraryFolderRow(store: store, url: folder.id)
+					.accessibilityFocused(focusedFolder, equals: folder.id)
 					.tag(Location.folder(folder.id))
 			}
 		}
