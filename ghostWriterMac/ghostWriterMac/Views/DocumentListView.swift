@@ -17,7 +17,7 @@ struct DocumentListView: View {
 		VStack(alignment: .leading, spacing: 0) {
 			VStack(alignment: .leading, spacing: GhostSpace.row) {
 				HStack {
-					Text("Documents").ghostHeading()
+					store.locationTitle.ghostHeading()
 					Spacer()
 					sortMenu
 				}
@@ -164,6 +164,14 @@ struct DocumentListView: View {
 }
 
 extension DocumentStore {
+	var locationTitle: Text {
+		switch location {
+		case .all: Text("All Documents")
+		case .folder(let url): Text(verbatim: url == root ? storage.name : url.libraryTitle)
+		case .deleted: Text("Recently Deleted")
+		}
+	}
+
 	func folderName(_ url: URL) -> String {
 		url.path == root.path ? storage.name : DocumentStorageKey.key(for: url, relativeTo: root)
 	}

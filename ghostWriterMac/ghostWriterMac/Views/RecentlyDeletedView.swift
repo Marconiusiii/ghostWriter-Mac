@@ -4,12 +4,17 @@ struct RecentlyDeletedView: View {
 	@Bindable var store: DocumentStore
 
 	var body: some View {
-		List(store.deleted, id: \.self, selection: $store.trashSelection) { url in
-			Label(url.libraryTitle, systemImage: url.hasDirectoryPath ? "folder" : "doc.text")
-				.ghostRow()
-				.contextMenu { TrashActions(store: store, url: url) }
+		VStack(alignment: .leading, spacing: 0) {
+			store.locationTitle.ghostHeading()
+				.padding(GhostSpace.row)
+			List(store.deleted, id: \.self, selection: $store.trashSelection) { url in
+				Label(url.libraryTitle, systemImage: url.hasDirectoryPath ? "folder" : "doc.text")
+					.ghostRow()
+					.contextMenu { TrashActions(store: store, url: url) }
+			}
+			.ghostList("Recently Deleted")
 		}
-		.ghostList("Recently Deleted")
+		.background(GhostPalette.panel)
 	}
 }
 

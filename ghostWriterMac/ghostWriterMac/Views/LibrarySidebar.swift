@@ -83,7 +83,6 @@ private struct LibraryFolderRow: View {
 		Label(url.libraryTitle, systemImage: "folder")
 			.ghostRow()
 			.folderDestination(store: store, url: url, name: url.lastPathComponent)
-			.accessibilityValue(Text(details.included ? "Included in Compilations" : "Excluded from Compilations"))
 			.accessibilityActions { ExportCompilationButton(store: store, folder: url) }
 			.accessibilityAction(named: Text(details.compilationAction)) {
 				store.metadata.toggleInclusion(url)
