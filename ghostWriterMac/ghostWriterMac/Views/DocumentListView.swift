@@ -141,6 +141,8 @@ struct DocumentListView: View {
 		)
 		let title: LocalizedStringKey = column.map { "\($0 == store.root ? store.storage.name : $0.libraryTitle)" } ?? "Documents"
 		let target = column.map(LibraryFocus.column) ?? .documents
+		let targets = store.openTargets(focusedRow: voiceOver ? voiceOverRow : nil)
+		let openSelection: (() -> Void)? = targets.isEmpty ? nil : { open(targets, column: column) }
 		func paste(moving: Bool) {
 			store.clipboard.paste(in: store, moving: moving, focusedRow: voiceOver ? voiceOverRow : nil, column: column)
 		}
@@ -163,6 +165,10 @@ struct DocumentListView: View {
 				guard focus == target, store.sheet == nil, !store.working, !store.disconnected else { return false }
 				let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
 				let key = event.charactersIgnoringModifiers?.lowercased()
+				if key == "o", flags == .command, let openSelection {
+					if !event.isARepeat { openSelection() }
+					return true
+				}
 				if key == "v", flags == .command || flags == [.command, .option] {
 					guard store.clipboard.hasFiles else { return false }
 					if !event.isARepeat { paste(moving: flags.contains(.option)) }
@@ -188,6 +194,7 @@ struct DocumentListView: View {
 			}
 		}
 		.focusedValue(\.libraryBrowser, store)
+		.focusedValue(\.libraryOpen, openSelection)
 		.focusedValue(\.libraryMoveHere, { paste(moving: true) })
 		.onCommand(#selector(NSText.copy(_:)), perform: store.selection.isEmpty ? nil : {
 			store.clipboard.copy(store.orderedItems(store.selection), from: store)
@@ -221,14 +228,16 @@ struct DocumentListView: View {
 				if column != nil { focus = .column(store.directory) }
 				return .handled
 			}
+			if press.phase == .down, modifiers == .command, press.key == .downArrow, let openSelection {
+				openSelection()
+				return .handled
+			}
 			guard let url = store.selection.first else { return .ignored }
 			if modifiers == [.command, .control], store.canReorder(url), store.documentDrag.source == nil {
 				store.moveSelection(store.orderedItems(store.selection), step: press.key == .upArrow ? .up : .down)
 				return .handled
 			}
-			guard press.phase == .down, modifiers == .command, press.key == .downArrow else { return .ignored }
-			open(store.selection, column: column)
-			return .handled
+			return .ignored
 		}
 		.listStyle(.inset)
 		.ghostList(title)

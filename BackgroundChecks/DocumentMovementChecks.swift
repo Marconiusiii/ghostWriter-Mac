@@ -18,6 +18,26 @@ enum DocumentMovementChecks {
 		store.announceMovement = { messages.append($0) }
 		store.navigate(.folder(storage.root))
 		store.sort.field = .manual
+		var opened: [URL] = []
+		store.presentEditor = { session, _ in
+			if let url = session.libraryURL { opened.append(url) }
+		}
+		func openSelection(_ row: URL?) {
+			store.openItems(store.orderedItems(store.openTargets(focusedRow: row)))
+		}
+		store.select(nil)
+		try verify(store.openTargets(focusedRow: nil).isEmpty)
+		openSelection(second)
+		store.setSelection([first, third])
+		openSelection(second)
+		try verify(opened == [second, second] && store.sessions.count == 1)
+		openSelection(first)
+		try verify(opened == [second, second, first, third] && store.sessions.count == 3)
+		store.sheet = .rename(first)
+		try verify(store.openTargets(focusedRow: second).isEmpty)
+		store.sheet = nil
+		store.presentEditor = nil
+		for session in store.sessions { store.finish(session) }
 		store.select(last)
 		let drag = store.documentDrag
 		try checkHeldNavigation(store, files: files)

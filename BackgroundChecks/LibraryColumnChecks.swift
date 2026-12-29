@@ -15,7 +15,11 @@ enum LibraryColumnChecks {
 		try verify(store.presentation == .list)
 		store.navigate(.folder(storage.root))
 		store.setPresentation(.columns)
+		try verify(store.openTargets(focusedRow: nil).isEmpty)
 		store.select(book)
+		try verify(store.openTargets(focusedRow: nil) == [book])
+		try verify(store.openTargets(focusedRow: chapter) == [chapter])
+		try verify(store.openTargets(focusedRow: drafts[0]) == [book])
 		try verify(store.displayedColumns == [storage.root, book])
 		try verify(store.columnSelection(in: book).isEmpty)
 		try verify(store.enterSelectedColumn() && store.selected == chapter)
@@ -28,7 +32,10 @@ enum LibraryColumnChecks {
 		try verify(!store.enterSelectedColumn() && store.displayedColumns.last == chapter)
 		store.navigate(.folder(storage.root))
 		store.setPresentation(.list)
+		store.select(nil)
+		try verify(store.openTargets(focusedRow: drafts[0]).isEmpty)
 		store.listExpansion = [book, chapter]
+		try verify(store.openTargets(focusedRow: drafts[0]) == [drafts[0]])
 		store.setSelection(Set(drafts.prefix(2)))
 		store.setPresentation(.columns)
 		try verify(store.columnPath == [storage.root, book, chapter])
@@ -36,6 +43,10 @@ enum LibraryColumnChecks {
 		try verify(store.displayedColumns == [storage.root, book, chapter])
 		try verify(store.columnSelection(in: book) == [chapter])
 		try verify(store.columnSelection(in: chapter) == store.selection)
+		try verify(store.openTargets(focusedRow: drafts[0]) == Set(drafts.prefix(2)))
+		try verify(store.openTargets(focusedRow: drafts[2]) == [drafts[2]])
+		try verify(store.openTargets(focusedRow: archive) == [archive])
+		try verify(store.openTargets(focusedRow: book) == [book])
 		try verify(store.count(showing: store.visible.count).total == 4)
 		store.sort.field = .manual
 		store.moveSelection(Array(drafts.prefix(2)), step: .bottom)
@@ -44,7 +55,7 @@ enum LibraryColumnChecks {
 		try verify(store.selection == Set(drafts.prefix(2)) && store.directory == chapter)
 		store.setPresentation(.columns)
 		try verify(store.openParent() && store.selected == chapter && store.directory == book)
-		store.activateItem(chapter)
+		store.openItems(store.orderedItems(store.openTargets(focusedRow: nil)))
 		try verify(store.selection.isEmpty && store.directory == chapter)
 		let drag = store.documentDrag
 		let rows = store.visible

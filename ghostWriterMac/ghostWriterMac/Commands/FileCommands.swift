@@ -35,6 +35,7 @@ struct FileCommands: DocumentCommands {
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.libraryBrowser) private var browser
+	@FocusedValue(\.libraryOpen) private var openLibraryItems
 
 	var body: some Commands {
 		CommandGroup(replacing: .newItem) {
@@ -53,8 +54,15 @@ struct FileCommands: DocumentCommands {
 				if let store { store.sheet = .folder(store.directory) }
 			}
 			.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(store == nil)
-			Button("Open...") { editors.openPanel() }
-				.keyboardShortcut("o")
+			if let openLibraryItems {
+				Button("Open", action: openLibraryItems)
+					.keyboardShortcut("o")
+				Button("Open File…") { editors.openPanel() }
+					.keyboardShortcut("o", modifiers: [.command, .option])
+			} else {
+				Button("Open File…") { editors.openPanel() }
+					.keyboardShortcut("o")
+			}
 			Button("Import...") {
 				editors.importDocuments { openWindow(id: "library") }
 			}

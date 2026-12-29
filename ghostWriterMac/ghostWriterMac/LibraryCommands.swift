@@ -42,11 +42,20 @@ struct DocumentMetadataActions: View {
 	}
 }
 
+private struct LibraryOpenKey: FocusedValueKey {
+	typealias Value = () -> Void
+}
+
 private struct LibraryBrowserKey: FocusedValueKey {
 	typealias Value = DocumentStore
 }
 
 extension FocusedValues {
+	var libraryOpen: (() -> Void)? {
+		get { self[LibraryOpenKey.self] }
+		set { self[LibraryOpenKey.self] = newValue }
+	}
+
 	var libraryBrowser: DocumentStore? {
 		get { self[LibraryBrowserKey.self] }
 		set { self[LibraryBrowserKey.self] = newValue }

@@ -497,6 +497,20 @@ enum LibrarySheet: Identifiable {
 		selection.contains(url) ? orderedItems(selection) : [url]
 	}
 
+	// VoiceOver can focus a different row without changing the selection.
+	// Ignore rows that have disappeared after navigation, disclosure or filtering.
+	func openTargets(focusedRow: URL?) -> Set<URL> {
+		guard sheet == nil, !working, !disconnected, location != .deleted else { return [] }
+		if let row = focusedRow, containsItem(row) {
+			let parent = row.deletingLastPathComponent()
+			let displayed = showsColumns && parent != directory
+				? displayedColumns.contains(parent) : matches(row)
+			if displayed && (row.hasDirectoryPath || !selection.contains(row)) { return [row] }
+		}
+		if let selected { return matches(selected) ? [selected] : [] }
+		return selection.filter { !$0.hasDirectoryPath && matches($0) }
+	}
+
 	func openItems(_ urls: [URL]) {
 		if urls.count == 1, let url = urls.first { activateItem(url) }
 		else { for url in urls where !url.hasDirectoryPath { open(url) } }
