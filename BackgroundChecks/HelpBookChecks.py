@@ -48,7 +48,7 @@ class Page(HTMLParser):
 			require(name not in self.meta, f"Repeated {name} in {self.path}")
 			self.meta[name] = attrs["content"]
 		if tag == "a" and "name" in attrs:
-			require(attrs["name"] == attrs.get("id"), f"Mismatched anchor in {self.path}")
+			require(attrs["name"] == attrs.get("id", attrs["name"]), f"Mismatched anchor in {self.path}")
 			self.anchors.append(attrs["name"])
 		if re.fullmatch("h[1-6]", tag):
 			level = int(tag[1])
@@ -134,7 +134,13 @@ def check(app=None):
 	XML.parse(home.path)
 	require(home.title == TITLE and home.meta.get("appletitle") == IDENTIFIER, "Incorrect Help home page")
 	require([p for p in pages.values() if "appletitle" in p.meta] == [home], "Multiple AppleTitle pages")
-	require("getting-started.html" in home.links and "index.html" in pages["getting-started.html"].links, "Missing navigation between topics")
+	for topic in ("getting-started.html", "writing-and-editing.html"):
+		require(topic in pages and topic in home.links and home.path.name in pages[topic].links,
+			f"Missing navigation between the Help home page and {topic}")
+	writing = pages["writing-and-editing.html"]
+	require(writing.path.name in pages["getting-started.html"].links, "Missing link to Writing and Editing")
+	for anchor in writing.anchors[1:]:
+		require(f"{writing.path.name}#{anchor}" in home.links, f"Missing Help home link to {anchor}")
 	for page in pages.values():
 		for link in page.links:
 			name, _, anchor = link.partition("#")
