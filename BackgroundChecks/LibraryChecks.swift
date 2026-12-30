@@ -136,6 +136,8 @@ import Foundation
 		try await CompilationResourceChecks.run(root: root.appendingPathComponent(".assets", isDirectory: true))
 		try await CompilationTextExportChecks.run(root: root.appendingPathComponent(".text-export", isDirectory: true))
 		try await CompilationHTMLExportChecks.run(root: root.appendingPathComponent(".html-export", isDirectory: true))
+		try await CompilationWordExportChecks.run(root: root.appendingPathComponent(".word-export", isDirectory: true))
+		try await CompilationPDFExportChecks.run(root: root.appendingPathComponent(".pdf-export", isDirectory: true))
 		try await DocumentLanguageChecks.run(root: root.appendingPathComponent(".languages", isDirectory: true))
 		try await FolderCountChecks.run(root: root.appendingPathComponent(".statistics", isDirectory: true))
 		try await SupportStoreChecks.run(defaults: defaults)

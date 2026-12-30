@@ -30,6 +30,7 @@ nonisolated enum WordprocessingMLWriter {
 		var followingParagraphIndent: Double?
 		var bookmarksHeadings = false
 		var headingNumber = 0
+		var chapterNumber = 0
 		var noteNumbers: [String: Int] = [:]
 		var noteOrder: [String] = []
 		var noteTotals: [String: Int] = [:]
@@ -107,7 +108,10 @@ nonisolated enum WordprocessingMLWriter {
 		countReferences(document.blocks)
 		let contents = theme?.tableOfContents.map { WordContents(document: document, options: $0, recognizesSubtitle: theme?.title != nil && theme?.subtitle != nil) }
 		let hasContents = contents?.entries.isEmpty == false
-		context.bookmarksHeadings = hasContents
+		context.bookmarksHeadings = hasContents || document.blocks.contains {
+			if case .paragraph(let p) = $0 { return p.startsSourceDocument }
+			return false
+		}
 		var precedingHeading: Int?
 		var body = try document.blocks.enumerated().map { index, block in
 			context.followingParagraphIndent = nil
@@ -298,10 +302,14 @@ nonisolated enum WordprocessingMLWriter {
 		}
 		if paragraph.isThematicSeparator { properties += "<w:jc w:val=\"center\"/>" }
 		let pPr = properties.isEmpty ? "" : "<w:pPr>\(properties)</w:pPr>"
-		let runs = try paragraph.runs.map {
+		var runs = try paragraph.runs.map {
 			try Task.checkCancellation()
 			return runXML($0, context: &context)
 		}.joined()
+		if paragraph.startsSourceDocument {
+			context.chapterNumber += 1
+			runs = context.bookmarked(runs, name: "GWDocument\(context.chapterNumber)")
+		}
 		var start = ""
 		var end = ""
 		if context.bookmarksHeadings, paragraph.headingLevel != nil {
@@ -372,6 +380,9 @@ nonisolated enum WordprocessingMLWriter {
 			return "\(breakXML)<w:t xml:space=\"preserve\">\(xmlText(piece))</w:t>"
 		}.joined()
 		let runXML = "<w:r>\(rPr)\(content)</w:r>"
+		if let bookmark = run.bookmark {
+			return "<w:hyperlink w:anchor=\"\(xmlAttribute(bookmark))\" w:history=\"1\">\(runXML)</w:hyperlink>"
+		}
 		guard let rawTarget = run.hyperlink, let target = MarkdownRenderer.safeLinkDestination(rawTarget) else { return runXML }
 		let id = context.hyperlinkID(for: target)
 		return "<w:hyperlink r:id=\"\(id)\" w:history=\"1\">\(runXML)</w:hyperlink>"

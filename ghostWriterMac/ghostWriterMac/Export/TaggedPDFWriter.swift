@@ -26,7 +26,8 @@ nonisolated enum TaggedPDFWriter {
 		document: ExportDocument,
 		resources: ProjectExportResources,
 		documentLanguage: String,
-		includesTableOfContents: Bool
+		includesTableOfContents: Bool,
+		startsDocumentsOnNewPages: Bool = true
 	) throws -> Data {
 		var pages: [String: Int] = [:]
 		// The table of contents changes pagination. Re-render until every printed page
@@ -34,7 +35,7 @@ nonisolated enum TaggedPDFWriter {
 		for _ in 0..<12 {
 			try Task.checkCancellation()
 			let result = try render(title: title, document: document, resources: resources,
-									documentLanguage: documentLanguage,
+									documentLanguage: documentLanguage, startsDocumentsOnNewPages: startsDocumentsOnNewPages,
 									contentsPages: includesTableOfContents ? pages : nil)
 			if let data = result.data { return data }
 			pages = result.pages
@@ -43,7 +44,7 @@ nonisolated enum TaggedPDFWriter {
 	}
 
 	private static func render(title: String, document: ExportDocument, resources: ProjectExportResources,
-								documentLanguage: String,
+								documentLanguage: String, startsDocumentsOnNewPages: Bool,
 								contentsPages: [String: Int]?) throws -> (data: Data?, pages: [String: Int]) {
 		// Only XML 1.0 characters can be shared by the Info and XMP titles.
 		let titleScalars = title.unicodeScalars.filter { scalar in
@@ -110,16 +111,32 @@ nonisolated enum TaggedPDFWriter {
 		// when the structure tree is finalized.
 		let opening = ExportTableOfContents.openingTitleBlockCount(document.blocks)
 		let headings = contentsPages == nil ? [] : Array(document.headings().dropFirst(opening > 0 ? 1 : 0))
-		func contents(_ state: inout RenderState) {
-			guard let contentsPages, !headings.isEmpty else { return }
-			drawHeading(level: 2, content: [.text(String(localized: "Table of Contents"))], state: &state, registersDestination: false)
-			draw([ExportTableOfContents.list(headings, pages: contentsPages)], state: &state)
-			newPage(&state)
+		func firstChapter(_ blocks: ArraySlice<ExportBlock>, state: inout RenderState) {
+			draw(Array(blocks.prefix(opening)), state: &state)
+			if let contentsPages, !headings.isEmpty {
+				drawHeading(level: 2, content: [.text(String(localized: "Table of Contents"))], state: &state, registersDestination: false)
+				draw([ExportTableOfContents.list(headings, pages: contentsPages)], state: &state)
+				if blocks.count > opening { newPage(&state) }
+			}
+			draw(Array(blocks.dropFirst(opening)), state: &state)
 		}
 		tagged(.document, state: &state) { state in
-			draw(Array(document.blocks.prefix(opening)), state: &state)
-			contents(&state)
-			draw(Array(document.blocks.dropFirst(opening)), state: &state)
+			if document.compilationSections.isEmpty {
+				firstChapter(document.blocks[...], state: &state)
+			}
+			for (index, section) in document.compilationSections.enumerated() {
+				if Task.isCancelled { break }
+				if index > 0 {
+					if startsDocumentsOnNewPages { newPage(&state) }
+					else { state.cursor -= 12 }
+				}
+				state.pendingChapter = "document-\(index + 1)"
+				tagged(.section, state: &state) { state in
+					let blocks = document.blocks[section.start..<section.end]
+					if index == 0 { firstChapter(blocks, state: &state) }
+					else { draw(Array(blocks), state: &state) }
+				}
+			}
 		}
 
 		if state.pageIsOpen {
@@ -144,7 +161,8 @@ nonisolated enum TaggedPDFWriter {
 			headingDestinations: state.headingDestinations,
 			orderedLists: state.orderedLists,
 			noteIDs: state.noteIDs,
-			continuedDepths: state.continuedDepths
+			continuedDepths: state.continuedDepths,
+			sectionLanguages: document.compilationSections.map(\.language)
 		)
 
 		return (completedStructure, state.headingPages)
@@ -184,6 +202,7 @@ nonisolated enum TaggedPDFWriter {
 		var pageLinks: [Int: [PDFStructureFinalizer.LinkAnnotation]] = [:]
 		var noteIDs: [String] = []
 		var headingDestinations: [[String]] = []
+		var pendingChapter: String?
 		var orderedLists: [Bool] = []
 		var headingCounter = 0
 		var pageNumber = 1
@@ -498,6 +517,11 @@ nonisolated enum TaggedPDFWriter {
 			destinations.append(identifier)
 			state.headingPages[identifier] = state.pageNumber
 			state.context.addDestination(identifier as CFString, at: CGPoint(x: state.originX, y: state.cursor))
+			if let chapter = state.pendingChapter {
+				destinations.append(chapter)
+				state.context.addDestination(chapter as CFString, at: CGPoint(x: state.originX, y: state.cursor))
+				state.pendingChapter = nil
+			}
 		}
 		state.headingDestinations.append(destinations)
 		tagged(headingTag(level: level), state: &state) { state in

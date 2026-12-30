@@ -34,6 +34,7 @@ nonisolated struct WordRun: Equatable, Sendable {
 	var footnoteLabel: String?
 	var inlineCode = false
 	var hyperlink: String?
+	var bookmark: String?
 	var image: WordImage?
 }
 

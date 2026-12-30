@@ -28,7 +28,8 @@ nonisolated enum PDFStructureFinalizer {
 		headingDestinations: [[String]],
 		orderedLists: [Bool],
 		noteIDs: [String],
-		continuedDepths: [Int]
+		continuedDepths: [Int],
+		sectionLanguages: [String] = []
 	) throws -> Data {
 		guard let result = completeStructure(
 			data, language: language,
@@ -38,7 +39,8 @@ nonisolated enum PDFStructureFinalizer {
 			headingDestinations: headingDestinations,
 			orderedLists: orderedLists,
 			noteIDs: noteIDs,
-			continuedDepths: continuedDepths
+			continuedDepths: continuedDepths,
+			sectionLanguages: sectionLanguages
 		) else { throw PDFExportError.couldNotCreateDocument }
 		return result
 	}
@@ -64,7 +66,8 @@ nonisolated enum PDFStructureFinalizer {
 		headingDestinations: [[String]],
 		orderedLists: [Bool],
 		noteIDs: [String],
-		continuedDepths: [Int]
+		continuedDepths: [Int],
+		sectionLanguages: [String]
 	) -> Data? {
 		let objects = dictionaryObjects(in: data)
 		guard let structureRoot = objects.first(where: {
@@ -135,17 +138,25 @@ nonisolated enum PDFStructureFinalizer {
 		var pending = [documentID]
 		var visited = Set<Int>()
 		var headings: [PDFObject] = []
+		var sections: [PDFObject] = []
 		var lists: [PDFObject] = []
 		while let id = pending.popLast() {
 			guard visited.insert(id).inserted, let element = byID[id] else { return nil }
 			if let children = childIDs(element) { pending.append(contentsOf: children.reversed()) }
 			guard owner(id) == id else { continue }
+			if hasName("Sect", for: "S", in: element.body) { sections.append(element) }
 			if hasName("L", for: "S", in: element.body) { lists.append(element) }
 			if element.body.range(of: #"/S\s*/H[1-6]\b"#, options: .regularExpression) != nil {
 				headings.append(element)
 			}
 		}
-		guard headings.count == headingDestinations.count, lists.count == orderedLists.count else { return nil }
+		guard headings.count == headingDestinations.count, lists.count == orderedLists.count,
+			sections.count == sectionLanguages.count else { return nil }
+		// Only the first fragment of each section survives the page-continuation merge.
+		for (section, language) in zip(sections, sectionLanguages) {
+			replacements.append(Replacement(number: section.number, generation: section.generation,
+				body: replacingPDFString("/Lang", with: language, in: section.body)))
+		}
 		for (heading, identifiers) in zip(headings, headingDestinations) {
 			for id in identifiers { targets[id] = heading.number }
 		}
