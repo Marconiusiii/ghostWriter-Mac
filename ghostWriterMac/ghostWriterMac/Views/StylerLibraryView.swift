@@ -18,12 +18,10 @@ extension FocusedValues {
 }
 
 struct StylerLibraryView: View {
-	static let windowID = "styler"
 	let library: DocumentStore
 	@Environment(AppSettings.self) private var settings
 	@Environment(\.controlActiveState) private var state
 	@State private var category: StylerSidebar.Category? = .powerPoint
-	@FocusState private var categoriesFocused: Bool
 	@State private var selection: String?
 	@State private var wordSelection: String?
 	@State private var wordEntries: [WordStylesheetLoader.Choice] = []
@@ -36,7 +34,7 @@ struct StylerLibraryView: View {
 
 	var body: some View {
 		HSplitView {
-			StylerSidebar(selection: $category, isFocused: $categoriesFocused)
+			StylerSidebar(selection: $category)
 			if category == .word {
 				WordStylesheetList(library: library, entries: $wordEntries, selection: $wordSelection)
 				WordStylesheetPreview(selection: library.disconnected ? nil : .init(
@@ -57,7 +55,6 @@ struct StylerLibraryView: View {
 				.ghostPage()
 			}
 		}
-		.defaultFocus($categoriesFocused, true)
 		.frame(minHeight: GhostSize.windowHeight)
 		.navigationTitle("Styler")
 		.focusedSceneValue(\.styler, category != .word && request == nil && deleting == nil && error == nil

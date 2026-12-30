@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct ToolsCommands: DocumentCommands {
-	@Environment(\.openWindow) private var openWindow
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 
@@ -18,7 +17,7 @@ struct ToolsCommands: DocumentCommands {
 			}
 			.disabled(active == nil && store?.selectedDocument == nil)
 			Button("Styler") {
-				openWindow(id: StylerLibraryView.windowID)
+				StylerWindow.show(library: editors.store, settings: editors.settings)
 			}
 			Divider()
 			Button("Set Website Root...") {

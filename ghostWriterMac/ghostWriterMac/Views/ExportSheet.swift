@@ -34,7 +34,9 @@ struct ExportSheet: View {
 			case .brf:
 				BRFExportOptions(options: $options.brf)
 			case .powerPoint:
-				PowerPointExportOptions(store: store.presentationStyles)
+				PowerPointExportOptions(store: store.presentationStyles) {
+					StylerWindow.show(library: store, settings: settings)
+				}
 			case .epub:
 				EPUBExportOptions(style: $options.epubStyle, usesSmartPunctuation: $settings.usesSmartPunctuation,
 					reportError: reportError)

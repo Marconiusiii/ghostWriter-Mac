@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PowerPointExportOptions: View {
 	let store: PresentationStyleStore
-	@Environment(\.openWindow) private var openWindow
+	let manageStyles: () -> Void
 
 	var body: some View {
 		PresentationStylePicker(store: store)
@@ -11,10 +11,8 @@ struct PowerPointExportOptions: View {
 		ForEach(store.selected.style.fontSubstitutions, id: \.self) { message in
 			Text(message).font(GhostType.detail)
 		}
-		Button("Manage Styles…") {
-			openWindow(id: StylerLibraryView.windowID)
-		}
-		.ghostSecondary()
+		Button("Manage Styles…", action: manageStyles)
+			.ghostSecondary()
 	}
 }
 

@@ -34,16 +34,30 @@ import SwiftUI
 		.windowResizability(.contentSize)
 		.commandsRemoved()
 
-		Window("Styler", id: StylerLibraryView.windowID) {
-			StylerLibraryView(library: delegate.editors.store)
-				.ghostTheme(delegate.editors.settings)
-		}
-		.windowResizability(.contentMinSize)
-		.defaultSize(width: GhostSize.referenceWidth, height: GhostSize.defaultHeight)
-
 		Settings {
 			SettingsView(store: delegate.editors.store).ghostTheme(delegate.editors.settings)
 		}
+	}
+}
+
+@MainActor final class StylerWindow {
+	private static var controller: NSWindowController?
+
+	static func show(library: DocumentStore, settings: AppSettings) {
+		if let window = controller?.window {
+			if window.isMiniaturized { window.deminiaturize(nil) }
+			window.makeKeyAndOrderFront(nil)
+			return
+		}
+		let host = NSHostingController(rootView: StylerLibraryView(library: library).ghostTheme(settings))
+		let window = NSWindow(contentViewController: host)
+		window.title = "Styler"
+		window.tabbingMode = .disallowed
+		window.isReleasedWhenClosed = false
+		window.setContentSize(NSSize(width: GhostSize.referenceWidth, height: GhostSize.defaultHeight))
+		window.center()
+		controller = NSWindowController(window: window)
+		window.makeKeyAndOrderFront(nil)
 	}
 }
 
