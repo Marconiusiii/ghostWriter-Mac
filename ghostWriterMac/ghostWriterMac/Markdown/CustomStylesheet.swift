@@ -5,6 +5,22 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 	private var bookmark: Data
 	var savedID: UUID?
 	var displayName: String?
+	var styleDescription: String?
+
+	struct Draft: Identifiable {
+		let file: CustomStylesheet
+		let importing: Bool
+		var name: String
+		var description: String
+		var id: UUID? { file.savedID }
+
+		init(file: CustomStylesheet, name: String, importing: Bool) {
+			self.file = file
+			self.importing = importing
+			self.name = name
+			description = file.styleDescription ?? ""
+		}
+	}
 
 	enum RenameFailure: LocalizedError {
 		case empty, duplicate, missing
@@ -73,6 +89,7 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 				source.standardizedFileURL.resolvingSymlinksInPath().path == target.path {
 				file.savedID = entry.savedID
 				file.displayName = entry.displayName
+				file.styleDescription = entry.styleDescription
 				return file
 			}
 		}

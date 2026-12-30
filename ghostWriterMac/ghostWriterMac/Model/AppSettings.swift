@@ -224,35 +224,42 @@ enum LibrarySidebarItem: String, CaseIterable {
 		}
 	}
 
-	func importStylesheet(_ url: URL) async throws -> DocumentStyle.Key {
+	// Validate and bookmark the file before showing the sheet. Only Save or
+	// Import commits the draft, including a refreshed bookmark on reimport.
+	func prepareStylesheet(_ url: URL) async throws -> CustomStylesheet.Draft {
 		let file = try await CustomStylesheet.imported(from: url, existing: cssStylesheets)
 		try Task.checkCancellation()
-		if let index = cssStylesheets.firstIndex(where: { $0.savedID == file.savedID }) {
-			cssStylesheets[index] = file
-		} else {
-			cssStylesheets.append(file)
+		let entries = DocumentStyle.entries(cssStylesheets)
+		let key = DocumentStyle.custom(file).key
+		var name = entries.first { $0.id == key }?.name ?? file.filename
+		var number = 1
+		while entries.contains(where: { $0.id != key && $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+			number += 1
+			name = "\(file.filename) (\(number))"
 		}
-		let style = DocumentStyle.custom(file)
-		if defaultStyle.key == style.key { defaultStyle = style }
-		return style.key
+		return CustomStylesheet.Draft(file: file, name: name, importing: true)
 	}
 
-	func renameStylesheet(_ key: DocumentStyle.Key, to proposed: String) throws {
-		guard case .saved(let id) = key,
-			let index = cssStylesheets.firstIndex(where: { $0.savedID == id }) else {
-			throw CustomStylesheet.RenameFailure.missing
-		}
-		let name = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
+	@discardableResult
+	func saveStylesheet(_ draft: CustomStylesheet.Draft) throws -> DocumentStyle.Key {
+		guard let id = draft.file.savedID else { throw CustomStylesheet.RenameFailure.missing }
+		let key = DocumentStyle.Key.saved(id)
+		let index = cssStylesheets.firstIndex { $0.savedID == id }
+		guard draft.importing || index != nil else { throw CustomStylesheet.RenameFailure.missing }
+		let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !name.isEmpty else { throw CustomStylesheet.RenameFailure.empty }
-		let entries = DocumentStyle.entries(cssStylesheets)
-		guard !entries.contains(where: { $0.id != key && $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
-			throw CustomStylesheet.RenameFailure.duplicate
-		}
-		cssStylesheets[index].displayName = name
-		if case .custom(var file) = defaultStyle, file.savedID == id {
-			file.displayName = name
-			defaultStyle = .custom(file)
-		}
+		guard !DocumentStyle.entries(cssStylesheets).contains(where: {
+			$0.id != key && $0.name.caseInsensitiveCompare(name) == .orderedSame
+		}) else { throw CustomStylesheet.RenameFailure.duplicate }
+
+		var file = draft.file
+		file.displayName = name
+		let description = draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
+		file.styleDescription = description.isEmpty ? nil : description
+		if let index { cssStylesheets[index] = file }
+		else { cssStylesheets.append(file) }
+		if defaultStyle.key == key { defaultStyle = .custom(file) }
+		return key
 	}
 
 	func removeStylesheet(_ key: DocumentStyle.Key) {

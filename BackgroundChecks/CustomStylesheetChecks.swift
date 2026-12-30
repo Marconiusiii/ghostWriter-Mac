@@ -97,32 +97,59 @@ enum CustomStylesheetChecks {
 		let defaults = UserDefaults(suiteName: suite)!
 		defer { defaults.removePersistentDomain(forName: suite) }
 		let settings = AppSettings(defaults: defaults)
-		let key = try await settings.importStylesheet(file)
-		let repeated = try await settings.importStylesheet(file)
+		func importFile(_ url: URL, into library: AppSettings) async throws -> DocumentStyle.Key {
+			let draft = try await library.prepareStylesheet(url)
+			return try library.saveStylesheet(draft)
+		}
+		func edit(_ key: DocumentStyle.Key, in library: AppSettings, name: String, description: String = "") throws {
+			guard let file = library.cssStylesheets.first(where: { DocumentStyle.custom($0).key == key }) else {
+				throw CheckFailure()
+			}
+			var draft = CustomStylesheet.Draft(file: file, name: name, importing: false)
+			draft.description = description
+			try library.saveStylesheet(draft)
+		}
+		var draft = try await settings.prepareStylesheet(file)
+		try verify(draft.name == file.lastPathComponent && draft.description.isEmpty)
+		draft.name = "Cancelled"
+		draft.description = "Not saved"
+		try verify(settings.cssStylesheets.isEmpty && settings.defaultStyle == .ghostWriter)
+		var initial = try await settings.prepareStylesheet(file)
+		initial.description = "  A dark heading.  "
+		let key = try settings.saveStylesheet(initial)
+		try verify(settings.cssStylesheets.first?.styleDescription == "A dark heading.")
+		var legacy = initial.file
+		legacy.styleDescription = nil
+		let legacyData = try PropertyListEncoder().encode([legacy])
+		try verify(AppSettings.stylesheets(from: legacyData) == [legacy])
+		let builtIns = DocumentStyle.entries([])
+		try verify(builtIns.allSatisfy { $0.style.styleDescription?.isEmpty == false })
+		let repeated = try await importFile(file, into: settings)
+		try verify(settings.cssStylesheets.first?.styleDescription == "A dark heading.")
 		try verify(repeated == key && settings.cssStylesheets.count == 1)
 		let folder = root.appendingPathComponent("Other", isDirectory: true)
 		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 		let other = folder.appendingPathComponent(file.lastPathComponent)
 		try Data("@import 'missing.css';".utf8).write(to: other)
 		do {
-			_ = try await settings.importStylesheet(other)
+			_ = try await importFile(other, into: settings)
 			throw CheckFailure()
 		} catch CustomStylesheet.Failure.linked {}
 		try verify(settings.cssStylesheets.count == 1)
 		try Data("body { color: green; }".utf8).write(to: other)
-		let second = try await settings.importStylesheet(other)
+		let second = try await importFile(other, into: settings)
 		let entries = DocumentStyle.entries(settings.cssStylesheets)
 		try verify(entries.map(\.id) == [.ghostWriter, .standard, key, second, .none])
 		try verify(entries[2].name != entries[3].name)
 		settings.defaultStyle = entries[2].style
 		for invalid in ["  ", "standard", "GHOSTWRITER", "None", entries[3].name.uppercased()] {
 			do {
-				try settings.renameStylesheet(key, to: invalid)
+				try edit(key, in: settings, name: invalid)
 				throw CheckFailure()
 			} catch is CustomStylesheet.RenameFailure {}
 		}
 		try verify(DocumentStyle.entries(settings.cssStylesheets) == entries)
-		try settings.renameStylesheet(key, to: "  Midnight  ")
+		try edit(key, in: settings, name: "  Midnight  ", description: "  Cream text.\nGold links.  ")
 		let renamed = DocumentStyle.entries(settings.cssStylesheets)
 		try verify(renamed[2].id == key && renamed[2].name == "Midnight")
 		try verify(settings.defaultStyle == renamed[2].style)
@@ -130,15 +157,28 @@ enum CustomStylesheetChecks {
 		try verify(try String(contentsOf: file, encoding: .utf8) == css)
 		let reopened = AppSettings(defaults: defaults)
 		try verify(reopened.defaultStyle.key == key && DocumentStyle.entries(reopened.cssStylesheets) == renamed)
-		let reimported = try await reopened.importStylesheet(file)
+		var cancelled = try await reopened.prepareStylesheet(file)
+		try verify(cancelled.name == "Midnight" && cancelled.description == "Cream text.\nGold links.")
+		cancelled.description = "Unsaved change"
+		try verify(reopened.defaultStyle.styleDescription == "Cream text.\nGold links.")
+		let reimported = try await importFile(file, into: reopened)
+		try verify(reopened.defaultStyle.styleDescription == "Cream text.\nGold links.")
 		try verify(reimported == key && reopened.defaultStyle.name == "Midnight")
 		try verify(DocumentStyle.entries(reopened.cssStylesheets).map(\.name) == renamed.map(\.name))
 		do {
-			try reopened.renameStylesheet(second, to: "midnight")
+			try edit(second, in: reopened, name: "midnight")
 			throw CheckFailure()
 		} catch CustomStylesheet.RenameFailure.duplicate {}
-		try reopened.renameStylesheet(second, to: "Daylight")
+		try edit(second, in: reopened, name: "Daylight")
 		try verify(reopened.defaultStyle.name == "Midnight")
+		try verify(reopened.cssStylesheets[1].styleDescription == nil)
+		var rejected = try await reopened.prepareStylesheet(other)
+		rejected.name = "Midnight"
+		do {
+			try reopened.saveStylesheet(rejected)
+			throw CheckFailure()
+		} catch CustomStylesheet.RenameFailure.duplicate {}
+		try verify(reopened.cssStylesheets.count == 2 && reopened.cssStylesheets[1].displayName == "Daylight")
 		for entry in entries {
 			let preview = try await entry.style.sampleDocument()
 			for element in ["<h1", "<h2", "<p>", "<ul>", "<a ", "<blockquote>", "<code>", "<table"] {
@@ -150,6 +190,31 @@ enum CustomStylesheetChecks {
 		var options = DocumentExporter()
 		options.style = reopened.defaultStyle
 		options.epubStyle = reopened.defaultStyle
+		// The trial theme is deliberately outside version control.
+		let theme = URL(fileURLWithPath: "appStore/OhCraps-Document.css")
+		if FileManager.default.fileExists(atPath: theme.path) {
+			let css = try CustomStylesheet.contents(at: theme)
+			let style = DocumentStyle.custom(try CustomStylesheet(url: theme))
+			try verify(try await style.sampleDocument().contains(css))
+			var trial = DocumentExporter()
+			trial.style = style
+			trial.epubStyle = style
+			for format in [DocumentExportFormat.html, .epub] {
+				trial.format = format
+				let target = folder.appendingPathComponent(format.filename(for: "Oh Craps"))
+				try await CompilationFileWriter.write(title: "Oh Craps", sources: chapters, to: target, options: trial)
+				let data = try Data(contentsOf: target)
+				if format == .epub {
+					let parts = try EPUBExportChecks.inspect(data)
+					try verify(String(decoding: parts["OEBPS/style.css"] ?? Data(), as: UTF8.self).contains(css))
+					try verify(parts.contains { $0.key.hasSuffix(".xhtml") && String(decoding: $0.value, as: UTF8.self).contains("href=\"style.css\"") })
+				} else {
+					let output = String(decoding: data, as: UTF8.self)
+					try verify(output.contains(css) && output.contains("<main>") && output.contains("<h1"))
+				}
+			}
+			print("Oh Craps document CSS in preview, compiled HTML and EPUB passed")
+		}
 		let edited = "blockquote { border-color: purple; }"
 		try Data(edited.utf8).write(to: file, options: .atomic)
 		for format in [DocumentExportFormat.html, .epub] {
@@ -173,6 +238,6 @@ enum CustomStylesheetChecks {
 		try verify(empty.cssStylesheets.isEmpty && empty.defaultStyle == .ghostWriter)
 		try verify(try options.style.resolve() == .custom(css))
 		try verify(try String(contentsOf: file, encoding: .utf8) == css)
-		print("CSS imports, renaming, duplicate names, previews, saved defaults, compilation HTML and EPUB, and removal passed")
+		print("CSS drafts, saved descriptions, reimport, legacy decoding, duplicate names, previews, saved defaults, compilation HTML and EPUB, and removal passed")
 	}
 }

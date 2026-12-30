@@ -59,6 +59,19 @@ extension DocumentStyle {
 		return choice.label
 	}
 
+	nonisolated var styleDescription: String? {
+		switch self {
+		case .ghostWriter:
+			String(localized: "A centered column of sans-serif text with generous line spacing and blue links. Green headings stand out against cream in Light Mode and dark brown in Dark Mode.")
+		case .standard:
+			String(localized: "A simple, centered layout with sans-serif text, bold headings and blue links. Dark text on white switches to light text on charcoal in Dark Mode.")
+		case .none:
+			String(localized: "The browser or reading app supplies the fonts, colors and spacing.")
+		case .custom(let file):
+			file.styleDescription
+		}
+	}
+
 	nonisolated struct Entry: Identifiable, Equatable, Sendable {
 		let style: DocumentStyle
 		let name: String
