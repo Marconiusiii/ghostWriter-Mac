@@ -4,6 +4,7 @@ struct StylerSidebar: View {
 	enum Category: String, CaseIterable, Identifiable {
 		case powerPoint = "PowerPoint"
 		case word = "Microsoft Word"
+		case css = "CSS Stylesheets"
 		var id: Self { self }
 	}
 	@Binding var selection: Category?

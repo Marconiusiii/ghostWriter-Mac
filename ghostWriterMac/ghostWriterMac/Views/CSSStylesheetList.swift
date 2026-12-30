@@ -1,0 +1,111 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct CSSStylesheetList: View {
+	let entries: [DocumentStyle.Entry]
+	@Binding var selection: DocumentStyle.Key?
+	@Environment(AppSettings.self) private var settings
+	@State private var importing = false
+	@State private var busy = false
+	@State private var removing: DocumentStyle.Entry?
+	@State private var failure: String?
+
+	private var idle: Bool { !busy && !importing && removing == nil && failure == nil }
+
+	var body: some View {
+		let actions = commands(for: selection)
+		VStack(alignment: .leading, spacing: GhostSpace.section) {
+			HStack {
+				Text("CSS Stylesheets").ghostHeading()
+				Spacer()
+				Button("Import Stylesheet…", action: actions.startImport).ghostPrimary()
+			}
+			VStack(spacing: 0) {
+				List(entries, selection: $selection) { entry in
+					let label = settings.defaultStyle.key == entry.id ? "\(entry.name), Default" : entry.name
+					Text(verbatim: label)
+						.ghostRow()
+						.accessibilityActions { CSSStylesheetActions(commands: commands(for: entry.id)) }
+				}
+				.ghostList("CSS Stylesheets")
+				.contextMenu(forSelectionType: DocumentStyle.Key.self) { ids in
+					if let id = ids.first { CSSStylesheetActions(commands: commands(for: id)) }
+				}
+				if actions.setDefault != nil || actions.reveal != nil {
+					Divider()
+					HStack(spacing: GhostSpace.row) {
+						if let use = actions.setDefault { Button("Set as Default", action: use).ghostSecondary() }
+						if let reveal = actions.reveal { Button("Show in Finder", action: reveal).ghostSecondary() }
+						Spacer()
+					}
+					.padding(GhostSpace.row)
+				}
+			}
+			.background(GhostPalette.panel)
+		}
+		.padding(GhostSpace.margin)
+		.frame(minWidth: GhostSize.settings, alignment: .topLeading)
+		.foregroundStyle(GhostPalette.text)
+		.ghostPage()
+		.disabled(busy)
+		.focusedSceneValue(\.cssStylesheets, idle ? actions : nil)
+		.onAppear {
+			if selection == nil { selectDefault() }
+		}
+		.fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "css") ?? .plainText]) { result in
+			perform { selection = try await settings.importStylesheet(result.get()) }
+		}
+		.sheet(item: $removing) { entry in
+			RemoveCSSStylesheetSheet(entry: entry, isDefault: settings.defaultStyle.key == entry.id) {
+				settings.removeStylesheet(entry.id)
+				if selection == entry.id { selectDefault() }
+			}
+		}
+		.alert("Could not update CSS stylesheets", isPresented: Binding(
+			get: { failure != nil }, set: { if !$0 { failure = nil } }
+		)) { Button("OK") {} } message: { Text(failure ?? "") }
+	}
+
+	private func selectDefault() {
+		let key = settings.defaultStyle.key
+		selection = entries.contains(where: { $0.id == key }) ? key : .ghostWriter
+	}
+
+	private func perform(_ work: @escaping @MainActor () async throws -> Void) {
+		guard !busy else { return }
+		busy = true
+		Task {
+			defer { busy = false }
+			do { try await work() }
+			catch is CancellationError {}
+			catch { failure = error.localizedDescription }
+		}
+	}
+
+	private func commands(for id: DocumentStyle.Key?) -> CSSStylesheetCommands {
+		var actions = CSSStylesheetCommands(startImport: { importing = true })
+		guard let entry = entries.first(where: { $0.id == id }) else { return actions }
+		if settings.defaultStyle.key != entry.id {
+			actions.setDefault = {
+				perform {
+					let style = try await Task.detached {
+						var style = entry.style
+						_ = try style.resolve()
+						return style
+					}.value
+					settings.defaultStyle = style
+					selection = entry.id
+				}
+			}
+		}
+		if case .custom(let file) = entry.style {
+			actions.reveal = {
+				do {
+					try file.withFile { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+				} catch { failure = error.localizedDescription }
+			}
+			actions.remove = { removing = entry }
+		}
+		return actions
+	}
+}

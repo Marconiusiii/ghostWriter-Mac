@@ -41,6 +41,7 @@ struct FileCommands: DocumentCommands {
 	@Environment(\.openWindow) private var openWindow
 	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
 	@FocusedValue(\.styler) private var styler
+	@FocusedValue(\.cssStylesheets) private var cssStylesheets
 	@FocusedValue(\.wordStylesheets) private var wordStylesheets
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
@@ -74,7 +75,9 @@ struct FileCommands: DocumentCommands {
 				Button("Open File…") { editors.openPanel() }
 					.keyboardShortcut("o")
 			}
-			if let wordStylesheets {
+			if let cssStylesheets {
+				Button("Import Stylesheet…", action: cssStylesheets.startImport)
+			} else if let wordStylesheets {
 				Button("Import Stylesheet…", action: wordStylesheets.startImport)
 			}
 			Button("Import...") {
@@ -127,7 +130,9 @@ struct FileCommands: DocumentCommands {
 			}
 			.keyboardShortcut("s", modifiers: [.command, .option])
 			.disabled(active == nil || active?.libraryURL != nil || editors.store.disconnected || editors.store.working)
-			if let wordStylesheets {
+			if let cssStylesheets {
+				CSSStylesheetActions(commands: cssStylesheets)
+			} else if let wordStylesheets {
 				WordStylesheetActions(commands: wordStylesheets, shortcuts: true)
 			} else if let styler {
 				if let entry = styler.selected {

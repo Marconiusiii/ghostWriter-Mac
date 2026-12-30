@@ -23,6 +23,7 @@ struct StylerLibraryView: View {
 	@Environment(\.controlActiveState) private var state
 	@State private var category: StylerSidebar.Category? = .powerPoint
 	@State private var selection: String?
+	@State private var cssSelection: DocumentStyle.Key?
 	@State private var wordSelection: String?
 	@State private var wordEntries: [WordStylesheetLoader.Choice] = []
 	@State private var request: NewPresentationStyleView.Request?
@@ -35,7 +36,11 @@ struct StylerLibraryView: View {
 	var body: some View {
 		HSplitView {
 			StylerSidebar(selection: $category)
-			if category == .word {
+			if category == .css {
+				let entries = DocumentStyle.entries(settings.cssStylesheets)
+				CSSStylesheetList(entries: entries, selection: $cssSelection)
+				CSSStylesheetPreview(entry: entries.first { $0.id == cssSelection })
+			} else if category == .word {
 				WordStylesheetList(library: library, entries: $wordEntries, selection: $wordSelection)
 				WordStylesheetPreview(selection: library.disconnected ? nil : .init(
 					root: library.root, filename: wordSelection, entries: wordEntries))
@@ -57,7 +62,7 @@ struct StylerLibraryView: View {
 		}
 		.frame(minHeight: GhostSize.windowHeight)
 		.navigationTitle("Styler")
-		.focusedSceneValue(\.styler, category != .word && request == nil && deleting == nil && error == nil
+		.focusedSceneValue(\.styler, category == .powerPoint && request == nil && deleting == nil && error == nil
 			? StylerCommands(newStyle: newStyle, selected: selected, perform: perform) : nil)
 		.onChange(of: state, initial: true) { _, value in
 			guard value == .key, deleting == nil else { return }

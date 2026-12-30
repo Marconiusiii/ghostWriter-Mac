@@ -23,6 +23,8 @@ enum CustomStylesheetChecks {
 		try updated.write(to: file, atomically: true, encoding: .utf8)
 		try verify(try style.resolve() == .custom(updated))
 
+		try await checkLibrary(file: file, css: updated, root: root)
+
 		let storage = DocumentStorage(root: root.appendingPathComponent("Library", isDirectory: true))
 		let store = DocumentStore(storage: storage, defaults: defaults)
 		store.create("Chapter", parent: store.root, folder: false)
@@ -62,5 +64,67 @@ enum CustomStylesheetChecks {
 			throw CheckFailure()
 		} catch is CustomStylesheet.Failure {}
 		print("Custom CSS selection, persistence, rereading, render snapshots, zoom and file errors passed")
+	}
+
+	private static func checkLibrary(file: URL, css: String, root: URL) async throws {
+		let suite = UUID().uuidString
+		let defaults = UserDefaults(suiteName: suite)!
+		defer { defaults.removePersistentDomain(forName: suite) }
+		let settings = AppSettings(defaults: defaults)
+		let key = try await settings.importStylesheet(file)
+		let repeated = try await settings.importStylesheet(file)
+		try verify(repeated == key && settings.cssStylesheets.count == 1)
+		let folder = root.appendingPathComponent("Other", isDirectory: true)
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+		let other = folder.appendingPathComponent(file.lastPathComponent)
+		try Data("@import 'missing.css';".utf8).write(to: other)
+		do {
+			_ = try await settings.importStylesheet(other)
+			throw CheckFailure()
+		} catch CustomStylesheet.Failure.linked {}
+		try verify(settings.cssStylesheets.count == 1)
+		try Data("body { color: green; }".utf8).write(to: other)
+		let second = try await settings.importStylesheet(other)
+		let entries = DocumentStyle.entries(settings.cssStylesheets)
+		try verify(entries.map(\.id) == [.ghostWriter, .standard, key, second, .none])
+		try verify(entries[2].name != entries[3].name)
+		settings.defaultStyle = entries[2].style
+		let reopened = AppSettings(defaults: defaults)
+		try verify(reopened.defaultStyle.key == key && DocumentStyle.entries(reopened.cssStylesheets) == entries)
+		for entry in entries {
+			let preview = try await entry.style.sampleDocument()
+			for element in ["<h1", "<h2", "<p>", "<ul>", "<a ", "<blockquote>", "<code>", "<table"] {
+				try verify(preview.contains(element), "Missing preview element: \(element)")
+			}
+			try verify(preview.contains(css) == (entry.id == key))
+		}
+		let chapters = try CompilationTextExportChecks.chapters(in: folder)
+		var options = DocumentExporter()
+		options.style = reopened.defaultStyle
+		options.epubStyle = reopened.defaultStyle
+		let edited = "blockquote { border-color: purple; }"
+		try Data(edited.utf8).write(to: file, options: .atomic)
+		for format in [DocumentExportFormat.html, .epub] {
+			options.format = format
+			let target = folder.appendingPathComponent(format.filename(for: "Sample"))
+			try await CompilationFileWriter.write(title: "Sample", sources: chapters, to: target, options: options)
+			let data = try Data(contentsOf: target)
+			let output = try format == .epub ? EPUBExportChecks.inspect(data)["OEBPS/style.css"] : data
+			try verify(String(decoding: output ?? Data(), as: UTF8.self).contains(edited))
+		}
+		try Data(css.utf8).write(to: file, options: .atomic)
+		try FileManager.default.removeItem(at: other)
+		do {
+			_ = try await entries[3].style.sampleDocument()
+			throw CheckFailure()
+		} catch is CustomStylesheet.Failure {}
+		reopened.removeStylesheet(second)
+		try verify(reopened.defaultStyle.key == key)
+		reopened.removeStylesheet(key)
+		let empty = AppSettings(defaults: defaults)
+		try verify(empty.cssStylesheets.isEmpty && empty.defaultStyle == .ghostWriter)
+		try verify(try options.style.resolve() == .custom(css))
+		try verify(try String(contentsOf: file, encoding: .utf8) == css)
+		print("CSS imports, duplicate names, previews, saved defaults, compilation HTML and EPUB, and removal passed")
 	}
 }

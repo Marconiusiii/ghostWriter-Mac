@@ -39,3 +39,71 @@ nonisolated enum DocumentStyle: Codable, Equatable, Sendable {
 		}
 	}
 }
+
+extension DocumentStyle {
+	nonisolated enum Key: Hashable, Sendable {
+		case ghostWriter, standard, saved(UUID), none, external, choose, inherited
+	}
+
+	nonisolated var key: Key {
+		switch self {
+		case .ghostWriter: .ghostWriter
+		case .standard: .standard
+		case .custom(let file): file.savedID.map(Key.saved) ?? .external
+		case .none: .none
+		}
+	}
+
+	nonisolated var name: String {
+		if case .custom(let file) = self { return file.filename }
+		return choice.label
+	}
+
+	nonisolated struct Entry: Identifiable, Equatable, Sendable {
+		let style: DocumentStyle
+		let name: String
+		var id: Key { style.key }
+	}
+
+	nonisolated static func entries(_ files: [CustomStylesheet]) -> [Entry] {
+		let styles: [DocumentStyle] = [.ghostWriter, .standard] + files.map(DocumentStyle.custom) + [.none]
+		var names = Set<String>()
+		return styles.map { style in
+			var name = style.name
+			var number = 1
+			while !names.insert(name.lowercased()).inserted {
+				number += 1
+				name = "\(style.name) (\(number))"
+			}
+			return Entry(style: style, name: name)
+		}
+	}
+}
+
+extension DocumentStyle {
+	@concurrent func sampleDocument() async throws -> String {
+		let sample = """
+		# The Midnight Library
+
+		At **midnight**, a light appears in the *west wing*. See the [reading list](#books).
+
+		## After hours
+
+		- Follow the lanterns.
+		- Leave the door ajar.
+
+		> Every book remembers its last reader.
+
+		Use `shelf.find("Ghosts")` to locate a book.
+
+		| Book | Shelf |
+		| --- | --- |
+		| The Silent Bell | 13 |
+		| A Haunted Atlas | 27 |
+		"""
+		var style = self
+		let resolved = try style.resolve()
+		return HTMLTemplate.document(title: "The Midnight Library", language: "en",
+			body: MarkdownRenderer.html(from: sample), baseFontPointSize: 16, baseStyle: resolved)
+	}
+}

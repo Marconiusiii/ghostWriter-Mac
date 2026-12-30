@@ -7,30 +7,37 @@ struct DocumentStylePicker: View {
 	var inherited: DocumentStyle?
 	let reportError: (String) -> Void
 
+	// Commands and sheets both use this picker, including menus outside a themed window.
+	@AppStorage(AppSettings.stylesheetKey) private var saved = Data()
+
 	var body: some View {
-		Picker(title, selection: Binding(get: { style?.choice }, set: select)) {
+		let entries = DocumentStyle.entries(AppSettings.stylesheets(from: saved))
+		let key = selection(in: entries)
+		Picker(title, selection: Binding(get: { key }, set: { value in
+			switch value {
+			case .inherited: style = nil
+			case .choose: chooseFile()
+			default:
+				if let entry = entries.first(where: { $0.id == value }) { style = entry.style }
+			}
+		})) {
 			if let inherited {
-				Text("Default (\(inherited.choice.label))").tag(DocumentStyle.Choice?.none)
+				let name = entries.first { $0.id == inherited.key }?.name ?? inherited.name
+				Text("Default (\(name))").tag(DocumentStyle.Key.inherited)
 			}
-			ForEach(DocumentStyle.Choice.allCases, id: \.self) { choice in
-				Text(choice.label).tag(Optional(choice))
+			ForEach(entries) { entry in
+				Text(verbatim: entry.name).tag(entry.id)
 			}
-		}
-		if case .custom(let file) = style {
-			Text(verbatim: file.filename)
-				.fixedSize(horizontal: false, vertical: true)
-			Button("Change Stylesheet...", action: chooseFile)
+			if key == .external, let style {
+				Text(verbatim: style.name).tag(DocumentStyle.Key.external)
+			}
+			Text("Custom…").tag(DocumentStyle.Key.choose)
 		}
 	}
 
-	private func select(_ choice: DocumentStyle.Choice?) {
-		switch choice {
-		case nil: style = nil
-		case .ghostWriter: style = .ghostWriter
-		case .standard: style = .standard
-		case .some(.none): style = DocumentStyle.none
-		case .custom: chooseFile()
-		}
+	private func selection(in entries: [DocumentStyle.Entry]) -> DocumentStyle.Key {
+		guard let style else { return .inherited }
+		return entries.contains(where: { $0.id == style.key }) ? style.key : .external
 	}
 
 	private func chooseFile() {

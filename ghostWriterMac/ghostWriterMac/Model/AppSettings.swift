@@ -203,6 +203,46 @@ enum LibrarySidebarItem: String, CaseIterable {
 	var usesSmartPunctuation: Bool {
 		didSet { defaults.set(usesSmartPunctuation, forKey: "usesSmartPunctuation") }
 	}
+	static let stylesheetKey = "savedCSSStylesheets"
+
+	static func stylesheets(from data: Data?) -> [CustomStylesheet] {
+		guard let data, let files = try? PropertyListDecoder().decode([CustomStylesheet].self, from: data) else {
+			return []
+		}
+		var ids = Set<UUID>()
+		return files.filter { file in
+			guard let id = file.savedID else { return false }
+			return ids.insert(id).inserted
+		}
+	}
+
+	private(set) var cssStylesheets: [CustomStylesheet] {
+		didSet {
+			if let data = try? PropertyListEncoder().encode(cssStylesheets) {
+				defaults.set(data, forKey: Self.stylesheetKey)
+			}
+		}
+	}
+
+	func importStylesheet(_ url: URL) async throws -> DocumentStyle.Key {
+		let file = try await CustomStylesheet.imported(from: url, existing: cssStylesheets)
+		try Task.checkCancellation()
+		if let index = cssStylesheets.firstIndex(where: { $0.savedID == file.savedID }) {
+			cssStylesheets[index] = file
+		} else {
+			cssStylesheets.append(file)
+		}
+		let style = DocumentStyle.custom(file)
+		if defaultStyle.key == style.key { defaultStyle = style }
+		return style.key
+	}
+
+	func removeStylesheet(_ key: DocumentStyle.Key) {
+		guard case .saved(let id) = key else { return }
+		if defaultStyle.key == key { defaultStyle = .ghostWriter }
+		cssStylesheets.removeAll { $0.savedID == id }
+	}
+
 	var defaultStyle: DocumentStyle {
 		didSet {
 			if let data = try? PropertyListEncoder().encode(defaultStyle) {
@@ -268,6 +308,7 @@ enum LibrarySidebarItem: String, CaseIterable {
 		editorVerbosity = defaults.string(forKey: "editorVerbosity").flatMap(EditorVerbosity.init(rawValue:)) ?? .light
 		automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
 		indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces
+		cssStylesheets = Self.stylesheets(from: defaults.data(forKey: Self.stylesheetKey))
 		defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
 			try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
 		} ?? .ghostWriter

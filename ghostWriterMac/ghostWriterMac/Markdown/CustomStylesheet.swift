@@ -3,6 +3,7 @@ import Foundation
 nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 	private(set) var filename: String
 	private var bookmark: Data
+	var savedID: UUID?
 
 	enum Failure: LocalizedError {
 		case unavailable(String), unreadable(String), linked(String)
@@ -31,13 +32,43 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 		} catch { throw Failure.unavailable(url.lastPathComponent) }
 	}
 
-	mutating func read() throws -> String {
-		var stale = false
-		let url: URL
+	private func resolvedURL(stale: inout Bool) throws -> URL {
 		do {
-			url = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
+			return try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
 							relativeTo: nil, bookmarkDataIsStale: &stale)
 		} catch { throw Failure.unavailable(filename) }
+	}
+
+	func withFile<T>(_ action: (URL) throws -> T) throws -> T {
+		var stale = false
+		let url = try resolvedURL(stale: &stale)
+		let granted = url.startAccessingSecurityScopedResource()
+		defer { if granted { url.stopAccessingSecurityScopedResource() } }
+		guard FileManager.default.fileExists(atPath: url.path) else { throw Failure.unavailable(filename) }
+		return try action(url)
+	}
+
+	@concurrent static func imported(from url: URL, existing: [Self]) async throws -> Self {
+		let access = url.startAccessingSecurityScopedResource()
+		defer { if access { url.stopAccessingSecurityScopedResource() } }
+		var file = try Self(url: url)
+		let target = url.standardizedFileURL.resolvingSymlinksInPath()
+		for entry in existing {
+			try Task.checkCancellation()
+			var stale = false
+			if let source = try? entry.resolvedURL(stale: &stale),
+				source.standardizedFileURL.resolvingSymlinksInPath().path == target.path {
+				file.savedID = entry.savedID
+				return file
+			}
+		}
+		file.savedID = UUID()
+		return file
+	}
+
+	mutating func read() throws -> String {
+		var stale = false
+		let url = try resolvedURL(stale: &stale)
 		let granted = url.startAccessingSecurityScopedResource()
 		defer { if granted { url.stopAccessingSecurityScopedResource() } }
 		let css = try Self.contents(at: url)
