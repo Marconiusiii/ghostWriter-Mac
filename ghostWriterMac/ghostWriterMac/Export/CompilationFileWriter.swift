@@ -8,7 +8,7 @@ nonisolated enum CompilationFileWriter {
 		try Task.checkCancellation()
 		guard let first = sources.first else { throw CompilationSourceError.empty }
 		guard destination.isFileURL, destination.pathExtension.lowercased() == options.format.rawValue,
-			[.markdown, .plainText, .html, .word, .pdf].contains(options.format) else {
+			[.markdown, .plainText, .html, .word, .pdf, .epub, .powerPoint].contains(options.format) else {
 			throw DocumentExporter.Failure.write(destination.lastPathComponent)
 		}
 		for source in sources {
@@ -20,16 +20,16 @@ nonisolated enum CompilationFileWriter {
 		let markdown = options.format == .markdown
 		let html = options.format == .html
 		let preparation = CompilationDocument.Options(
-			preservesHeadings: options.format == .plainText || preservesHeadings,
-			preservingHTML: markdown || html, usesSmartPunctuation: options.usesSmartPunctuation,
-			includesImages: markdown || options.format == .pdf || (html && options.localImages != .preserve),
+			preservesHeadings: [.plainText, .powerPoint].contains(options.format) || preservesHeadings,
+			preservingHTML: markdown || html || options.format == .epub, usesSmartPunctuation: options.usesSmartPunctuation,
+			includesImages: [.markdown, .pdf, .epub, .powerPoint].contains(options.format) || (html && options.localImages != .preserve),
 			includesLinkedFiles: markdown || options.includesLinkedFiles)
 		let resources = try CompilationResources(title: title, destination: destination,
 			copyImages: markdown || (html && options.localImages == .copy))
 		defer { resources.cleanUp() }
 		let data: Data
 		switch options.format {
-		case .word, .pdf:
+		case .word, .pdf, .epub, .powerPoint:
 			let images = ProjectExportResources(options: options,
 				source: resources.directory.appendingPathComponent("Compilation.md"), destination: destination, project: nil)
 			if options.format == .word {
@@ -38,9 +38,19 @@ nonisolated enum CompilationFileWriter {
 					staging: resources, resources: images)
 			} else {
 				let document = try CompilationDocument.prepare(sources, options: preparation, resources: resources)
-				data = try TaggedPDFWriter.write(title: title, document: document, resources: images,
-					documentLanguage: first.language, includesTableOfContents: options.includesTableOfContents,
-					startsDocumentsOnNewPages: startsDocumentsOnNewPages)
+				if options.format == .epub {
+					var style = options.epubStyle
+					data = try EPUBWriter.write(title: title, document: document, resources: images,
+						language: first.language, style: style.resolve(), attachmentDirectory: resources.directory)
+				} else if options.format == .powerPoint {
+					let deck = PowerPointWriter.Presentation(title: title, document: document,
+						style: options.presentationStyle, language: first.language)
+					data = try await options.presentationData(deck, resources: images)
+				} else {
+					data = try TaggedPDFWriter.write(title: title, document: document, resources: images,
+						documentLanguage: first.language, includesTableOfContents: options.includesTableOfContents,
+						startsDocumentsOnNewPages: startsDocumentsOnNewPages)
+				}
 			}
 			if let missing = images.review.missing.sorted().first { throw DocumentExporter.Failure.unreadable(missing) }
 		default:

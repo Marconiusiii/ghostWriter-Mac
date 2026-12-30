@@ -14,7 +14,7 @@ enum EPUBExportChecks {
 		return result
 	}
 
-	private static func inspect(_ data: Data) throws -> [String: Data] {
+	static func inspect(_ data: Data) throws -> [String: Data] {
 		// The first local ZIP header has no compression or extra field before mimetype.
 		try verify(data.prefix(4) == Data([80, 75, 3, 4]) && data.count >= 58)
 		try verify(data[8] == 0 && data[9] == 0 && data[28] == 0 && data[29] == 0)

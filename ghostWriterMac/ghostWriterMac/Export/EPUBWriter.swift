@@ -1,14 +1,15 @@
 import Foundation
+import UniformTypeIdentifiers
 
 nonisolated enum EPUBWriter {
 	static func write(title: String, document: ExportDocument, resources: ProjectExportResources,
-					language: String, style: HTMLExportStyle) throws -> Data {
+					language: String, style: HTMLExportStyle, attachmentDirectory: URL? = nil) throws -> Data {
 		try Task.checkCancellation()
 		let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
 		let bookTitle = trimmed.isEmpty ? "Document" : trimmed
 		let references = document.imageReferences(preservingHTML: true)
 		let images = try ImageResources(references, resources: resources)
-		let includeTitle = document.firstTitleHeadingIndex == nil
+		let includeTitle = document.compilationSections.isEmpty && document.firstTitleHeadingIndex == nil
 		let css: String
 		switch style {
 		case .standard: css = stylesheet + "\n" + HTMLTemplate.noteLinkStyles
@@ -25,10 +26,22 @@ nonisolated enum EPUBWriter {
 		for image in images.files {
 			entries["OEBPS/" + image.href] = image.data
 		}
+		var attachments = ""
+		var supplementary = ""
+		for (index, path) in document.compilationLinkedAssets.enumerated() {
+			try Task.checkCancellation()
+			guard let attachmentDirectory, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
+				throw EPUBExportError.couldNotCreateDocument
+			}
+			let file = attachmentDirectory.appendingPathComponent(path)
+			let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+			entries["OEBPS/" + path] = try Data(contentsOf: file, options: .mappedIfSafe)
+			attachments += "\t\t<item id=\"linked-\(index)\" href=\"\(escape(path))\" media-type=\"\(escape(type))\" fallback=\"content\"/>\n"
+			supplementary += "\t\t<itemref idref=\"linked-\(index)\" linear=\"no\"/>\n"
+		}
 		let package = packageDocument(title: bookTitle, language: language, references: references,
-			images: images, styled: !css.isEmpty)
-		let navigation = navigationDocument(title: bookTitle, language: language,
-			headings: document.headings(startingAt: includeTitle ? 2 : 1))
+			images: images, styled: !css.isEmpty, attachments: attachments, supplementary: supplementary)
+		var headingLanguages = [String: String]()
 		var builder = ContentBuilder(referenceCounts: FootnoteMark.referenceCounts(in: document),
 			imageResources: images, includesInlineStyles: !css.isEmpty)
 		var body = ""
@@ -36,7 +49,25 @@ nonisolated enum EPUBWriter {
 			builder.headingCounter = 1
 			body = "\t\t<h1 id=\"heading-1\">\(escape(bookTitle))</h1>\n"
 		}
-		body += builder.render(document.blocks)
+		if document.compilationSections.isEmpty {
+			body += builder.render(document.blocks)
+		} else {
+			try $attachmentPaths.withValue(Set(document.compilationLinkedAssets)) {
+				for (index, section) in document.compilationSections.enumerated() {
+					try Task.checkCancellation()
+					let lang = escape(section.language)
+					let previous = builder.headingCounter
+					body += "\t\t<section epub:type=\"chapter\" id=\"document-\(index + 1)\" lang=\"\(lang)\" xml:lang=\"\(lang)\">\n"
+					body += builder.render(Array(document.blocks[section.start..<section.end]), indent: "\t\t\t")
+					body += "\t\t</section>\n"
+					for offset in previous..<builder.headingCounter {
+						headingLanguages["heading-\(offset + 1)"] = section.language
+					}
+				}
+			}
+		}
+		let navigation = navigationDocument(title: bookTitle, language: language,
+			headings: document.headings(startingAt: includeTitle ? 2 : 1), headingLanguages: headingLanguages)
 		try Task.checkCancellation()
 		let authored = HTMLPresentation.extractStyles(body)
 		let content = xhtml(title: bookTitle, language: language, body: authored.body,
@@ -80,10 +111,10 @@ nonisolated enum EPUBWriter {
 	"""
 
 	private static func packageDocument(title: String, language: String, references: [ExportImage],
-										images: ImageResources, styled: Bool) -> String {
+										images: ImageResources, styled: Bool, attachments: String, supplementary: String) -> String {
 		let identifier = "urn:uuid:\(UUID().uuidString.lowercased())"
 		let modified = ISO8601DateFormatter().string(from: Date())
-		var manifest = ""
+		var manifest = attachments
 		if styled {
 			manifest += "\t\t<item id=\"style\" href=\"style.css\" media-type=\"text/css\"/>\n"
 		}
@@ -133,7 +164,7 @@ nonisolated enum EPUBWriter {
 		\(manifest)	</manifest>
 			<spine>
 				<itemref idref="content"/>
-			</spine>
+		\(supplementary)	</spine>
 		</package>
 		"""
 	}
@@ -157,7 +188,7 @@ nonisolated enum EPUBWriter {
 		"""
 	}
 
-	private static func navigationDocument(title: String, language: String, headings: [ExportHeading]) -> String {
+	private static func navigationDocument(title: String, language: String, headings: [ExportHeading], headingLanguages: [String: String]) -> String {
 		func list(_ nodes: [ExportTableOfContents.Node], indent: String) -> String {
 			var items = indent + "<ol>\n"
 			if nodes.isEmpty {
@@ -165,7 +196,8 @@ nonisolated enum EPUBWriter {
 			}
 			for node in nodes {
 				let label = node.heading.content.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
-				items += indent + "\t<li><a href=\"content.xhtml#\(node.heading.identifier)\">\(escape(label))</a>"
+				let lang = headingLanguages[node.heading.identifier].map { " lang=\"\(escape($0))\" xml:lang=\"\(escape($0))\"" } ?? ""
+				items += indent + "\t<li><a\(lang) href=\"content.xhtml#\(node.heading.identifier)\">\(escape(label))</a>"
 				if !node.children.isEmpty {
 					items += "\n" + list(node.children, indent: indent + "\t\t") + indent + "\t"
 				}
@@ -180,9 +212,13 @@ nonisolated enum EPUBWriter {
 		return xhtml(title: label, language: language, body: body)
 	}
 
+	// The Markdown and authored HTML renderers share this allowlist for the current book only.
+	@TaskLocal private static var attachmentPaths: Set<String> = []
+
 	static func safeLinkHref(_ destination: String) -> String? {
 		guard let href = MarkdownRenderer.safeLinkDestination(destination),
-			href.hasPrefix("#") || URL(string: href)?.scheme != nil else { return nil }
+			href.hasPrefix("#") || URL(string: href)?.scheme != nil ||
+			attachmentPaths.contains(String(href.prefix { $0 != "#" && $0 != "?" })) else { return nil }
 		return href
 	}
 

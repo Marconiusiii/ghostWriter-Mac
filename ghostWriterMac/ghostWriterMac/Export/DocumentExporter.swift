@@ -176,12 +176,17 @@ nonisolated struct DocumentExporter: Sendable {
 		let data = try input(source, destination, snapshot, name)
 		let deck = try presentation(decoded(data, name: name), title: name, language: language)
 		let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
+		let outputData = try await presentationData(deck, resources: resources)
+		return ExportResourceWriter(destination: destination, data: outputData,
+			review: resources.review, folder: nil, copies: [])
+	}
+
+	func presentationData(_ deck: PowerPointWriter.Presentation, resources: ProjectExportResources) async throws -> Data {
 		let local = localImages(for: deck, resources: resources)
 		guard !resources.referencesDestination else { throw Failure.sameFile }
 		let images = try await PowerPointImageLoader.load(sources: deck.sources, localImages: local)
 		for source in local.keys where images[source] == nil { resources.unavailableImage(source) }
-		return ExportResourceWriter(destination: destination, data: try deck.data(images: images),
-			review: resources.review, folder: nil, copies: [])
+		return try deck.data(images: images)
 	}
 
 	private func convert(_ data: Data, source: URL?, title: String, language: String, resources: ProjectExportResources) throws -> Data {

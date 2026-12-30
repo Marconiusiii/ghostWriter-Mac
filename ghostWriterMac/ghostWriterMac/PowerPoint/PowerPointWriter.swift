@@ -21,12 +21,16 @@ nonisolated enum PowerPointWriter {
 		var titleContent: [ExportBlock]
 		var titleNotes: [ExportBlock]
 		var slides: [Slide]
+		var metadataTitle: String?
+		var destinations: [String: Int] = [:]
 	}
 
 	private struct Slide {
 		var title: [ExportInline]
 		var content: [ExportBlock]
 		var notes: [ExportBlock]
+		var language: String?
+		var startsChapter = false
 	}
 
 	private struct TextRun {
@@ -158,15 +162,18 @@ nonisolated enum PowerPointWriter {
 		var relationships: [Relationship] = []
 		var media: [MediaPart] = []
 		var nextRelationship = 10
+		var destinations: [String: Int] = [:]
 
 		mutating func addHyperlink(_ target: String) -> String {
 			let id = "rId\(nextRelationship)"
 			nextRelationship += 1
+			let slide = destinations[target]
+			let kind = slide == nil ? "hyperlink" : "slide"
 			relationships.append(Relationship(
 				id: id,
-				type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
-				target: target,
-				external: true
+				type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/\(kind)",
+				target: slide.map { "slide\($0).xml" } ?? target,
+				external: slide == nil
 			))
 			return id
 		}
@@ -198,7 +205,7 @@ nonisolated enum PowerPointWriter {
 		let language: String
 
 		init(title: String, document: ExportDocument, style: PresentationStyle, language: String) {
-			deck = makeDeck(title: title, document: document)
+			deck = compilationDeck(title: title, document: document)
 			self.style = style
 			self.language = language
 		}
@@ -230,7 +237,7 @@ nonisolated enum PowerPointWriter {
 		}
 
 		var entries = baseEntries(
-			title: deck.title,
+			title: deck.metadataTitle ?? deck.title,
 			slideCount: allSlides.count,
 			notesCount: noteSlideNumbers.count,
 			style: style,
@@ -242,8 +249,9 @@ nonisolated enum PowerPointWriter {
 		for (offset, slide) in allSlides.enumerated() {
 			try Task.checkCancellation()
 			let number = offset + 1
-			let isTitleSlide = number == 1
-			var context = SlideContext(measurements: measurements)
+			let isTitleSlide = number == 1 || slide.startsChapter
+			let language = slide.language ?? documentLanguage
+			var context = SlideContext(measurements: measurements, destinations: deck.destinations)
 			let images = prepareImages(
 				collectImages(in: slide.content),
 				resolvedImages: resolvedImages
@@ -251,7 +259,7 @@ nonisolated enum PowerPointWriter {
 			if images.count > 4 {
 				throw PowerPointExportError.tooManyImages(slide.title.plainText)
 			}
-			let content = styledContent(slide.content, language: documentLanguage, style: style, subtitle: isTitleSlide)
+			let content = styledContent(slide.content, language: language, style: style, subtitle: isTitleSlide)
 			let hasTables = content.contains { if case .table = $0 { return true }; return false }
 			let paragraphs = content.flatMap { item -> [Paragraph] in
 				if case .text(let paragraphs) = item { return paragraphs }
@@ -263,7 +271,7 @@ nonisolated enum PowerPointWriter {
 				tableContent: hasTables ? content : nil,
 				images: images,
 				isTitleSlide: isTitleSlide,
-				language: documentLanguage,
+				language: language,
 				mediaNumber: &mediaNumber,
 				context: &context
 			)
@@ -281,7 +289,7 @@ nonisolated enum PowerPointWriter {
 					target: "../notesSlides/notesSlide\(number).xml"
 				))
 				entries["ppt/notesSlides/notesSlide\(number).xml"] = data(
-					try notesSlideXML(blocks: slide.notes, language: documentLanguage, measurements: measurements)
+					try notesSlideXML(blocks: slide.notes, language: language, measurements: measurements)
 				)
 				entries["ppt/notesSlides/_rels/notesSlide\(number).xml.rels"] = data(
 					relationshipsXML([
@@ -316,6 +324,36 @@ nonisolated enum PowerPointWriter {
 	}
 
 	// MARK: - Markdown to slides
+
+	private static func compilationDeck(title: String, document: ExportDocument) -> Deck {
+		guard !document.compilationSections.isEmpty else { return makeDeck(title: title, document: document) }
+		var slides = [Slide]()
+		var destinations = [String: Int]()
+		var heading = 0
+		for (index, section) in document.compilationSections.enumerated() {
+			let blocks = Array(document.blocks[section.start..<section.end])
+			let part = makeDeck(title: section.title, document: ExportDocument(blocks: blocks))
+			var number = slides.count + 1
+			destinations["#document-\(index + 1)"] = number
+			// Only top-level H2s start slides. Nested headings target the slide containing them.
+			for block in blocks {
+				if case .heading(2, _) = block { number += 1 }
+				for _ in ExportDocument(blocks: [block]).headings() {
+					heading += 1
+					destinations["#heading-\(heading)"] = number
+				}
+			}
+			slides.append(Slide(title: [.text(part.title)], content: part.titleContent,
+				notes: part.titleNotes, language: section.language, startsChapter: true))
+			for var slide in part.slides {
+				slide.language = section.language
+				slides.append(slide)
+			}
+		}
+		let first = slides[0]
+		return Deck(title: first.title.plainText, titleContent: first.content, titleNotes: first.notes,
+			slides: Array(slides.dropFirst()), metadataTitle: title, destinations: destinations)
+	}
 
 	private static func makeDeck(title: String, document: ExportDocument) -> Deck {
 		var deckTitle = title.isEmpty ? String(localized: "Presentation") : title
@@ -815,7 +853,8 @@ nonisolated enum PowerPointWriter {
 			let color = run.hyperlink == nil ? paragraph.color : paragraph.linkColor
 			let hyperlinkXML: String
 			if let rawTarget = run.hyperlink, let target = MarkdownRenderer.safeLinkDestination(rawTarget) {
-				hyperlinkXML = "<a:hlinkClick r:id=\"\(context.addHyperlink(target))\"/>"
+				let action = context.destinations[target] == nil ? "" : " action=\"ppaction://hlinksldjump\""
+				hyperlinkXML = "<a:hlinkClick r:id=\"\(context.addHyperlink(target))\"\(action)/>"
 			} else {
 				hyperlinkXML = ""
 			}
