@@ -31,6 +31,7 @@ nonisolated enum MarkdownToWordConverter {
 
 	static func document(from markdown: String, thematicSeparator: ThematicSeparator = .none, checkCancellation: () throws -> Void) rethrows -> WordDocumentModel {
 		try checkCancellation()
+		let authoredMarkdown = markdown
 		let markdown = AuthoredHTML.semanticMarkdown(markdown)
 		var lines = markdown.components(separatedBy: "\n")
 		let notes = MarkdownFootnotes(lines: &lines)
@@ -54,7 +55,8 @@ nonisolated enum MarkdownToWordConverter {
 			blocks.removeLast()
 		}
 
-		let content = markdown.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+		// Comments still separate an opening title and subtitle.
+		let content = authoredMarkdown.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 		func heading(at index: Int) -> (level: Int, next: Int)? {
 			guard index < content.count else { return nil }
 			let line = content[index].trimmingCharacters(in: .whitespaces)

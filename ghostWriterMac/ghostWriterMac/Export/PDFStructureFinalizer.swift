@@ -96,6 +96,19 @@ nonisolated enum PDFStructureFinalizer {
 		guard let joins = continuations(root: structureRoot, objects: byID, depths: continuedDepths) else { return nil }
 		func owner(_ id: Int) -> Int { joins[id] ?? id }
 
+		// A simple item's text belongs directly to LBody. Keep compound and
+		// continued bodies intact, including links, figures and nested lists.
+		let continued = Set(joins.keys).union(joins.values)
+		var directBodies: [Int: PDFObject] = [:]
+		for body in objects where hasName("LBody", for: "S", in: body.body) {
+			guard !continued.contains(body.number), let children = childIDs(body),
+				children.count == 1, let id = children.first, !continued.contains(id),
+				let span = byID[id], hasName("Span", for: "S", in: span.body),
+				integerValue("/K", in: span.body) != nil,
+				indirectReference("/Pg", in: span.body) != nil else { continue }
+			directBodies[id] = body
+		}
+
 		let pageIndexByObject = Dictionary(
 			uniqueKeysWithValues: pages.enumerated().map { ($0.element.number, $0.offset) }
 		)
@@ -116,8 +129,8 @@ nonisolated enum PDFStructureFinalizer {
 					let markedContentID = integerValue("/K", in: object.body)
 			else { continue }
 			if artifactObjects.contains(object.number) { continue }
-			parentEntries[pageIndex][markedContentID] =
-				"\(owner(object.number)) \(object.generation) R"
+			let leaf = directBodies[object.number] ?? object
+			parentEntries[pageIndex][markedContentID] = "\(owner(leaf.number)) \(leaf.generation) R"
 		}
 
 		guard let catalog = objects.first(where: { hasName("Catalog", for: "Type", in: $0.body) }) else { return nil }
@@ -360,15 +373,16 @@ nonisolated enum PDFStructureFinalizer {
 				&& hasName("Span", for: "S", in: $0.body)
 		}
 		for (span, actualText) in zip(spans, actualTexts) {
-			replacements.append(Replacement(
-				number: span.number,
-				generation: span.generation,
-				body: replacingPDFString(
-					"/ActualText",
-					with: actualText,
-					in: span.body
-				)
-			))
+			let leaf = directBodies[span.number] ?? span
+			var body = leaf.body
+			if leaf.number != span.number {
+				guard let page = indirectReference("/Pg", in: span.body),
+					let mcid = integerValue("/K", in: span.body) else { return nil }
+				body = body.replacingOccurrences(of: #"/K\s*\[[^\]]*\]"#,
+					with: "/Pg \(page) /K \(mcid)", options: .regularExpression)
+			}
+			replacements.append(Replacement(number: leaf.number, generation: leaf.generation,
+				body: replacingPDFString("/ActualText", with: actualText, in: body)))
 		}
 
 		if !joins.isEmpty || !artifacts.isEmpty {
@@ -453,7 +467,7 @@ nonisolated enum PDFStructureFinalizer {
 		var output = Data(data[..<first.offset])
 		guard output.starts(with: Data("%PDF-1.".utf8)) else { return nil }
 		output.replaceSubrange(5..<8, with: "2.0".utf8)
-		let rewritten = Set(replacements.map(\.number)).union(streams.keys)
+		let rewritten = Set(replacements.map(\.number)).union(streams.keys).union(directBodies.keys)
 		var offsets: [(number: Int, generation: Int, offset: Int)] = []
 		for (index, entry) in originalEntries.enumerated() where !rewritten.contains(entry.number) {
 			let end = index + 1 < originalEntries.count ? originalEntries[index + 1].offset : previousOffset

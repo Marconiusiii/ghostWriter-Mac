@@ -109,7 +109,7 @@ nonisolated enum TaggedPDFWriter {
 		// The language is not set here. CGPDFContext accepts a languageText
 		// property and then discards it, so it is written into the catalog
 		// when the structure tree is finalized.
-		let opening = ExportTableOfContents.openingTitleBlockCount(document.blocks)
+		let opening = contentsPages == nil ? 0 : ExportTableOfContents.openingTitleBlockCount(document.blocks)
 		let headings = contentsPages == nil ? [] : Array(document.headings().dropFirst(opening > 0 ? 1 : 0))
 		func firstChapter(_ blocks: ArraySlice<ExportBlock>, state: inout RenderState) {
 			draw(Array(blocks.prefix(opening)), state: &state)
@@ -121,6 +121,11 @@ nonisolated enum TaggedPDFWriter {
 			draw(Array(blocks.dropFirst(opening)), state: &state)
 		}
 		tagged(.document, state: &state) { state in
+			if document.blocks.isEmpty && document.compilationSections.isEmpty {
+				// Quartz otherwise attaches an empty marked-content sequence to Document.
+				tagged(.paragraph, state: &state) { _ in }
+				return
+			}
 			if document.compilationSections.isEmpty {
 				firstChapter(document.blocks[...], state: &state)
 			}
@@ -285,12 +290,18 @@ nonisolated enum TaggedPDFWriter {
 	// MARK: - Block dispatch
 
 	private static func draw(_ blocks: [ExportBlock], state: inout RenderState) {
-		for block in FootnoteMark.listBlocks(blocks) {
+		let ordered = FootnoteMark.listBlocks(blocks)
+		for (index, block) in ordered.enumerated() {
 			if Task.isCancelled { return }
 			switch block {
 			case .html(_, let fallback): draw(fallback, state: &state)
 			case .heading(let level, let content):
-				drawHeading(level: level, content: content, state: &state)
+				var following: ExportList?
+				if index + 1 < ordered.count, case .list(let list) = ordered[index + 1],
+					let first = list.items.first, FootnoteMark.definition(in: first.content) == nil {
+					following = list
+				}
+				drawHeading(level: level, content: content, state: &state, following: following)
 
 			case .paragraph(let content):
 				// A paragraph holding nothing but images is the markdown idiom
@@ -391,7 +402,7 @@ nonisolated enum TaggedPDFWriter {
 			style.color = PDFPalette.secondary
 			drawParagraph(
 				[.text("[Image not available: \(alt)]")],
-				tag: .caption,
+				tag: .paragraph,
 				state: &state,
 				style: style
 			)
@@ -490,7 +501,8 @@ nonisolated enum TaggedPDFWriter {
 		level: Int,
 		content: [ExportInline],
 		state: inout RenderState,
-		registersDestination: Bool = true
+		registersDestination: Bool = true,
+		following: ExportList? = nil
 	) {
 		guard !content.isEffectivelyEmpty else { return }
 
@@ -507,7 +519,18 @@ nonisolated enum TaggedPDFWriter {
 		// Keep a heading with at least the first line of what follows. A
 		// heading stranded at the foot of a page reads as though its section
 		// were empty.
-		let needed = PDFTextLayout.height(of: lines) + metrics.body * 2
+		let height = PDFTextLayout.height(of: lines)
+		var needed = height + metrics.body * 2
+		if let following {
+			let heading = height + metrics.paragraphSpacing / 2
+			let room = pageHeight - heading
+			let plan = listSpace(following, width: state.availableWidth, resources: state.resources)
+			if plan.full <= room {
+				needed = heading + plan.full
+			} else if plan.full > pageHeight {
+				needed = heading + (plan.first <= room ? plan.first : plan.line)
+			}
+		}
 		ensureSpace(needed, state: &state)
 
 		var destinations: [String] = []
@@ -690,11 +713,81 @@ nonisolated enum TaggedPDFWriter {
 
 	// MARK: - Lists
 
+	private static let markerWidth: CGFloat = 22
+	private static var pageHeight: CGFloat { contentTop - contentBottom }
+
+	private struct ListSpace {
+		let line: CGFloat
+		let first: CGFloat
+		let full: CGFloat
+	}
+
+	private static func itemText(_ item: ExportListItem, width: CGFloat, resources: ProjectExportResources,
+		budget: ExportImageResource.Budget) -> NSAttributedString {
+		var content = item.content
+		if let task = item.taskState {
+			content.insert(.text(task.spokenPrefix + " "), at: 0)
+		}
+		return inlineText(content, style: .init(size: PDFTextLayout.metrics.body),
+			width: width, resources: resources, budget: budget)
+	}
+
+	// Stop at a pageful. Measurement must not consume the export's image allowance.
+	private static func listSpace(_ list: ExportList, width: CGFloat, resources: ProjectExportResources,
+		budget: ExportImageResource.Budget = .init()) -> ListSpace {
+		let metrics = PDFTextLayout.metrics
+		let bodyWidth = width - markerWidth
+		var firstLine: CGFloat = 0
+		var firstItem: CGFloat = 0
+		var height: CGFloat = 0
+		for (index, item) in list.items.enumerated() {
+			if Task.isCancelled { break }
+			let text = itemText(item, width: bodyWidth, resources: resources, budget: budget)
+			let lines = PDFTextLayout.lines(for: text, width: bodyWidth)
+			let line = lines.first?.height ?? metrics.body * 1.4
+			let own = max(line, PDFTextLayout.height(of: lines))
+			let total = itemHeight(own, children: item.children, width: bodyWidth, resources: resources, budget: budget)
+			if index == 0 {
+				firstLine = line
+				firstItem = total <= pageHeight ? total : own
+			}
+			if index > 0 { height += metrics.lineSpacing }
+			height += total
+			if height > pageHeight { break }
+		}
+		return ListSpace(line: firstLine, first: firstItem, full: height)
+	}
+
+	private static func itemHeight(_ own: CGFloat, children: [ExportBlock], width: CGFloat,
+		resources: ProjectExportResources, budget: ExportImageResource.Budget) -> CGFloat {
+		let metrics = PDFTextLayout.metrics
+		var height = own
+		var gap = metrics.lineSpacing
+		for child in children {
+			if height > pageHeight { break }
+			switch child {
+			case .list(let nested):
+				height += gap + listSpace(nested, width: width, resources: resources, budget: budget).full
+				gap = metrics.lineSpacing + metrics.paragraphSpacing / 2
+			case .paragraph(let content) where standaloneImages(in: content).isEmpty:
+				let text = inlineText(content, style: .init(size: metrics.body), width: width, resources: resources, budget: budget)
+				height += gap + PDFTextLayout.height(of: PDFTextLayout.lines(for: text, width: width))
+				gap = metrics.paragraphSpacing
+			default:
+				// Other block types have their own page-break rules.
+				return .infinity
+			}
+		}
+		return height
+	}
+
 	private static func drawList(_ list: ExportList, state: inout RenderState) {
 		let metrics = PDFTextLayout.metrics
-		// Room for "10." at body size, so two-digit lists do not collide with
-		// their text.
-		let markerWidth = CGFloat(22)
+		if state.cursor < contentTop {
+			let plan = listSpace(list, width: state.availableWidth, resources: state.resources)
+			let start = plan.first <= pageHeight ? plan.first : plan.line
+			ensureSpace(plan.full <= pageHeight ? plan.full : start, state: &state)
+		}
 		var number = list.start
 
 		state.orderedLists.append(list.isOrdered)
@@ -703,14 +796,7 @@ nonisolated enum TaggedPDFWriter {
 				let marker = list.isOrdered ? "\(number)." : "•"
 				number += 1
 
-				tagged(.listItem, state: &state) { state in
-					drawListItem(
-						item,
-						marker: marker,
-						markerWidth: markerWidth,
-						state: &state
-					)
-				}
+				drawListItem(item, marker: marker, state: &state)
 			}
 		}
 
@@ -720,61 +806,52 @@ nonisolated enum TaggedPDFWriter {
 	private static func drawListItem(
 		_ item: ExportListItem,
 		marker: String,
-		markerWidth: CGFloat,
 		state: inout RenderState
 	) {
 		let metrics = PDFTextLayout.metrics
-		let style = PDFTextLayout.InlineStyle(size: metrics.body)
-
-		// The item's own text, indented to leave room for the marker.
-		var content = item.content
-		if let task = item.taskState {
-			// A checkbox glyph is either silent or read as a symbol name, so
-			// the state is stated in words. This matches how the HTML and Word
-			// exports handle task lists.
-			content.insert(.text(task.spokenPrefix + " "), at: 0)
-		}
-
-		let attributed = inlineText(content, style: style, width: state.availableWidth - markerWidth, resources: state.resources, budget: state.imageBudget)
+		let width = state.availableWidth - markerWidth
+		let attributed = itemText(item, width: width, resources: state.resources, budget: state.imageBudget)
 		let textInset = state.leftInset + markerWidth
-		let lines = PDFTextLayout.lines(
-			for: attributed,
-			width: contentWidth - textInset
-		)
+		let lines = PDFTextLayout.lines(for: attributed, width: width)
+		let line = lines.first?.height ?? metrics.body * 1.4
+		let own = max(line, PDFTextLayout.height(of: lines))
+		let total = item.children.isEmpty ? own : itemHeight(own, children: item.children,
+			width: width, resources: state.resources, budget: .init())
+		ensureSpace(total <= pageHeight ? total : (own <= pageHeight ? own : line), state: &state)
 
-		let firstLineHeight = lines.first?.height ?? metrics.body * 1.4
-		ensureSpace(firstLineHeight, state: &state)
+		// Start the item after any page break so its first child is the label.
+		tagged(.listItem, state: &state) { state in
+			// The marker is tagged as a label, which keeps it out of the item's
+			// text but still in the reading order — a reader that announces list
+			// position uses it, and one that does not simply skips it.
+			let markerBaseline = state.cursor - (lines.first?.ascent ?? metrics.body)
+			tagged(.label, state: &state) { state in
+				let markerString = NSAttributedString(
+					string: marker,
+					attributes: [
+						.font: NSFont.systemFont(ofSize: metrics.body),
+						.foregroundColor: PDFPalette.text
+					]
+				)
+				let markerLine = CTLineCreateWithAttributedString(markerString)
+				state.context.textPosition = CGPoint(
+					x: margin + state.leftInset,
+					y: markerBaseline
+				)
+				CTLineDraw(markerLine, state.context)
+			}
 
-		// The marker is tagged as a label, which keeps it out of the item's
-		// text but still in the reading order — a reader that announces list
-		// position uses it, and one that does not simply skips it.
-		let markerBaseline = state.cursor - (lines.first?.ascent ?? metrics.body)
-		tagged(.label, state: &state) { state in
-			let markerString = NSAttributedString(
-				string: marker,
-				attributes: [
-					.font: NSFont.systemFont(ofSize: metrics.body),
-					.foregroundColor: PDFPalette.text
-				]
-			)
-			let markerLine = CTLineCreateWithAttributedString(markerString)
-			state.context.textPosition = CGPoint(
-				x: margin + state.leftInset,
-				y: markerBaseline
-			)
-			CTLineDraw(markerLine, state.context)
+			let outerInset = state.leftInset
+			state.leftInset = textInset
+
+			tagged(.listBody, state: &state) { state in
+				drawLines(lines, attributed: attributed, state: &state)
+				state.cursor -= metrics.lineSpacing
+				draw(item.children, state: &state)
+			}
+
+			state.leftInset = outerInset
 		}
-
-		let outerInset = state.leftInset
-		state.leftInset = textInset
-
-		tagged(.listBody, state: &state) { state in
-			drawLines(lines, attributed: attributed, state: &state)
-			state.cursor -= metrics.lineSpacing
-			draw(item.children, state: &state)
-		}
-
-		state.leftInset = outerInset
 	}
 
 	// MARK: - Block quotes
@@ -842,7 +919,7 @@ nonisolated enum TaggedPDFWriter {
 			labelStyle.color = PDFPalette.secondary
 			drawParagraph(
 				[.text("Code, \(language):")],
-				tag: .caption,
+				tag: .paragraph,
 				state: &state,
 				style: labelStyle,
 				spacingAfter: metrics.lineSpacing

@@ -38,6 +38,12 @@ enum CompilationPDFExportChecks {
 			}
 		}
 
+		let numbered = (1...60).map { "\($0). Station \($0)" }.joined(separator: "\n")
+		let route = chapter(0, "# Opening\n\n" + numbered)
+		let stations = try await export([route, second], pages: false)
+		try verify(stations.pageCount > 1)
+		try TaggedPDFExportChecks.checkLists(Data(contentsOf: target), styles: ["Decimal"], count: 60)
+
 		let rich = try await export(originals, pages: true)
 		let syntax = String(decoding: try Data(contentsOf: target), as: UTF8.self)
 		for token in ["/H1", "/H2", "/Table", "/TH", "/TD", "/Figure", "/Alt", "/SD", "/FENote"] {

@@ -5,7 +5,7 @@ enum CompilationWordExportChecks {
 		let originals = try CompilationTextExportChecks.chapters(in: root)
 		let chapters = originals.map { chapter in
 			CompilationSource(sourceURL: chapter.sourceURL,
-				markdown: "1. First item\n2. Next item\n\n" + chapter.markdown,
+				markdown: "1. **First item**\n2. Next item\n\n" + chapter.markdown,
 				language: chapter.language, libraryRoot: root)
 		}
 		let file = root.appendingPathComponent("Book.docx")
@@ -22,6 +22,7 @@ enum CompilationWordExportChecks {
 				_ = try WordXMLTreeParser.parse(bytes, partName: name)
 			}
 			let xml = try WordExportChecks.documentXML(data)
+			try verify(xml.contains("<w:b/><w:lang w:val=\"es-MX\"/>"))
 			for token in ["w:name=\"GWDocument1\"", "w:name=\"GWDocument2\"", "w:anchor=\"GWDocument1\"",
 						"w:anchor=\"GWHeading2\"", "w:lang w:val=\"en-CA\"", "w:lang w:val=\"es-MX\"",
 						"First cover", "Second cover", "w:tblHeader", "GWNoteRef1_1", "GWNoteRef2_1"] {

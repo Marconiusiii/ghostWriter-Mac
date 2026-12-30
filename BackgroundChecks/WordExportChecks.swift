@@ -47,6 +47,13 @@ enum WordExportChecks {
 		func prepare(_ text: String) throws -> ExportResourceWriter {
 			try options.prepare(source: file, to: target, language: "fr", snapshot: Data(text.utf8), project: project)
 		}
+		let separated = MarkdownToWordConverter.document(from: "# Trip\n\n<!-- break -->\n\n## Route")
+		guard case .paragraph(let opening) = separated.blocks.first else { throw CheckFailure() }
+		try verify(opening.openingStyle == nil)
+		let rich = try documentXML(prepare("**Bold** *Italic* ~~Strike~~ `Code`").data)
+		for property in ["<w:b/>", "<w:i/>", "<w:strike/>", "<w:rStyle w:val=\"HTMLCode\"/>"] {
+			try verify(rich.contains(property + "</w:rPr>"), property)
+		}
 		let plan = try prepare(markdown)
 		try verify(!plan.review.required && plan.folder == nil, "\(plan.review)")
 		try plan.write()

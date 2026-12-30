@@ -366,13 +366,8 @@ nonisolated enum WordprocessingMLWriter {
 			}
 			return runXML(fallback, context: &context)
 		}
-		var properties = styleRunProperties(context.openingRunStyle)
+		var properties = styleRunProperties(context.openingRunStyle, run: run)
 		if let language = context.language { properties += "<w:lang w:val=\"\(xmlAttribute(language))\"/>" }
-		if run.bold { properties += "<w:b/>" }
-		if run.italic { properties += "<w:i/>" }
-		if run.underline { properties += "<w:u w:val=\"single\"/>" }
-		if run.strikethrough { properties += "<w:strike/>" }
-		if run.inlineCode { properties += "<w:rStyle w:val=\"HTMLCode\"/>" }
 		let rPr = properties.isEmpty ? "" : "<w:rPr>\(properties)</w:rPr>"
 		let pieces = run.text.components(separatedBy: "\n")
 		let content = pieces.enumerated().map { offset, piece in
@@ -601,15 +596,20 @@ nonisolated enum WordprocessingMLWriter {
 		return "<w:sectPr>\(references)<w:pgSz w:w=\"\(twips(page?.width ?? 612))\" w:h=\"\(twips(page?.height ?? 792))\"/><w:pgMar w:top=\"\(twips(page?.top ?? 72))\" w:right=\"\(twips(page?.right ?? 72))\" w:bottom=\"\(twips(page?.bottom ?? 72))\" w:left=\"\(twips(page?.left ?? 72))\" w:header=\"360\" w:footer=\"360\"/>\(differentFirstPage ? "<w:titlePg/>" : "")</w:sectPr>"
 	}
 
-	private static func styleRunProperties(_ style: WordThemeStyle?, defaultSize: Double? = nil, defaultBold: Bool = false, defaultFont: String? = nil) -> String {
-		var xml = ""
+	private static func styleRunProperties(_ style: WordThemeStyle?, run: WordRun? = nil, defaultSize: Double? = nil, defaultBold: Bool = false, defaultFont: String? = nil) -> String {
+		// Keep direct formatting and theme properties in WordprocessingML order.
+		var xml = run?.inlineCode == true ? "<w:rStyle w:val=\"HTMLCode\"/>" : ""
 		if let font = style?.font ?? defaultFont {
 			xml += "<w:rFonts w:ascii=\"\(xmlAttribute(font))\" w:hAnsi=\"\(xmlAttribute(font))\" w:eastAsia=\"\(xmlAttribute(font))\" w:cs=\"\(xmlAttribute(font))\"/>"
 		}
-		if let bold = style?.bold ?? (defaultBold ? true : nil) { xml += "<w:b w:val=\"\(bold ? 1 : 0)\"/>" }
-		if let italic = style?.italic { xml += "<w:i w:val=\"\(italic ? 1 : 0)\"/>" }
+		if run?.bold == true { xml += "<w:b/>" }
+		else if let bold = style?.bold ?? (defaultBold ? true : nil) { xml += "<w:b w:val=\"\(bold ? 1 : 0)\"/>" }
+		if run?.italic == true { xml += "<w:i/>" }
+		else if let italic = style?.italic { xml += "<w:i w:val=\"\(italic ? 1 : 0)\"/>" }
+		if run?.strikethrough == true { xml += "<w:strike/>" }
 		if let color = style?.color { xml += "<w:color w:val=\"\(color.uppercased())\"/>" }
 		if let size = style?.size ?? defaultSize { xml += "<w:sz w:val=\"\(Int((size * 2).rounded()))\"/>" }
+		if run?.underline == true { xml += "<w:u w:val=\"single\"/>" }
 		return xml
 	}
 

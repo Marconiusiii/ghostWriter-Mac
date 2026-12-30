@@ -67,6 +67,30 @@ enum TaggedPDFExportChecks {
 		let empty = try require(PDFDocument(data: export("")))
 		try verify(empty.pageCount == 1)
 
+		let lead = String(repeating: "Route notes.\n\n", count: 24)
+		let supplies = try export(lead + "## Supplies\n\n- Jacket\n- Compass\n- Water\n- Torch\n\n## Stops\n\n1. Station\n2. Bridge\n3. Cabin\n4. Lake")
+		let book = try require(PDFDocument(data: supplies))
+		try checkLists(supplies, styles: ["Disc", "Decimal"], count: 4)
+		try verify(book.pageCount == 2)
+		let next = try require(book.page(at: 1)?.string)
+		for word in ["Supplies", "Jacket", "Compass", "Water", "Torch"] {
+			try verify(next.contains(word), word)
+		}
+		let nested = (1...45).map { index in
+			"- Start\(index) " + String(repeating: "trail notes ", count: 16) + "End\(index)\n\t- Stop\(index)"
+		}.joined(separator: "\n")
+		let trips = try require(PDFDocument(data: export(nested)))
+		try verify(trips.pageCount > 1)
+		let pages = (0..<trips.pageCount).map { trips.page(at: $0)?.string ?? "" }
+		for index in 1...45 {
+			let page = try require(pages.first { $0.contains("Start\(index) ") })
+			try verify(page.contains("End\(index)") && page.contains("Stop\(index)"))
+		}
+		let links = try export("- Árbol\n- [Visit](https://example.org) and **read**")
+		try verify(String(decoding: links, as: UTF8.self).contains("/ActualText <FEFF00C100720062006F006C>"))
+		try verify(try checkLinkAssociations(links) == 1)
+		try verify(!syntax.contains("/S /Caption"))
+
 		let filler = String(repeating: "This paragraph moves the second reference onto a later page.\n\n", count: 45)
 		let notes = try export("First[^a].\n\n\(filler)Second[^a].\n\n[^a]: One note.")
 		try verify(try checkLinkAssociations(notes) == 4)
@@ -104,6 +128,57 @@ enum TaggedPDFExportChecks {
 		}
 		try checkImages(root: root, options: options)
 		print("Tagged PDF structure, links, footnotes, pagination, contents, images and recovery passed")
+	}
+
+	static func checkLists(_ data: Data, styles: [String], count: Int) throws {
+		// Walk the live structure, not every dictionary left in the PDF file.
+		let provider = try require(CGDataProvider(data: data as CFData))
+		let document = try require(CGPDFDocument(provider))
+		var rootRef: CGPDFDictionaryRef?
+		try verify(CGPDFDictionaryGetDictionary(try require(document.catalog), "StructTreeRoot", &rootRef))
+		func name(_ element: CGPDFDictionaryRef, _ key: String) -> String? {
+			var value: UnsafePointer<CChar>?
+			guard CGPDFDictionaryGetName(element, key, &value), let value else { return nil }
+			return String(cString: value)
+		}
+		func children(_ element: CGPDFDictionaryRef) -> [CGPDFDictionaryRef] {
+			var single: CGPDFDictionaryRef?
+			if CGPDFDictionaryGetDictionary(element, "K", &single), let single { return [single] }
+			var array: CGPDFArrayRef?
+			guard CGPDFDictionaryGetArray(element, "K", &array), let array else { return [] }
+			return (0..<CGPDFArrayGetCount(array)).compactMap { index in
+				var child: CGPDFDictionaryRef?
+				return CGPDFArrayGetDictionary(array, index, &child) ? child : nil
+			}
+		}
+		var lists: [String] = []
+		var visited = Set<CGPDFDictionaryRef>()
+		func visit(_ node: CGPDFDictionaryRef) throws {
+			guard visited.insert(node).inserted else {
+				throw CheckFailure()
+			}
+			let items = children(node)
+			if name(node, "S") == "L" {
+				var attributes: CGPDFDictionaryRef?
+				try verify(CGPDFDictionaryGetDictionary(node, "A", &attributes))
+				let style = try require(attributes)
+				lists.append(try require(name(style, "ListNumbering")))
+				try verify(items.count == count)
+				for item in items {
+					try verify(name(item, "S") == "LI")
+					let parts = children(item)
+					try verify(parts.compactMap { name($0, "S") } == ["Lbl", "LBody"])
+					let body = try require(parts.last)
+					var mcid: CGPDFInteger = 0
+					var actual: CGPDFStringRef?
+					try verify(CGPDFDictionaryGetInteger(body, "K", &mcid))
+					try verify(CGPDFDictionaryGetString(body, "ActualText", &actual))
+				}
+			}
+			for child in items { try visit(child) }
+		}
+		try visit(try require(rootRef))
+		try verify(lists == styles)
 	}
 
 	private static func checkStructure(_ data: Data) throws {
