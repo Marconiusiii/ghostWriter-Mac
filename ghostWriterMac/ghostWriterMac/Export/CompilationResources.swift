@@ -7,17 +7,38 @@ nonisolated final class CompilationResources {
 	private var names = Set<String>()
 	private var staged = [URL: String]()
 	private(set) var linkedAssets = [String]()
+	private let destination: URL?
+	private let copyImages: Bool
+	private(set) var companion: URL?
+	private(set) var copies = [ExportResourceWriter.Copy]()
+	private var published = [URL: String]()
+	private let imageBudget = ExportImageResource.Budget()
 
-	init(directory: URL, title: String) {
-		self.directory = directory
+	init(title: String, destination: URL? = nil, copyImages: Bool = false) throws {
+		self.destination = destination
+		self.copyImages = copyImages
+		let files = FileManager.default
+		directory = files.temporaryDirectory.appendingPathComponent("ghostWriter-Compilation-\(UUID())", isDirectory: true)
+		try files.createDirectory(at: directory, withIntermediateDirectories: false)
 		let name = title.replacingOccurrences(of: "/", with: "-")
 		folder = DocumentAssetNaming.available(for: directory.appendingPathComponent(name + ".md"))
 	}
+
+	func cleanUp() { try? FileManager.default.removeItem(at: directory) }
 
 	func stage(_ reference: String, from source: CompilationSource, image: Bool) throws -> String {
 		try Task.checkCancellation()
 		do {
 			let url = try source.relativeResource(reference)
+			if let destination {
+				guard !DocumentExporter.sameFile(url, destination),
+					url.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath() else {
+					throw DocumentExporter.Failure.sameFile
+				}
+				if !image && !ProjectExportResources.linkedExtensions.contains(url.pathExtension.lowercased()) {
+					throw ProjectResourceResolver.Failure.invalidReference
+				}
+			}
 			let relative: String
 			if let existing = staged[url] {
 				relative = existing
@@ -44,11 +65,39 @@ nonisolated final class CompilationResources {
 				names.insert(name)
 				staged[url] = relative
 			}
-			if !image, !linkedAssets.contains(relative) { linkedAssets.append(relative) }
+			// References going to Finder must never point at the temporary directory.
+			var path = relative
+			if let destination, !image || copyImages {
+				if let existing = published[url] {
+					path = existing
+				} else {
+					let output = companion ?? ExportResourceWriter.availableFolder(for: destination)
+					companion = output
+					let file = directory.appendingPathComponent(relative)
+					// Copied HTML images bypass the renderer's embedding pass. Apply
+					// the same file checks and aggregate limits before publishing them.
+					let contents: ExportResourceWriter.Copy.Contents
+					if destination.pathExtension.lowercased() == "html",
+						image || ExportImageResource.mediaType(for: file.pathExtension) != nil {
+						guard let validated = ExportImageResource.readImage(file, budget: imageBudget) else {
+							throw ProjectResourceResolver.Failure.unavailable
+						}
+						contents = .image(validated.data)
+					} else {
+						contents = .linked(file, nil)
+					}
+					path = ProjectExportResources.relativePath(folder: output, name: file.lastPathComponent)
+					copies.append(.init(name: file.lastPathComponent, contents: contents))
+					published[url] = path
+				}
+			}
+			if !image, !linkedAssets.contains(path) { linkedAssets.append(path) }
 			// Only links carry a query or fragment. Image readers need the exact staged filename.
-			return image ? relative : relative + reference.drop { $0 != "?" && $0 != "#" }
+			return image ? path : path + reference.drop { $0 != "?" && $0 != "#" }
 		} catch is CancellationError {
 			throw CancellationError()
+		} catch let failure as DocumentExporter.Failure {
+			throw failure
 		} catch {
 			let path = DocumentStorageKey.key(for: source.sourceURL, relativeTo: source.libraryRoot)
 			throw Failure(reference: reference, document: path, cause: error)

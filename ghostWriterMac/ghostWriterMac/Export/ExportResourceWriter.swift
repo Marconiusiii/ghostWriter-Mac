@@ -14,7 +14,8 @@ nonisolated struct ExportResourceWriter: Sendable {
 	struct Copy: Sendable {
 		enum Contents: Sendable {
 			case image(Data)
-			case linked(URL, ProjectFolder.Access)
+			// Private compilation staging files need no security-scoped bookmark.
+			case linked(URL, ProjectFolder.Access?)
 		}
 		let name: String
 		let contents: Contents
@@ -110,6 +111,7 @@ nonisolated struct ExportResourceWriter: Sendable {
 		} catch {
 			for url in created { unlink(url.path) }
 			if let createdFolder { rmdir(createdFolder.path) }
+			if error is CancellationError { throw CancellationError() }
 			if let failure = error as? DocumentExporter.Failure { throw failure }
 			throw DocumentExporter.Failure.write(destination.lastPathComponent)
 		}

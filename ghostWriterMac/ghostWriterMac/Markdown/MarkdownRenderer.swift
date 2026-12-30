@@ -69,6 +69,32 @@ nonisolated enum MarkdownRenderer {
 		return styles + output
 	}
 
+	static func compilationHTML(_ document: ExportDocument, resources: ProjectExportResources,
+								output: HTMLExportOutput, includesTableOfContents: Bool) throws -> String {
+		// One renderer keeps heading numbers, image limits and footnote links continuous.
+		var renderer = Renderer(referenceCounts: FootnoteMark.referenceCounts(in: document),
+			project: resources, embedLocalImages: false, identifiesHeadings: true, formatted: true)
+		let indent = output == .completeDocument ? "\t\t\t" : ""
+		let inner = indent + "\t"
+		var lines = [String]()
+		for (index, section) in document.compilationSections.enumerated() {
+			try Task.checkCancellation()
+			lines.append(indent + "<section id=\"document-\(index + 1)\" lang=\"\(escape(section.language))\">")
+			let blocks = Array(document.blocks[section.start..<section.end])
+			if index == 0 && includesTableOfContents {
+				let opening = ExportTableOfContents.openingTitleBlockCount(blocks)
+				let headings = Array(document.headings().dropFirst(opening > 0 ? 1 : 0))
+				lines.append(renderer.render(Array(blocks.prefix(opening)), indent: inner))
+				lines.append(ExportTableOfContents.html(headings, indent: inner))
+				lines.append(renderer.render(Array(blocks.dropFirst(opening)), indent: inner))
+			} else {
+				lines.append(renderer.render(blocks, indent: inner))
+			}
+			lines.append(indent + "</section>")
+		}
+		return lines.filter { !$0.isEmpty }.joined(separator: "\n")
+	}
+
 	private static func containsLevelOneHeading(_ blocks: [ExportBlock]) -> Bool {
 		blocks.contains { block in
 			switch block {

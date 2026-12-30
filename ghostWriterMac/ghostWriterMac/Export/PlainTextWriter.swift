@@ -14,15 +14,20 @@
 
 import Foundation
 
-nonisolated enum PlainTextWriter {
+nonisolated struct PlainTextWriter {
+	private let compilation: Bool
 
 	/// Wrapping width for underlines and table rules. Chosen to stay readable
 	/// in a terminal or a mail body without forcing hard wraps on the text
 	/// itself, which is left unwrapped so the reader's own software can reflow.
-	private static let ruleWidth = 72
+	private let ruleWidth = 72
 
 	static func write(title: String, markdown: String, preparedDocument: ExportDocument? = nil, thematicSeparator: ThematicSeparator = .none) -> String {
 		let document = preparedDocument ?? MarkdownDocumentParser.parse(markdown)
+		return Self(compilation: !document.compilationSections.isEmpty).write(document, title: title, thematicSeparator: thematicSeparator)
+	}
+
+	private func write(_ document: ExportDocument, title: String, thematicSeparator: ThematicSeparator) -> String {
 		var output: [String] = []
 
 		// The document title is not part of the markdown body, so it is added
@@ -45,7 +50,7 @@ nonisolated enum PlainTextWriter {
 
 	// MARK: - Blocks
 
-	private static func render(_ blocks: [ExportBlock], indent: String, thematicSeparator: ThematicSeparator) -> [String] {
+	private func render(_ blocks: [ExportBlock], indent: String, thematicSeparator: ThematicSeparator) -> [String] {
 		var output: [String] = []
 
 		for block in blocks {
@@ -110,7 +115,7 @@ nonisolated enum PlainTextWriter {
 		return output
 	}
 
-	private static func renderList(_ list: ExportList, indent: String, thematicSeparator: ThematicSeparator) -> [String] {
+	private func renderList(_ list: ExportList, indent: String, thematicSeparator: ThematicSeparator) -> [String] {
 		var output: [String] = []
 		var number = list.start
 
@@ -144,7 +149,7 @@ nonisolated enum PlainTextWriter {
 	/// come from the widest cell, so the grid holds together when read in a
 	/// monospaced context, and each row still reads as a sensible line when it
 	/// does not.
-	private static func renderTable(_ table: ExportTable, indent: String) -> [String] {
+	private func renderTable(_ table: ExportTable, indent: String) -> [String] {
 		let columnCount = table.columnCount
 		guard columnCount > 0 else { return [] }
 
@@ -191,7 +196,7 @@ nonisolated enum PlainTextWriter {
 	/// Renders inline spans as prose. Emphasis carries no plain-text
 	/// equivalent, so it is dropped rather than approximated with asterisks —
 	/// the markup would be read aloud and the emphasis still would not be.
-	static func inline(_ spans: [ExportInline]) -> String {
+	private func inline(_ spans: [ExportInline]) -> String {
 		var result = ""
 
 		for span in spans {
@@ -211,7 +216,8 @@ nonisolated enum PlainTextWriter {
 				let label = inline(content)
 				// A bare URL used as its own label would otherwise be printed
 				// twice.
-				result += label == destination ? label : "\(label) (\(destination))"
+				result += label == destination || (compilation && destination.hasPrefix("#"))
+					? label : "\(label) (\(destination))"
 			case .image(let image):
 				if let alt = image.alternativeText, !alt.isEmpty {
 					result += "[Image: \(alt)]"

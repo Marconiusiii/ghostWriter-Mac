@@ -3,7 +3,7 @@ import Foundation
 // One export pass. Resolve authored destinations directly, without preview link tokens.
 nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private typealias Reference = ProjectResourceResolver.Reference
-	private static let linkedExtensions: Set<String> = [
+	static let linkedExtensions: Set<String> = [
 		"md", "markdown", "pdf", "txt", "rtf", "html", "htm", "csv", "doc", "docx",
 		"ppt", "pptx", "xls", "xlsx", "pages", "numbers", "key", "epub", "png", "jpg",
 		"jpeg", "svg", "gif", "webp", "heic", "tif", "tiff", "wav", "mp3", "m4a", "mov", "mp4"
@@ -166,6 +166,10 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 			number += 1
 		}
 		copies.append(.init(name: name, contents: contents))
+		return Self.relativePath(folder: folder, name: name)
+	}
+
+	static func relativePath(folder: URL, name: String) -> String {
 		let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
 		let path = [folder.lastPathComponent, name].map {
 			$0.addingPercentEncoding(withAllowedCharacters: allowed)!

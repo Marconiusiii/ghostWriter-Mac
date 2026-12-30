@@ -34,18 +34,21 @@ nonisolated enum CompilationDocument {
 	) async throws -> Result {
 		try Task.checkCancellation()
 		guard !sources.isEmpty else { throw CompilationSourceError.empty }
-		let files = FileManager.default
-		let root = files.temporaryDirectory.appendingPathComponent("ghostWriter-Compilation-\(UUID())", isDirectory: true)
-		try files.createDirectory(at: root, withIntermediateDirectories: false)
-		defer { try? files.removeItem(at: root) }
-		let resources = CompilationResources(directory: root, title: title)
-		let document = try AuthoredHTML.$resolvingResources.withValue(true) {
-			try assemble(sources, options: options, resources: resources)
-		}
+		let resources = try CompilationResources(title: title)
+		defer { resources.cleanUp() }
+		let document = try prepare(sources, options: options, resources: resources)
 		try Task.checkCancellation()
-		let result = try await write(document, root)
+		let result = try await write(document, resources.directory)
 		try Task.checkCancellation()
 		return result
+	}
+
+	static func prepare(_ sources: [CompilationSource], options: Options,
+						resources: CompilationResources) throws -> ExportDocument {
+		guard !sources.isEmpty else { throw CompilationSourceError.empty }
+		return try AuthoredHTML.$resolvingResources.withValue(true) {
+			try assemble(sources, options: options, resources: resources)
+		}
 	}
 
 	private static func assemble(_ sources: [CompilationSource], options: Options,
