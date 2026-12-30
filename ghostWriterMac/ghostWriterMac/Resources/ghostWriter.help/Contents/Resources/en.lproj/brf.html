@@ -1,0 +1,35 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<title>Prepare a BRF file for reading or embossing</title>
+	<meta name="description" content="Choose a braille code, set the number of cells and lines on a page and add page numbers for embossing.">
+	<meta name="keywords" content="BRF, Braille Ready Format, braille display, embosser, page numbers, cells per line, contracted, uncontracted, UEB, braille code">
+	<link rel="stylesheet" type="text/css" href="help.css">
+</head>
+<body>
+	<h1><a name="gw-brf"></a>Prepare a BRF file for reading or embossing</h1>
+	<p>Choose Braille Ready Format (.brf) when the reader or embosser needs braille laid out in fixed lines and pages. For a book with navigable sections and publication details, see <a href="ebraille.html">Create an eBraille publication</a>.</p>
+	<h2><a name="gw-code"></a>Choose a braille code</h2>
+	<p>Choose File &gt; Export (Command+E), then Braille Ready Format. In Braille Code, choose the system and grade the reader uses. The code determines how the words are written in braille. It does not translate the words into another language.</p>
+	<ul>
+		<li>For English, choose Unified English Braille or US English braille. Grade 1 is uncontracted. Grade 2 uses contractions.</li>
+		<li>Spanish offers uncontracted and contracted braille.</li>
+		<li>German offers Basisschrift, Vollschrift and Kurzschrift.</li>
+		<li>Dutch uses uncontracted six-dot braille.</li>
+	</ul>
+	<p>For example, if a reader requests contracted UEB, choose Unified English Braille, grade 2.</p>
+	<h2><a name="gw-output"></a>Set up the page</h2>
+	<ol>
+		<li>In Output, choose Braille Display for an electronic copy or Embossed Output for a copy to emboss.</li>
+		<li>For embossing, choose whether to Include Braille Page Numbers. Each number occupies the last line of the page, leaving one fewer line for text.</li>
+		<li>Under Layout, choose Common Page for 40 cells by 25 lines. For another size, choose Custom Braille Page and set Cells per Line and Lines per Page.</li>
+		<li>Choose Export and save the .brf file.</li>
+	</ol>
+	<p>For example, if your embosser fits 38 cells across and 25 lines down, choose 38 and 25. With page numbers on, 24 lines remain for content. Match the available space on the paper after margins.</p>
+	<h2><a name="gw-check-brf"></a>Check the result</h2>
+	<p>Open the file in a BRF reader or on the intended display. Check the first heading, list indentation and a page break. For embossing, try a sample page before running a long document.</p>
+	<p>BRF includes image descriptions as braille text. To distribute the graphic itself with the publication, see <a href="ebraille.html#gw-tactile">Include a tactile graphic</a>.</p>
+	<p><a href="index.html">ghostWriter Markdown Help</a></p>
+</body>
+</html>

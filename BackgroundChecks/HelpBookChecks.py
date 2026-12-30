@@ -134,13 +134,19 @@ def check(app=None):
 	XML.parse(home.path)
 	require(home.title == TITLE and home.meta.get("appletitle") == IDENTIFIER, "Incorrect Help home page")
 	require([p for p in pages.values() if "appletitle" in p.meta] == [home], "Multiple AppleTitle pages")
-	for topic in ("getting-started.html", "writing-and-editing.html"):
-		require(topic in pages and topic in home.links and home.path.name in pages[topic].links,
+	topics = (
+		"getting-started", "writing-and-editing", "documents", "import", "images-and-links",
+		"reading-and-appearance", "styler", "export", "presentations", "compilations",
+		"brf", "ebraille", "accessibility", "keyboard-shortcuts"
+	)
+	require(home.headings == [1] + [2] * 7, "Expected seven Help sections")
+	for slug in topics:
+		require(f"{slug}.html" in pages, f"Missing Help topic {slug}")
+	for topic in pages.keys() - {home.path.name}:
+		require(topic in home.links and home.path.name in pages[topic].links,
 			f"Missing navigation between the Help home page and {topic}")
 	writing = pages["writing-and-editing.html"]
 	require(writing.path.name in pages["getting-started.html"].links, "Missing link to Writing and Editing")
-	for anchor in writing.anchors[1:]:
-		require(f"{writing.path.name}#{anchor}" in home.links, f"Missing Help home link to {anchor}")
 	for page in pages.values():
 		for link in page.links:
 			name, _, anchor = link.partition("#")

@@ -1,0 +1,38 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<title>Keep images and linked files with a document</title>
+	<meta name="description" content="Write image paths, grant folder access, locate missing pictures and share a working copy.">
+	<meta name="keywords" content="images, pictures, alt text, links, paths, missing files, unavailable, website root, folder access, permissions, embed">
+	<link rel="stylesheet" type="text/css" href="help.css">
+</head>
+<body>
+	<h1><a name="gw-images-and-links"></a>Keep images and linked files with a document</h1>
+	<p>An image in Markdown has two parts. The text in brackets describes it. The location in parentheses tells ghostWriter where to find it.</p>
+	<h2><a name="gw-paths"></a>Refer to a nearby image</h2>
+	<p>Save the Markdown file first. If the picture is beside it, use the filename. If the picture is in a folder beside it, include the folder name.</p>
+	<pre><code>![The path forks just before the bridge](fork.jpg)
+![The east path ends at the mill](maps/east.png)</code></pre>
+	<p>These locations are relative to the document. You can move the whole project without rewriting them as long as the files keep the same arrangement.</p>
+	<p>A link to a file uses the same pattern without the exclamation point, as in <code>[Trail guide](guide.pdf)</code>.</p>
+	<h2><a name="gw-absolute"></a>Use a file elsewhere on your Mac</h2>
+	<p>A full location such as <code>/Users/Lee/Pictures/mill.jpg</code> points to a particular place on your Mac. If the picture is outside your project, open Settings &gt; General &gt; File Access, choose Add Folder and select the folder containing the picture.</p>
+	<p>Another reader is unlikely to have that file in the same place. For a single web page to send, <a href="export.html#gw-html-images">embed the local images</a>.</p>
+	<p>A web address beginning with <code>https://</code> points to an online file. Local image options apply to files on your computer.</p>
+	<h2><a name="gw-access"></a>Give ghostWriter access to project files</h2>
+	<p>Opening a Markdown file may give ghostWriter access to the document alone. With the file open outside the Library, choose File &gt; Allow Folder Access. Select the folder that contains the document and its pictures, then choose Allow Read and Write Access. For several related projects, you can select their shared parent folder.</p>
+	<p>To review access, choose Settings &gt; General &gt; File Access. Use Add Folder or Remove Folder to change the list.</p>
+	<h2><a name="gw-root"></a>Work on a website</h2>
+	<p>If your website uses paths such as <code>/images/mill.jpg</code>, open the Markdown file outside the Library and choose Tools &gt; Set Website Root. Select the folder that contains the site’s images folder. The opening slash refers to the top of the site for these links.</p>
+	<h2><a name="gw-missing"></a>Find a missing image</h2>
+	<p>A picture can appear in Render View on your Mac while the exported file still depends on the original picture. Check the location in parentheses and the image options for your export.</p>
+	<ul>
+		<li>If ghostWriter asks for access, choose Allow Folder Access and select the folder containing the files.</li>
+		<li>If a picture has moved, choose Locate Image to select it. Choose Containing Folder to look for pictures together. If you corrected the problem in Finder, choose Retry.</li>
+		<li>When asked whether to save located images in the Library, choose Save Images to update the document’s references, or Use Once for this export.</li>
+	</ul>
+	<p>If you continue without missing files, check the result before sending it. For a Library copy you plan to use on another device, <a href="documents.html#gw-in-place">include local images when saving</a>.</p>
+	<p><a href="index.html">ghostWriter Markdown Help</a></p>
+</body>
+</html>

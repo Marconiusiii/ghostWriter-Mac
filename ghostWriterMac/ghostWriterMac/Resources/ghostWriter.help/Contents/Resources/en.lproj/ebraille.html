@@ -1,0 +1,35 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<title>Create an eBraille publication</title>
+	<meta name="description" content="Set publication details, choose a braille code and include image descriptions and tactile graphics.">
+	<meta name="keywords" content="eBraille, ebrl, braille book, metadata, author, producer, copyright date, transcription, tactile graphics, images">
+	<link rel="stylesheet" type="text/css" href="help.css">
+</head>
+<body>
+	<h1><a name="gw-ebraille"></a>Create an eBraille publication</h1>
+	<p>Choose eBraille (.ebrl) for a braille book that readers can navigate by heading in a compatible reading app. Use <a href="brf.html">BRF</a> when you need a specific number of cells and lines per page.</p>
+	<h2><a name="gw-prepare-book"></a>Prepare the text</h2>
+	<p>Use a level 1 heading for the title and lower levels for sections. Open the Document Outline with Command+Shift+O to check the order. For separate chapter files, <a href="compilations.html">export the folder as a compilation</a>.</p>
+	<p>Choose Tools &gt; Document Language, select the language of the original text and choose Save. Check Braille Code when exporting, especially if you work in several languages.</p>
+	<h2><a name="gw-defaults"></a>Reuse publication details</h2>
+	<p>Open Settings &gt; eBraille. Choose a Preferred Braille Code and enter details that stay the same across publications, such as the organization producing the braille edition. These settings supply starting values for future exports. You can change them for an individual book.</p>
+	<h2><a name="gw-publication"></a>Complete the publication information</h2>
+	<p>Choose File &gt; Export and select eBraille. Review the <a href="brf.html#gw-code">braille code and grade</a>. Complete these three fields to make Export available.</p>
+	<ul>
+		<li>Author identifies who wrote the original work. Enter Unknown if the author is unknown.</li>
+		<li>Produced By identifies the person or organization preparing the braille edition.</li>
+		<li>Copyright Date accepts a year, a year and month or a full date. For example, enter <code>2025</code>, <code>2025-09</code> or <code>2025-09-12</code>.</li>
+	</ul>
+	<p>Keep Complete Document selected for the entire work. Clear it for an excerpt, such as one chapter of a longer book. Expand Additional Metadata to record the source work, publisher, rights, subject, description or education level.</p>
+	<h2><a name="gw-tactile"></a>Include a tactile graphic</h2>
+	<p>Put the image description in square brackets. For a graphic already prepared for tactile reading, add the title <code>"tactile"</code> after the filename inside the parentheses.</p>
+	<pre><code>![The east path crosses the river at the mill](map.svg "tactile")</code></pre>
+	<p>This identifies the file as a tactile graphic. It does not convert a visual map into a raised drawing. The description and the graphic file are both required. If prompted, <a href="images-and-links.html#gw-missing">locate the missing file</a> before exporting.</p>
+	<p>For an ordinary illustration, omit the title. ghostWriter translates its description into braille. If the picture is purely decorative, leave the brackets empty.</p>
+	<h2><a name="gw-save-braille"></a>Save the book</h2>
+	<p>Choose Export to save the publication. Open it in an eBraille reader to review the chapter navigation and descriptions.</p>
+	<p><a href="index.html">ghostWriter Markdown Help</a></p>
+</body>
+</html>
