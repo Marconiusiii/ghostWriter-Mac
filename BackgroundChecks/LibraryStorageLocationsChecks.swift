@@ -1,7 +1,75 @@
 import AppKit
+import SwiftUI
 
 enum LibraryStorageLocationsChecks {
+	@MainActor private static func checkOrders(root: URL) async throws {
+		let suite = UUID().uuidString
+		let defaults = UserDefaults(suiteName: suite)!
+		defer { defaults.removePersistentDomain(forName: suite) }
+		let local = DocumentStorage(root: root.appendingPathComponent("On My Mac"))
+		let cloud = DocumentStorage(root: root.appendingPathComponent("Cloud Drive"), cloud: true)
+		var folders = [URL]()
+		for storage in [local, cloud] {
+			try storage.prepare()
+			let book = try storage.create("Magnificent Owls", in: storage.root, folder: true)
+			let chapter = try storage.create("Part One", in: book, folder: true)
+			for folder in [storage.root, book, chapter] {
+				folders.append(folder)
+				for title in ["Chapter 1", "Chapter 2", "Chapter 3"] {
+					_ = try storage.create(title, in: folder, folder: false)
+				}
+			}
+		}
+		var expected = [URL: [URL]]()
+		for mode in [LibraryPresentation.list, .columns] {
+			let store = DocumentStore(storage: local, defaults: defaults)
+			try await store.connectCloud(cloud, startup: true)
+			store.setPresentation(mode)
+			@Bindable var browser = store
+			let field = $browser.sort.field
+			for (index, folder) in folders.enumerated() {
+				store.navigate(.folder(folder))
+				try verify(store.directory == folder)
+				if let saved = expected[folder] {
+					try verify(field.wrappedValue == .manual && store.visible == saved)
+				} else {
+					try verify(field.wrappedValue == .modified)
+					field.wrappedValue = .manual
+				}
+				let rows = store.visible
+				let file = rows[1]
+				store.select(file)
+				try verify(store.sort.field == .manual && store.canReorder(file))
+				try verify(store.siblings(of: file) == rows)
+				let order = store.currentOrder(for: file, selection: store.selection)
+				try verify(DocumentStep.allCases.allSatisfy { order?.placement(for: $0) != nil })
+				let up = index.isMultiple(of: 2)
+				// The VoiceOver cursor can be on a different file than the table selection.
+				store.select(rows[0])
+				try verify(store.moveFromKeyboard(up ? .up : .down, focusedRow: file))
+				var moved = rows
+				moved.swapAt(1, up ? 0 : 2)
+				try verify(store.visible == moved && store.selected == file)
+				try verify(store.moveFromKeyboard(up ? .down : .up, focusedRow: nil))
+				try verify(store.visible == rows)
+				store.select(nil)
+				try verify(store.moveFromKeyboard(.bottom, focusedRow: file))
+				try verify(store.visible.last == file)
+				try verify(store.moveFromKeyboard(.top, focusedRow: file))
+				try verify(store.visible.first == file)
+				if !up {
+					try verify(store.moveFromKeyboard(.down, focusedRow: file))
+					try verify(store.moveFromKeyboard(.down, focusedRow: file))
+				}
+				try verify(store.visible == moved)
+				expected[folder] = moved
+			}
+		}
+		print("Manual movement in both views across local and cloud roots, sidebar folders, nested folders and relaunch passed")
+	}
+
 	@MainActor static func run(root: URL) async throws {
+		try await checkOrders(root: root.appendingPathComponent("Sorting"))
 		let suite = UUID().uuidString
 		let defaults = UserDefaults(suiteName: suite)!
 		defer { defaults.removePersistentDomain(forName: suite) }

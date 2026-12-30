@@ -49,7 +49,8 @@ enum LibraryColumnChecks {
 		try verify(store.openTargets(focusedRow: book) == [book])
 		try verify(store.count(showing: store.visible.count).total == 4)
 		store.sort.field = .manual
-		store.moveSelection(Array(drafts.prefix(2)), step: .bottom)
+		try verify(!store.moveFromKeyboard(.bottom, focusedRow: book))
+		try verify(store.moveFromKeyboard(.bottom, focusedRow: drafts[1]))
 		try verify(Array(store.visible.suffix(2)) == Array(drafts.prefix(2)))
 		store.setPresentation(.list)
 		try verify(store.selection == Set(drafts.prefix(2)) && store.directory == chapter)

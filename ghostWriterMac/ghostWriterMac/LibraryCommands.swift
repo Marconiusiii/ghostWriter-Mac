@@ -94,7 +94,7 @@ struct LibrarySelectionActions: View {
 			Button("Duplicate") { store.transfer(urls, operation: .duplicate) }
 				.keyboardShortcut(shortcuts ? KeyboardShortcut("d") : nil)
 			if let url = urls.first {
-				DocumentMovementActions(store: store, url: url, files: store.siblings(of: url),
+				DocumentMovementActions(store: store, url: url,
 					shortcuts: shortcuts, selection: urls)
 			}
 			Button("Move To...") { store.sheet = .move(urls) }
@@ -108,26 +108,15 @@ struct LibrarySelectionActions: View {
 struct DocumentMovementActions: View {
 	let store: DocumentStore
 	let url: URL
-	let files: [URL]
 	var shortcuts = false
 	var selection: [URL] = []
 
 	@ViewBuilder var body: some View {
-		if selection.count > 1 {
-			if let order = store.currentOrder(for: url, selection: Set(selection)) {
-				if order.placement(for: .up) != nil { action(.up, .upArrow) }
-				if order.placement(for: .down) != nil { action(.down, .downArrow) }
-				if order.placement(for: .top) != nil { action(.top, .upArrow, end: true) }
-				if order.placement(for: .bottom) != nil { action(.bottom, .downArrow, end: true) }
-			}
-		} else if store.canReorder(url), let index = files.firstIndex(of: url) {
-			let pinned = store.metadata.details(for: url).pinned
-			let up = index > 0 && store.metadata.details(for: files[index - 1]).pinned == pinned
-			let down = index + 1 < files.count && store.metadata.details(for: files[index + 1]).pinned == pinned
-			if up { action(.up, .upArrow) }
-			if down { action(.down, .downArrow) }
-			if up { action(.top, .upArrow, end: true) }
-			if down { action(.bottom, .downArrow, end: true) }
+		if let order = store.currentOrder(for: url, selection: Set(selection)) {
+			if order.placement(for: .up) != nil { action(.up, .upArrow) }
+			if order.placement(for: .down) != nil { action(.down, .downArrow) }
+			if order.placement(for: .top) != nil { action(.top, .upArrow, end: true) }
+			if order.placement(for: .bottom) != nil { action(.bottom, .downArrow, end: true) }
 		}
 	}
 
@@ -178,9 +167,9 @@ struct LibraryContextActions: View {
 		} else if let url = urls.first {
 			if url.hasDirectoryPath {
 				FolderContextMenu(store: store, url: url, includeExport: true)
-				DocumentMovementActions(store: store, url: url, files: store.siblings(of: url))
+				DocumentMovementActions(store: store, url: url)
 			} else {
-				DocumentContextMenu(store: store, url: url, files: store.siblings(of: url))
+				DocumentContextMenu(store: store, url: url)
 			}
 		}
 	}

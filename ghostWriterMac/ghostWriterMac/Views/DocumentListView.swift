@@ -176,6 +176,15 @@ struct DocumentListView: View {
 					if !event.isARepeat { paste(moving: flags.contains(.option)) }
 					return true
 				}
+				let modifiers = flags.subtracting([.numericPad, .function])
+				if modifiers == [.command, .control] || modifiers == [.command, .control, .shift],
+					let arrow = event.specialKey, arrow == .upArrow || arrow == .downArrow {
+					let up = arrow == .upArrow
+					let end = modifiers.contains(.shift)
+					if end && event.isARepeat { return true }
+					return store.moveFromKeyboard(end ? (up ? .top : .bottom) : (up ? .up : .down),
+						focusedRow: focusedRow)
+				}
 				guard !store.selection.isEmpty else { return false }
 				if flags == .command, event.specialKey == .delete {
 					if !event.isARepeat { store.transfer(store.orderedItems(store.selection), operation: .trash) }
@@ -188,15 +197,7 @@ struct DocumentListView: View {
 					else { store.transfer(items, operation: .duplicate) }
 					return true
 				}
-				guard flags.subtracting([.numericPad, .function]) == [.command, .control, .shift],
-					store.documentDrag.source == nil, let arrow = event.specialKey,
-					arrow == .upArrow || arrow == .downArrow else { return false }
-				let items = store.orderedItems(store.selection)
-				let step: DocumentStep = arrow == .upArrow ? .top : .bottom
-				guard let first = items.first,
-					store.currentOrder(for: first, selection: Set(items))?.placement(for: step) != nil else { return false }
-				if !event.isARepeat { store.moveSelection(items, step: step) }
-				return true
+				return false
 			}
 		}
 		.focusedValue(\.libraryBrowser, store)
@@ -237,11 +238,6 @@ struct DocumentListView: View {
 			}
 			if press.phase == .down, modifiers == .command, press.key == .downArrow, let openSelection {
 				openSelection()
-				return .handled
-			}
-			guard let url = store.selection.first else { return .ignored }
-			if modifiers == [.command, .control], store.canReorder(url), store.documentDrag.source == nil {
-				store.moveSelection(store.orderedItems(store.selection), step: press.key == .upArrow ? .up : .down)
 				return .handled
 			}
 			return .ignored
@@ -318,7 +314,7 @@ private struct LibraryRows: View {
 				if store.selection.count > 1 && store.selection.contains(url) {
 					LibrarySelectionActions(store: store, urls: store.orderedItems(store.selection))
 				} else {
-					DocumentMovementActions(store: store, url: url, files: items)
+					DocumentMovementActions(store: store, url: url)
 					Button("Move To...") { store.sheet = .move([url]) }
 				}
 			}

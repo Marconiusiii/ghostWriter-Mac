@@ -115,6 +115,23 @@ extension DocumentStore {
 							source: url, metadata: metadata)
 	}
 
+	@discardableResult
+	func moveFromKeyboard(_ step: DocumentStep, focusedRow: URL?) -> Bool {
+		guard sheet == nil, documentDrag.activeSource == nil else { return false }
+		let items: [URL]
+		if let row = focusedRow {
+			guard displaysRow(row) else { return false }
+			items = self.items(for: row)
+		} else {
+			guard !selection.isEmpty, selection.allSatisfy(displaysRow) else { return false }
+			items = orderedItems(selection)
+		}
+		guard let source = items.first, let order = currentOrder(for: source, selection: Set(items)) else { return false }
+		// At a boundary, keep the selection on the item being moved.
+		if let placement = order.placement(for: step) { commit(order, placement: placement) }
+		return true
+	}
+
 	func moveSelection(_ urls: [URL], step: DocumentStep) {
 		guard let source = urls.first, let order = currentOrder(for: source, selection: Set(urls)),
 			let placement = order.placement(for: step) else { return }

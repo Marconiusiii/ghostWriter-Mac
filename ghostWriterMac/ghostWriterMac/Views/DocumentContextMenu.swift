@@ -3,7 +3,6 @@ import SwiftUI
 struct DocumentContextMenu: View {
 	let store: DocumentStore
 	let url: URL
-	let files: [URL]
 
 	var body: some View {
 		Button("Open") { store.open(url) }
@@ -20,7 +19,7 @@ struct DocumentContextMenu: View {
 		DocumentLanguageButton(store: store, url: url)
 		DocumentMetadataActions(store: store, url: url)
 		Divider()
-		DocumentMovementActions(store: store, url: url, files: files)
+		DocumentMovementActions(store: store, url: url)
 		Button("Move To...") { store.sheet = .move([url]) }
 		Divider()
 		LibraryActions(store: store, url: url)

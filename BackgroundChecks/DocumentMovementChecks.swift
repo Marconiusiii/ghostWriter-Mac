@@ -103,6 +103,7 @@ enum DocumentMovementChecks {
 		try verify(store.moveItem(last, into: storage.root, position: 1))
 		try verify(store.visible == [first, last, second, third, fourth])
 		store.search = "Chapter"
+		try verify(!store.moveFromKeyboard(.down, focusedRow: last))
 		try verify(!store.moveItem(last, into: storage.root, position: 3))
 		store.search = ""
 		// Introduce folder rows after testing the document-only pin boundaries.
@@ -119,9 +120,11 @@ enum DocumentMovementChecks {
 		store.move(folder, step: .down)
 		store.setPresentation(.list)
 		store.listExpansion.insert(folder)
+		try verify(!store.moveFromKeyboard(.up, focusedRow: preface))
 		store.metadata.setSort(DocumentSort(field: .manual), for: folder)
 		let rootOrder = store.sort.manualOrder
-		store.move(preface, step: .up)
+		store.select(folder)
+		try verify(store.moveFromKeyboard(.up, focusedRow: preface))
 		try verify(store.children(in: folder) == [preface, ending] && store.selected == preface)
 		try verify(store.sort.manualOrder == rootOrder)
 		store.move(preface, step: .down)
