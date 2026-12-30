@@ -8,23 +8,28 @@ struct DocumentColumnView<Column: View>: View {
 
 	var body: some View {
 		let folders = store.displayedColumns
+		let minimumWidth = CGFloat(folders.count) * GhostSize.sidebar
 		GeometryReader { area in
-			ScrollViewReader { reader in
-				ScrollView(.horizontal) {
-					HSplitView {
-						ForEach(folders, id: \.self) { folder in
-							column(folder)
-								.frame(minWidth: GhostSize.sidebar)
-						}
-					}
-					.accessibilityLabel("Document Columns")
-					.frame(width: max(area.size.width, CGFloat(folders.count) * GhostSize.sidebar),
-						   height: area.size.height)
-					.id("columns")
+			let columns = HSplitView {
+				ForEach(folders, id: \.self) { folder in
+					column(folder)
+						.frame(minWidth: GhostSize.sidebar)
 				}
-				.defaultScrollAnchor(.trailing)
-				.onChange(of: folders) { _, _ in
-					reader.scrollTo("columns", anchor: .trailing)
+			}
+			.accessibilityLabel("Document Columns")
+			.frame(width: max(area.size.width, minimumWidth), height: area.size.height)
+
+			if minimumWidth <= area.size.width {
+				columns
+			} else {
+				ScrollViewReader { reader in
+					ScrollView(.horizontal) {
+						columns.id("columns")
+					}
+					.defaultScrollAnchor(.trailing)
+					.onChange(of: folders) { _, _ in
+						reader.scrollTo("columns", anchor: .trailing)
+					}
 				}
 			}
 		}
