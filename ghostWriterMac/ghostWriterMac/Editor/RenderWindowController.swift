@@ -121,7 +121,9 @@ final class RenderWindowController: NSWindowController, NSWindowDelegate {
 	}
 
 	func updateTitle() {
-		window?.title = "\(session.title) Render View"
+		guard let window, let manager else { return }
+		let title = manager.windowTitles(for: session).render
+		if window.title != title { window.title = title }
 	}
 
 	func windowDidBecomeKey(_ notification: Notification) {

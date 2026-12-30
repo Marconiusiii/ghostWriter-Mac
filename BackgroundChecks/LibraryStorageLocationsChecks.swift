@@ -21,6 +21,10 @@ enum LibraryStorageLocationsChecks {
 		try Data("Cloud chapter".utf8).write(to: second)
 		try store.reload()
 		guard let writer = store.open(first) else { throw CheckFailure() }
+		func titles(_ editor: EditorSession) -> DocumentWindowTitles {
+			store.windowTitles(for: editor, among: store.editorSessions.all)
+		}
+		try verify(titles(writer).editor == "Chapter Editor" && titles(writer).render == "Chapter Render View")
 		writer.buffer.selection = NSRange(location: 3, length: 0)
 		try verify(writer.save())
 		try await store.connectCloud(cloud)
@@ -28,6 +32,15 @@ enum LibraryStorageLocationsChecks {
 		try verify(store.directories == [cloud.root, other, local.root, book])
 		try verify(store.folderName(book) != store.folderName(other))
 		guard let reader = store.open(second) else { throw CheckFailure() }
+		try verify(titles(writer).editor == "Chapter, On My Mac, Editor")
+		try verify(titles(writer).render == "Chapter, On My Mac, Render View")
+		try verify(titles(reader).editor == "Chapter, iCloud Drive, Editor")
+		try verify(titles(reader).render == "Chapter, iCloud Drive, Render View")
+		try verify(writer.title == "Chapter" && reader.title == "Chapter")
+		guard let renamed = store.relocate(second, parent: other, name: "Draft") else { throw CheckFailure() }
+		try verify(titles(writer).editor == "Chapter Editor" && titles(reader).render == "Draft Render View")
+		try verify(store.relocate(renamed, parent: other, name: "Chapter") == second)
+		try verify(titles(writer).editor == "Chapter, On My Mac, Editor")
 		reader.buffer.selection = NSRange(location: 7, length: 0)
 		try verify(reader.save())
 		store.setLanguage("es", for: second)
@@ -76,6 +89,8 @@ enum LibraryStorageLocationsChecks {
 		clipboard.copy([first], from: store)
 		try verify(clipboard.paste(into: cloud.root, in: store, moving: true))
 		try verify(writer.url == copy && writer.details.pinned && !writer.details.included)
+		try verify(titles(writer).editor == "Chapter, iCloud Drive, Editor")
+		try verify(titles(reader).render == "Chapter, iCloud Drive, Book, Render View")
 		undo.undo()
 		try verify(writer.url == first && writer.buffer.position == 3 && writer.details.pinned)
 		undo.redo()
@@ -85,6 +100,8 @@ enum LibraryStorageLocationsChecks {
 		store.failure = nil
 		try verify(store.moveItem(other, into: book))
 		try verify(reader.url == book.appendingPathComponent("Book/Chapter.md") && reader.details.language == "es")
+		try verify(titles(writer).editor == "Chapter, On My Mac, Book, Editor")
+		try verify(titles(reader).editor == "Chapter, On My Mac, Book / Book, Editor")
 		undo.undo()
 		try verify(reader.url == second && reader.details.language == "es")
 		try verify(store.transfer([first, second], operation: .trash))
@@ -94,6 +111,11 @@ enum LibraryStorageLocationsChecks {
 		undo.redo()
 		for file in store.deleted { store.restore(file) }
 		try verify(store.deleted.isEmpty && store.containsItem(first) && store.containsItem(second))
+		guard let localEditor = store.open(first), let cloudEditor = store.open(second) else { throw CheckFailure() }
+		try verify(titles(localEditor).editor == "Chapter, On My Mac, Editor")
+		store.finish(cloudEditor)
+		try verify(titles(localEditor).editor == "Chapter Editor" && titles(localEditor).render == "Chapter Render View")
+		store.finish(localEditor)
 		let reopened = DocumentStore(storage: local, defaults: defaults)
 		try await reopened.connectCloud(cloud, startup: true)
 		try verify(reopened.directory == cloud.root)

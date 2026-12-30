@@ -31,7 +31,7 @@ import Observation
 		self.settings = settings
 		store.presentEditor = { [weak self] session, mode in self?.show(session, mode: mode) }
 		store.dismissEditor = { [weak self] session in self?.controller(for: session)?.close() }
-		store.updateTitle = { [weak self] session in self?.controller(for: session)?.updateTitle() }
+		store.updateTitle = { [weak self] _ in self?.refreshWindowTitles() }
 	}
 
 	func newDocument(tabIn parent: EditorWindowController? = nil) {
@@ -93,7 +93,7 @@ import Observation
 			}
 			let replacing = FileManager.default.fileExists(atPath: document.url.path)
 			try store.editorSessions.saveDraft(session, to: document, replacing: replacing)
-			controller(for: session)?.updateTitle()
+			refreshWindowTitles()
 			completion?(true)
 		} catch {
 			session.failure = error is LibraryError || error is DocumentAvailability ? error.localizedDescription :
@@ -197,6 +197,7 @@ import Observation
 		session.markdownEditor = window.initialFirstResponder as? NSTextView
 		let destination = parent?.window ?? controllers.first?.window
 		controllers.append(controller)
+		refreshWindowTitles()
 		if (mode ?? settings.documentOpening) == .tabs, let destination {
 			if destination.isMiniaturized { destination.deminiaturize(nil) }
 			destination.addTabbedWindow(window, ordered: .above)
@@ -294,8 +295,18 @@ import Observation
 		controller(for: active)?.focusRender()
 	}
 
-	func updatePreviewTitle(for session: EditorSession) {
-		previews.first { $0.session === session }?.updateTitle()
+	func windowTitles(for session: EditorSession) -> DocumentWindowTitles {
+		store.windowTitles(for: session, among: controllers.map(\.session))
+	}
+
+	private func refreshWindowTitles() {
+		let groups = Dictionary(grouping: controllers.map(\.session), by: \.title)
+		for editor in controllers {
+			let session = editor.session
+			let titles = store.windowTitles(for: session, among: groups[session.title] ?? [])
+			editor.updateTitle(titles.editor)
+		}
+		for preview in previews { preview.updateTitle() }
 	}
 
 	func transferPreview(of session: EditorSession, to destination: RenderWindowController) {
@@ -350,5 +361,6 @@ import Observation
 		for preview in previews { preview.editorClosed(controller) }
 		controllers.removeAll { $0 === controller }
 		if !controller.session.closed { store.finish(controller.session) }
+		refreshWindowTitles()
 	}
 }

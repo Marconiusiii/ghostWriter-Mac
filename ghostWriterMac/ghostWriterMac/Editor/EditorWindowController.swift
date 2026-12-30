@@ -133,16 +133,15 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 			guard let self else { return }
 			self.manager?.showPreview(for: self)
 		}
-		updateTitle()
 	}
 
 	@available(*, unavailable)
 	required init?(coder: NSCoder) { fatalError() }
 
-	func updateTitle() {
-		window?.representedURL = session.url
-		window?.title = "\(session.title) Editor"
-		manager?.updatePreviewTitle(for: session)
+	func updateTitle(_ title: String) {
+		guard let window else { return }
+		if window.representedURL != session.url { window.representedURL = session.url }
+		if window.title != title { window.title = title }
 	}
 
 	func showEditor() {
