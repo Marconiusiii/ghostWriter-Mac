@@ -11,6 +11,7 @@ enum CustomStylesheetChecks {
 		settings.renderSound = false
 		let file = root.appendingPathComponent("Author.css")
 		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+		try await checkPreviewAppearances(file: file, settings: settings)
 		let css = "body {color:navy} @media print { body {color:black} }"
 		try css.write(to: file, atomically: true, encoding: .utf8)
 		settings.defaultStyle = .custom(try CustomStylesheet(url: file))
@@ -64,6 +65,31 @@ enum CustomStylesheetChecks {
 			throw CheckFailure()
 		} catch is CustomStylesheet.Failure {}
 		print("Custom CSS selection, persistence, rereading, render snapshots, zoom and file errors passed")
+	}
+
+	private static func checkPreviewAppearances(file: URL, settings: AppSettings) async throws {
+		let appearance = settings.appearance
+		let originalStyle = settings.defaultStyle
+		for style in [DocumentStyle.ghostWriter, .standard] {
+			let html = try await style.sampleDocument()
+			try verify(html.contains("color-scheme: light dark") && html.contains("prefers-color-scheme: dark"))
+		}
+		let plain = try await DocumentStyle.none.sampleDocument()
+		try verify(!plain.contains("<style>"))
+		let fixed = "body { color: black; background: white; }"
+		let adaptive = fixed + "\n@media (prefers-color-scheme: dark) { body { color: white; background: black; } }"
+		try Data(fixed.utf8).write(to: file)
+		var style = DocumentStyle.custom(try CustomStylesheet(url: file))
+		for css in [fixed, adaptive, fixed] {
+			try Data(css.utf8).write(to: file, options: .atomic)
+			let sample = try await style.sampleDocument()
+			try verify(sample.contains("<style>" + css + "</style>"))
+			try verify(sample.contains("prefers-color-scheme: dark") == (css == adaptive))
+			try verify(try style.resolve() == .custom(css))
+			try verify(try String(contentsOf: file, encoding: .utf8) == css)
+		}
+		try verify(settings.appearance == appearance && settings.defaultStyle == originalStyle)
+		print("Built-in, unstyled, fixed and adaptive CSS preview source checks passed")
 	}
 
 	private static func checkLibrary(file: URL, css: String, root: URL) async throws {
