@@ -1163,7 +1163,7 @@ nonisolated enum PowerPointWriter {
 			? "<p:notesMasterIdLst><p:notesMasterId r:id=\"rId\(slideCount + 2)\"/></p:notesMasterIdLst>"
 			: ""
 		return xmlHeader + """
-		<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>\(slides)</p:sldIdLst>\(notesMaster)<p:sldSz cx="\(layout.width)" cy="\(layout.height)"/><p:notesSz cx="\(notesWidth)" cy="\(notesHeight)"/>\(defaultTextStyleXML)</p:presentation>
+		<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>\(notesMaster)<p:sldIdLst>\(slides)</p:sldIdLst><p:sldSz cx="\(layout.width)" cy="\(layout.height)"/><p:notesSz cx="\(notesWidth)" cy="\(notesHeight)"/>\(defaultTextStyleXML)</p:presentation>
 		"""
 	}
 

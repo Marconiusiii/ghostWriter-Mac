@@ -6,6 +6,19 @@ enum PowerPointExportChecks {
 		return parts.values.map { String(decoding: $0, as: UTF8.self) }.joined()
 	}
 
+	static func checkNotesMaster(_ parts: [String: Data], expected: Bool) throws {
+		let xml = String(decoding: parts["ppt/presentation.xml"] ?? Data(), as: UTF8.self)
+		guard let master = xml.range(of: "<p:sldMasterIdLst>"),
+			let slides = xml.range(of: "<p:sldIdLst>") else { throw CheckFailure() }
+		try verify((parts["ppt/notesMasters/notesMaster1.xml"] != nil) == expected)
+		if let notes = xml.range(of: "<p:notesMasterIdLst>") {
+			try verify(expected && master.lowerBound < notes.lowerBound && notes.lowerBound < slides.lowerBound,
+				"The notes master list must follow the slide master list and precede the slide list.")
+		} else {
+			try verify(!expected, "Missing notes master list")
+		}
+	}
+
 	static func run(root: URL) async throws {
 		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 		let source = root.appendingPathComponent("Presentation.md")
@@ -50,6 +63,7 @@ enum PowerPointExportChecks {
 				snapshot: Data(text.utf8), title: "Travel", project: project)
 			try verify(!plan.review.required && plan.folder == nil)
 			let parts = try WordPackage.entries(from: plan.data, withPrefix: "")
+			try checkNotesMaster(parts, expected: true)
 			for (path, bytes) in parts where path.hasSuffix(".xml") || path.hasSuffix(".rels") {
 				let parser = XMLParser(data: bytes)
 				parser.shouldProcessNamespaces = true
@@ -67,6 +81,9 @@ enum PowerPointExportChecks {
 			try verify(xml("slides/slide5.xml").isEmpty)
 			try verify(xml("theme/theme1.xml").contains(theme.palette.background))
 		}
+		let withoutNotes = try await request.preparePresentation(source: source, to: target, language: "en",
+			snapshot: Data("# Title\n\n## Slide\n\nBody".utf8), title: "Title", project: project)
+		try checkNotesMaster(WordPackage.entries(from: withoutNotes.data, withPrefix: "ppt/"), expected: false)
 		var custom = PresentationStyle()
 		custom.layout.size = .standard
 		custom[.heading].family = "GhostWriter Missing Heading Font"

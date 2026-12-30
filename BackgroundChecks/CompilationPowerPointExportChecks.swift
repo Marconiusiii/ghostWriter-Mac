@@ -40,6 +40,7 @@ enum CompilationPowerPointExportChecks {
 			try await CompilationFileWriter.write(title: "Book", sources: ordered, to: target,
 				options: options, preservesHeadings: false)
 			let parts = try WordPackage.entries(from: Data(contentsOf: target), withPrefix: "")
+			try PowerPointExportChecks.checkNotesMaster(parts, expected: true)
 			for (path, bytes) in parts where path.hasSuffix(".xml") || path.hasSuffix(".rels") {
 				let parser = XMLParser(data: bytes)
 				parser.shouldProcessNamespaces = true
@@ -66,6 +67,13 @@ enum CompilationPowerPointExportChecks {
 				try verify(try parts.values.contains(Data(contentsOf: source.sourceDirectory.appendingPathComponent("cover.png"))))
 			}
 		}
+		let withoutNotes = sources.map { source in
+			CompilationSource(sourceURL: source.sourceURL, markdown: "# Title\n\n## Slide\n\nBody",
+				language: source.language, libraryRoot: root)
+		}
+		try await CompilationFileWriter.write(title: "Book", sources: withoutNotes, to: target, options: options)
+		let parts = try WordPackage.entries(from: Data(contentsOf: target), withPrefix: "ppt/")
+		try PowerPointExportChecks.checkNotesMaster(parts, expected: false)
 		try await CompilationWordExportChecks.checkInterruptedExports(sources, target: target, request: options)
 		print("Compilation PowerPoint order, slide links, languages, notes, tables, style, images and recovery passed")
 	}
