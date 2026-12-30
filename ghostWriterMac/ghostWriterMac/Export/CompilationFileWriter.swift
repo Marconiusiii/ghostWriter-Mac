@@ -1,10 +1,12 @@
 import Foundation
 
 nonisolated enum CompilationFileWriter {
+	struct CompanionAccessRequired: Error {}
+
 	@concurrent
 	static func write(title: String, sources: [CompilationSource], to destination: URL,
 					options: DocumentExporter, preservesHeadings: Bool = true,
-					startsDocumentsOnNewPages: Bool = true) async throws {
+					startsDocumentsOnNewPages: Bool = true, canWriteCompanion: Bool = true) async throws {
 		try Task.checkCancellation()
 		guard let first = sources.first else { throw CompilationSourceError.empty }
 		guard destination.isFileURL, destination.pathExtension.lowercased() == options.format.rawValue else {
@@ -65,6 +67,9 @@ nonisolated enum CompilationFileWriter {
 			data = try CompilationTextWriter.data(document, title: title, language: first.language,
 				directory: resources.directory, destination: destination, options: options)
 		}
+		try Task.checkCancellation()
+		// A Save panel grants the chosen file alone. Request folder access only for actual copies.
+		if resources.companion != nil && !canWriteCompanion { throw CompanionAccessRequired() }
 		// Commit the document last. No cancellation point after the atomic replacement.
 		let writer = ExportResourceWriter(destination: destination, data: data, review: .init(),
 			folder: resources.companion, copies: resources.copies)

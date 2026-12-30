@@ -130,6 +130,7 @@ import Foundation
 		try await LibraryRecentsChecks.run(root: root.appendingPathComponent(".recents", isDirectory: true))
 		try await LibraryUndoChecks.run(root: root.appendingPathComponent(".undo", isDirectory: true))
 		try DocumentMovementChecks.run(root: root)
+		try await CompilationExportSettingsChecks.run(root: root.appendingPathComponent(".compilation-settings", isDirectory: true))
 		try await CompilationSelectionChecks.run(root: root.appendingPathComponent(".compilations", isDirectory: true))
 		try await CompilationSourceChecks.run(root: root.appendingPathComponent(".sources", isDirectory: true))
 		try await CompilationDocumentChecks.run(root: root.appendingPathComponent(".chapters", isDirectory: true))

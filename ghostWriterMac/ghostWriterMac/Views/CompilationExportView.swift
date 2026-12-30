@@ -4,12 +4,11 @@ struct CompilationExportView: View {
 	let store: DocumentStore
 	@Environment(\.dismiss) private var dismiss
 	@Environment(AppSettings.self) private var settings
-	@State private var htmlStyle: DocumentStyle?
-	@State private var epubStyle: DocumentStyle? = .standard
+	@State private var options = CompilationExportSettings()
+	@State private var showingOptions = false
 	@State private var exportTask: Task<Void, Never>?
 	@State private var selection: CompilationSelection
 	@State private var name: String
-	@State private var format = DocumentExportFormat.word
 	@State private var expanded = Set<URL>()
 	@State private var editing = false
 	@State private var selected: URL?
@@ -22,26 +21,22 @@ struct CompilationExportView: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
-			Group {
+			if showingOptions {
+				CompilationExportOptions(store: store, options: $options.current)
+					.disabled(exportTask != nil)
+			} else {
 				Text("Export Compilation").ghostHeading()
 				LabeledContent("Document Name") {
 					TextField("Document Name", text: $name, prompt: Text(""))
 						.labelsHidden().ghostField()
 				}
-				Picker("Format", selection: $format) {
+				Picker("Format", selection: $options.format) {
 					ForEach(DocumentExportFormat.allCases, id: \.self) { format in
 						Text(format.label).tag(format)
 					}
 				}
 				.pickerStyle(.menu)
 				.ghostControl()
-
-				if supportsStylesheets {
-					DocumentStylePicker(title: "Stylesheet", style: format == .html ? $htmlStyle : $epubStyle,
-						inherited: format == .html ? settings.defaultStyle : nil) { store.failure = $0 }
-						.pickerStyle(.menu)
-						.ghostControl()
-				}
 
 				VStack(alignment: .leading, spacing: GhostSpace.small) {
 					HStack(spacing: GhostSpace.row) {
@@ -89,9 +84,11 @@ struct CompilationExportView: View {
 					}
 				}
 			}
-			.disabled(exportTask != nil)
 
-			HStack {
+			HStack(spacing: GhostSpace.row) {
+				if showingOptions && exportTask == nil {
+					Button("Back") { showingOptions = false }.ghostSecondary()
+				}
 				Spacer()
 				if exportTask != nil { ProgressView("Exporting…") }
 				Button("Cancel") {
@@ -100,8 +97,13 @@ struct CompilationExportView: View {
 				}
 				.keyboardShortcut(editing ? nil : .cancelAction)
 				.ghostSecondary()
-				if supportsStylesheets && !editing && exportTask == nil {
+				if showingOptions && exportTask == nil {
 					Button("Export…", action: export)
+						.ghostPrimary()
+						.keyboardShortcut(.defaultAction)
+						.disabled(!options.current.canExport)
+				} else if !showingOptions && !editing {
+					Button("Continue", action: continueToOptions)
 						.ghostPrimary()
 						.keyboardShortcut(.defaultAction)
 						.disabled(title.isEmpty || selection.includedDocuments.isEmpty)
@@ -109,24 +111,28 @@ struct CompilationExportView: View {
 			}
 		}
 		.interactiveDismissDisabled(exportTask != nil)
-		.ghostSheet("Export Compilation")
+		.ghostSheet(showingOptions ? "Export Options" : "Export Compilation")
 		.frame(width: GhostSize.compilationWidth)
 		.onExitCommand(perform: finishEditingWithEscape)
 	}
 
-	private var supportsStylesheets: Bool { format == .html || format == .epub }
 	private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+	private func continueToOptions() {
+		guard !editing, !title.isEmpty, let first = selection.includedDocuments.first else { return }
+		let language = store.session(for: first)?.details.language ?? store.metadata.details(for: first).language
+		options.prepare(settings: settings, language: DocumentLanguage.resolvedTag(language))
+		showingOptions = true
+	}
+
 	private func export() {
-		guard supportsStylesheets, !editing, exportTask == nil, let window = NSApp.keyWindow else { return }
+		guard showingOptions, options.current.canExport, exportTask == nil,
+			let window = NSApp.keyWindow else { return }
 		let title = title
 		let selection = selection
 		let root = store.root
-		var options = DocumentExporter()
-		options.format = format
-		options.style = htmlStyle ?? settings.defaultStyle
-		options.epubStyle = epubStyle ?? .standard
-		options.usesSmartPunctuation = settings.usesSmartPunctuation
+		let request = options.request(settings: settings, presentation: store.presentationStyles.selected.style)
+		let format = request.options.format
 		let panel = NSSavePanel()
 		panel.allowedContentTypes = [format.contentType]
 		panel.nameFieldStringValue = format.filename(for: title.replacingOccurrences(of: "/", with: "-"))
@@ -138,8 +144,11 @@ struct CompilationExportView: View {
 					guard store.root == root else { throw LibraryError.changed }
 					let sources = try await store.compilationSources(for: selection)
 					guard store.root == root, !store.disconnected else { throw LibraryError.changed }
-					try await CompilationFileWriter.write(title: title, sources: sources,
-						to: destination, options: options)
+					try await save(request, title: title, sources: sources, root: root,
+						destination: destination, window: window)
+					if format == .brf, let first = sources.first {
+						settings.rememberBRF(request.options.brf, for: first.language)
+					}
 					dismiss()
 				} catch is CancellationError {
 					return
@@ -147,6 +156,26 @@ struct CompilationExportView: View {
 					if !Task.isCancelled { store.failure = error.localizedDescription }
 				}
 			}
+		}
+	}
+
+	private func save(_ request: CompilationExportSettings.Request, title: String,
+					sources: [CompilationSource], root: URL, destination: URL, window: NSWindow) async throws {
+		let folders = settings.projectFolders
+		let access = request.mayCopyFiles ? folders.writeAccess(for: destination) : nil
+		defer { withExtendedLifetime(access) {} }
+		do {
+			try await request.write(title: title, sources: sources, root: root,
+				to: destination, canWriteCompanion: access != nil)
+		} catch is CompilationFileWriter.CompanionAccessRequired {
+			try Task.checkCancellation()
+			guard let folder = try await folders.chooseExportDestination(for: destination, in: window)
+				else { throw CancellationError() }
+			defer { folder.stopAccessingSecurityScopedResource() }
+			guard store.root == root, !store.disconnected else { throw LibraryError.changed }
+			// Rebuild the paths now that existing companion folders are visible to the sandbox.
+			try await request.write(title: title, sources: sources, root: root,
+				to: destination, canWriteCompanion: true)
 		}
 	}
 
