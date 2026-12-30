@@ -67,7 +67,7 @@ nonisolated final class CompilationResources {
 			}
 			// References going to Finder must never point at the temporary directory.
 			var path = relative
-			if let destination, destination.pathExtension.lowercased() != "epub", !image || copyImages {
+			if let destination, !["epub", "ebrl"].contains(destination.pathExtension.lowercased()), !image || copyImages {
 				if let existing = published[url] {
 					path = existing
 				} else {

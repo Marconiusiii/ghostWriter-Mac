@@ -13,6 +13,7 @@ Usage:  validate-ebraille.py FILE.ebrl [--table en-ueb-g2.ctb]
 """
 
 import argparse
+import posixpath
 import re
 import subprocess
 import sys
@@ -547,7 +548,7 @@ def check_graphics(archive, opf, manifest):
 
 	image_formats = {}
 	manifest_items = {}
-	foreign = []
+	foreign = set()
 	for item in root.findall(f".//{OPF}item"):
 		media = item.get("media-type", "")
 		href = item.get("href", "")
@@ -555,9 +556,7 @@ def check_graphics(archive, opf, manifest):
 		if media in CORE_IMAGE_TYPES:
 			image_formats[href] = CORE_IMAGE_TYPES[media]
 		elif media in FOREIGN_IMAGE_TYPES:
-			counts[FOREIGN_IMAGE_TYPES[media]] = counts.get(FOREIGN_IMAGE_TYPES[media], 0) + 1
-			if item.get("fallback") is None:
-				foreign.append(href)
+			foreign.add(unquote(href))
 		elif media.startswith("image/"):
 			fail(f"{href}: {media} is not a core eBraille image type")
 
@@ -566,8 +565,12 @@ def check_graphics(archive, opf, manifest):
 		if meta.get("property") == "a11y:tactileGraphics":
 			declared = (meta.text or "").strip()
 
-	for href in foreign:
-		fail(f"{href} is a foreign resource (PDF) with no fallback declared")
+	# eBraille 1.0 §3.6 permits supplementary PDFs only outside the reading
+	# order and rendered content. Manifest fallbacks are forbidden by §3.4.
+	spine = {ref.get("idref") for ref in root.findall(f".//{OPF}itemref")}
+	for href, item in manifest_items.items():
+		if unquote(href) in foreign and item.get("id") in spine:
+			fail(f"{href}: PDF cannot be a spine item")
 
 	tactile_sources = []
 	referenced_images = []
@@ -577,6 +580,19 @@ def check_graphics(archive, opf, manifest):
 			continue
 		with archive.open(href) as handle:
 			xhtml = handle.read().decode("utf-8")
+		if foreign:
+			for node in ET.fromstring(xhtml).iter():
+				for attr in ("href", "src", "data"):
+					target = urlsplit(node.get(attr, ""))
+					if not target.path or target.scheme or target.netloc:
+						continue
+					path = posixpath.normpath(posixpath.join(posixpath.dirname(href), unquote(target.path)))
+					if path not in foreign:
+						continue
+					if node.tag.split("}")[-1] == "object" and attr == "data":
+						if "".join(node.itertext()).strip() or node.find(".//{*}img") is not None:
+							continue
+					fail(f"{href}: PDF {path} requires an intrinsic fallback")
 		for tag in re.findall(r"<img\b[^>]*/?>", xhtml):
 			src = re.search(r'src="([^"]*)"', tag)
 			if src:

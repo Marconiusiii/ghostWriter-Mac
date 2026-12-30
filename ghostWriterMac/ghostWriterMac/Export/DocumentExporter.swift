@@ -67,16 +67,8 @@ nonisolated struct DocumentExporter: Sendable {
 				document.blocks = try SmartPunctuation.blocks(document.blocks)
 				exportTitle = SmartPunctuation.convert([.init(text: name)])[0]
 			}
-			if format == .eBraille {
-				let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
-				let data = try await EBrailleWriter.write(title: exportTitle, markdown: markdown, metadata: eBraille,
-					translator: LiblouisBridge.shared, resources: resources, documentLanguage: language, preparedDocument: document)
-				return ExportResourceWriter(destination: destination, data: data, review: resources.review, folder: nil, copies: [])
-			}
-			let data = try await BRFWriter.write(markdown: markdown, title: exportTitle, grade: brf.grade,
-				pageSetup: brf.page, outputPurpose: brf.purpose, includeBraillePageNumbers: brf.includePageNumbers,
-				translator: LiblouisBridge.shared, documentLanguage: language, preparedDocument: document)
-			return ExportResourceWriter(destination: destination, data: data, review: .init(), folder: nil, copies: [])
+			return try await brailleExport(document, title: exportTitle, language: language,
+				source: source, destination: destination, project: project)
 		case .powerPoint:
 			return try await preparePresentation(source: source, to: destination, language: language,
 				snapshot: snapshot, title: title, project: project)
@@ -84,6 +76,22 @@ nonisolated struct DocumentExporter: Sendable {
 			return try prepare(source: source, to: destination, language: language,
 				snapshot: snapshot, title: title, project: project)
 		}
+	}
+
+	func brailleExport(_ document: ExportDocument, title: String, language: String,
+						source: URL?, destination: URL, project: ProjectResourceResolver.Project?,
+						attachmentDirectory: URL? = nil) async throws -> ExportResourceWriter {
+		if format == .eBraille {
+			let resources = ProjectExportResources(options: self, source: source, destination: destination, project: project)
+			let data = try await EBrailleWriter.write(title: title, markdown: "", metadata: eBraille,
+				translator: LiblouisBridge.shared, resources: resources, documentLanguage: language, preparedDocument: document,
+				attachmentDirectory: attachmentDirectory)
+			return ExportResourceWriter(destination: destination, data: data, review: resources.review, folder: nil, copies: [])
+		}
+		let data = try await BRFWriter.write(markdown: "", title: title, grade: brf.grade,
+			pageSetup: brf.page, outputPurpose: brf.purpose, includeBraillePageNumbers: brf.includePageNumbers,
+			translator: LiblouisBridge.shared, documentLanguage: language, preparedDocument: document)
+		return ExportResourceWriter(destination: destination, data: data, review: .init(), folder: nil, copies: [])
 	}
 
 	func prepare(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,

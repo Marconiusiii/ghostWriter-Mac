@@ -9,13 +9,7 @@ enum EBrailleValidationChecks {
 		try Data(svg.utf8).write(to: root.appendingPathComponent("route.svg"))
 
 		for grade in BrailleGrade.allCases {
-			let passage: String
-			switch grade.languageTag {
-			case "es": passage = "el camino al mar"
-			case "de": passage = "der weg zum meer"
-			case "nl": passage = "de weg naar zee"
-			default: passage = "the quick brown fox"
-			}
+			let passage = samplePassage(grade)
 			let repeated = Array(repeating: passage, count: 10).joined(separator: " ")
 			let markdown = """
 			# Atlas
@@ -107,15 +101,28 @@ enum EBrailleValidationChecks {
 			try verify(refs.count == 4, "Two references and their return links")
 			for ref in refs { try verify(html.contains("id=\"\(ref.1)\"")) }
 
-			let paragraph = try await LiblouisBridge.shared.translate(repeated, grade: grade)
-			let args = [target.path, "--table", grade.tableName]
-			let report = try runScript("validate-ebraille", args + ["--expect-paragraph", passage])
-			try verify(report.contains("source paragraph matched in both directions"))
-			for width in [20, 32, 40, 80] {
-				let preview = try runScript("preview-ebraille-layout", args + ["--braille", "--width", String(width)])
-				try checkLayout(preview, width: width, grade: grade, paragraph: paragraph)
-			}
+			try await validate(target, grade: grade, passage: passage, repeated: repeated)
 			print("Verified \(grade.tableName) publication, back-translation and 20/32/40/80-cell layouts")
+		}
+	}
+
+	static func samplePassage(_ grade: BrailleGrade) -> String {
+		switch grade.languageTag {
+		case "es": "el camino al mar"
+		case "de": "der weg zum meer"
+		case "nl": "de weg naar zee"
+		default: "the quick brown fox"
+		}
+	}
+
+	static func validate(_ target: URL, grade: BrailleGrade, passage: String, repeated: String) async throws {
+		let paragraph = try await LiblouisBridge.shared.translate(repeated, grade: grade)
+		let args = [target.path, "--table", grade.tableName]
+		let report = try runScript("validate-ebraille", args + ["--expect-paragraph", passage])
+		try verify(report.contains("source paragraph matched in both directions"))
+		for width in [20, 32, 40, 80] {
+			let preview = try runScript("preview-ebraille-layout", args + ["--braille", "--width", String(width)])
+			try checkLayout(preview, width: width, grade: grade, paragraph: paragraph)
 		}
 	}
 

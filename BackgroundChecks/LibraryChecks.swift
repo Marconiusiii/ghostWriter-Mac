@@ -140,6 +140,8 @@ import Foundation
 		try await CompilationPDFExportChecks.run(root: root.appendingPathComponent(".pdf-export", isDirectory: true))
 		try await CompilationEPUBExportChecks.run(root: root.appendingPathComponent(".epub-export", isDirectory: true))
 		try await CompilationPowerPointExportChecks.run(root: root.appendingPathComponent(".pptx-export", isDirectory: true))
+		try await CompilationBRFExportChecks.run(root: root.appendingPathComponent(".brf-compilation", isDirectory: true))
+		try await CompilationEBrailleExportChecks.run(root: root.appendingPathComponent(".ebrl-compilation", isDirectory: true))
 		try await DocumentLanguageChecks.run(root: root.appendingPathComponent(".languages", isDirectory: true))
 		try await FolderCountChecks.run(root: root.appendingPathComponent(".statistics", isDirectory: true))
 		try await SupportStoreChecks.run(defaults: defaults)

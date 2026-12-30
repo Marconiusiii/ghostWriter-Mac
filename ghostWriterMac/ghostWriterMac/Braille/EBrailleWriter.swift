@@ -9,7 +9,8 @@ nonisolated enum EBrailleWriter {
 		translator: BrailleTranslator,
 		resources: ProjectExportResources,
 		documentLanguage: String = "",
-		preparedDocument: ExportDocument? = nil
+		preparedDocument: ExportDocument? = nil,
+		attachmentDirectory: URL? = nil
 	) async throws -> Data {
 		try Task.checkCancellation()
 		if let message = metadata.validationMessage {
@@ -56,6 +57,8 @@ nonisolated enum EBrailleWriter {
 		entries["mimetype"] = Data("application/epub+zip".utf8)
 		entries["META-INF/container.xml"] = Data(containerXML.utf8)
 
+		let (attachments, _) = try EPUBWriter.packageAttachments(document.compilationLinkedAssets,
+			attachmentDirectory: attachmentDirectory, prefix: "", supplementaryOnly: true, entries: &entries)
 		entries["package.opf"] = EPUBWriter.xmlData(packageDocument(
 			title: bookTitle,
 			identifier: identifier,
@@ -63,7 +66,8 @@ nonisolated enum EBrailleWriter {
 			language: language,
 			metadata: metadata,
 			images: imageResources.files,
-			tactileHrefs: tactileHrefs
+			tactileHrefs: tactileHrefs,
+			attachments: attachments
 		))
 
 		let includeTitle = document.compilationSections.isEmpty && document.firstTitleHeadingIndex == nil
@@ -242,7 +246,8 @@ nonisolated enum EBrailleWriter {
 		language: String,
 		metadata: EBrailleMetadata,
 		images: [EPUBWriter.ImageResources.File],
-		tactileHrefs: Set<String>
+		tactileHrefs: Set<String>,
+		attachments: String
 	) -> String {
 		let contentProperties = images.contains { $0.mediaType == "image/svg+xml" } ? " properties=\"svg\"" : ""
 		let manifestImages = images.map { image in
@@ -330,7 +335,7 @@ nonisolated enum EBrailleWriter {
 				<item id="content" href="content.xhtml" media-type="application/xhtml+xml"\(contentProperties)/>
 				<item id="style" href="style.css" media-type="text/css"/>
 				\(manifestImages)
-			</manifest>
+		\(attachments)	</manifest>
 			<spine>
 				<itemref idref="content"/>
 			</spine>

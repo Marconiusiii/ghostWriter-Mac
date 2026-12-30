@@ -26,19 +26,8 @@ nonisolated enum EPUBWriter {
 		for image in images.files {
 			entries["OEBPS/" + image.href] = image.data
 		}
-		var attachments = ""
-		var supplementary = ""
-		for (index, path) in document.compilationLinkedAssets.enumerated() {
-			try Task.checkCancellation()
-			guard let attachmentDirectory, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
-				throw EPUBExportError.couldNotCreateDocument
-			}
-			let file = attachmentDirectory.appendingPathComponent(path)
-			let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-			entries["OEBPS/" + path] = try Data(contentsOf: file, options: .mappedIfSafe)
-			attachments += "\t\t<item id=\"linked-\(index)\" href=\"\(escape(path))\" media-type=\"\(escape(type))\" fallback=\"content\"/>\n"
-			supplementary += "\t\t<itemref idref=\"linked-\(index)\" linear=\"no\"/>\n"
-		}
+		let (attachments, supplementary) = try packageAttachments(document.compilationLinkedAssets,
+			attachmentDirectory: attachmentDirectory, prefix: "OEBPS/", supplementaryOnly: false, entries: &entries)
 		let package = packageDocument(title: bookTitle, language: language, references: references,
 			images: images, styled: !css.isEmpty, attachments: attachments, supplementary: supplementary)
 		var headingLanguages = [String: String]()
@@ -76,6 +65,28 @@ nonisolated enum EPUBWriter {
 		entries["OEBPS/nav.xhtml"] = xmlData(navigation)
 		entries["OEBPS/content.xhtml"] = xmlData(content)
 		return try EPUBPackage.create(entries: entries)
+	}
+
+	// eBraille 1.0 sections 3.4 and 3.6 prohibit manifest fallbacks. Supplementary
+	// files stay in the archive and manifest, outside the reading order.
+	static func packageAttachments(_ paths: [String], attachmentDirectory: URL?, prefix: String,
+									supplementaryOnly: Bool, entries: inout [String: Data]) throws -> (String, String) {
+		var attachments = ""
+		var supplementary = ""
+		for (index, path) in paths.enumerated() {
+			try Task.checkCancellation()
+			guard let attachmentDirectory, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
+				throw EPUBExportError.couldNotCreateDocument
+			}
+			let file = attachmentDirectory.appendingPathComponent(path)
+			let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+			entries[prefix + path] = try Data(contentsOf: file, options: .mappedIfSafe)
+			let fallback = supplementaryOnly ? "" : " fallback=\"content\""
+			attachments += "\t\t<item id=\"linked-\(index)\" href=\"\(escape(path))\" media-type=\"\(escape(type))\"\(fallback)/>\n"
+			if supplementaryOnly { continue }
+			supplementary += "\t\t<itemref idref=\"linked-\(index)\" linear=\"no\"/>\n"
+		}
+		return (attachments, supplementary)
 	}
 
 	// Strip control characters that XML 1.0 cannot represent, including in code samples.

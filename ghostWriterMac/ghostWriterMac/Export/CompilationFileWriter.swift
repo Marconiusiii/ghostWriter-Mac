@@ -7,8 +7,7 @@ nonisolated enum CompilationFileWriter {
 					startsDocumentsOnNewPages: Bool = true) async throws {
 		try Task.checkCancellation()
 		guard let first = sources.first else { throw CompilationSourceError.empty }
-		guard destination.isFileURL, destination.pathExtension.lowercased() == options.format.rawValue,
-			[.markdown, .plainText, .html, .word, .pdf, .epub, .powerPoint].contains(options.format) else {
+		guard destination.isFileURL, destination.pathExtension.lowercased() == options.format.rawValue else {
 			throw DocumentExporter.Failure.write(destination.lastPathComponent)
 		}
 		for source in sources {
@@ -20,15 +19,22 @@ nonisolated enum CompilationFileWriter {
 		let markdown = options.format == .markdown
 		let html = options.format == .html
 		let preparation = CompilationDocument.Options(
-			preservesHeadings: [.plainText, .powerPoint].contains(options.format) || preservesHeadings,
+			preservesHeadings: [.plainText, .powerPoint, .brf].contains(options.format) || preservesHeadings,
 			preservingHTML: markdown || html || options.format == .epub, usesSmartPunctuation: options.usesSmartPunctuation,
-			includesImages: [.markdown, .pdf, .epub, .powerPoint].contains(options.format) || (html && options.localImages != .preserve),
-			includesLinkedFiles: markdown || options.includesLinkedFiles)
+			includesImages: [.markdown, .pdf, .epub, .powerPoint, .eBraille].contains(options.format) || (html && options.localImages != .preserve),
+			includesLinkedFiles: markdown || (options.format != .brf && options.includesLinkedFiles))
 		let resources = try CompilationResources(title: title, destination: destination,
 			copyImages: markdown || (html && options.localImages == .copy))
 		defer { resources.cleanUp() }
 		let data: Data
 		switch options.format {
+		case .brf, .eBraille:
+			let document = try CompilationDocument.prepare(sources, options: preparation, resources: resources)
+			let plan = try await options.brailleExport(document, title: title, language: first.language,
+				source: resources.directory.appendingPathComponent("Compilation.md"), destination: destination, project: nil,
+				attachmentDirectory: resources.directory)
+			if let missing = plan.review.missing.sorted().first { throw DocumentExporter.Failure.unreadable(missing) }
+			data = plan.data
 		case .word, .pdf, .epub, .powerPoint:
 			let images = ProjectExportResources(options: options,
 				source: resources.directory.appendingPathComponent("Compilation.md"), destination: destination, project: nil)
@@ -53,7 +59,7 @@ nonisolated enum CompilationFileWriter {
 				}
 			}
 			if let missing = images.review.missing.sorted().first { throw DocumentExporter.Failure.unreadable(missing) }
-		default:
+		case .markdown, .plainText, .html:
 			let document = try CompilationDocument.prepare(sources, options: preparation, resources: resources)
 			try Task.checkCancellation()
 			data = try CompilationTextWriter.data(document, title: title, language: first.language,
