@@ -39,10 +39,15 @@ nonisolated enum CompilationMarkdownWriter {
 	static func blocks(_ values: [ExportBlock], headingCounter: inout Int, includesHeadingAnchors: Bool = true) -> String {
 		FootnoteMark.listBlocks(values).map { value in
 			switch value {
-			case .html(let html, _): return html
+			case .html(let html, _):
+				guard includesHeadingAnchors else { return html }
+				return AuthoredHTML.$resolvingResources.withValue(true) {
+					AuthoredHTML.rendered(html, headingCounter: &headingCounter, identifiesHeadings: true)
+				}
 			case .heading(let level, let c):
-				headingCounter += 1
-				return (includesHeadingAnchors ? "<a id=\"heading-\(headingCounter)\"></a>\n\n" : "") + String(repeating: "#", count: level) + " " + inline(c)
+				let identified = includesHeadingAnchors && !c.isEffectivelyEmpty
+				if !c.isEffectivelyEmpty { headingCounter += 1 }
+				return (identified ? "<a id=\"heading-\(headingCounter)\"></a>\n\n" : "") + String(repeating: "#", count: level) + " " + inline(c)
 			case .paragraph(let c):
 				return inline(c)
 			case .blockQuote(let c): return blocks(c, headingCounter: &headingCounter, includesHeadingAnchors: includesHeadingAnchors).components(separatedBy: "\n").map { "> " + $0 }.joined(separator: "\n")
