@@ -2,15 +2,16 @@ import Foundation
 
 // Persist the file reference, never the author's CSS or a sandbox path.
 nonisolated enum DocumentStyle: Codable, Equatable, Sendable {
-	case ghostWriter, standard, custom(CustomStylesheet), none
+	case ghostWriter, standard, theme(BuiltInStylesheet), custom(CustomStylesheet), none
 
-	enum Choice: String, CaseIterable, Sendable {
-		case ghostWriter, standard, custom, none
+	enum Choice: Equatable, Sendable {
+		case ghostWriter, standard, theme(BuiltInStylesheet), custom, none
 
 		var label: String {
 			switch self {
 			case .ghostWriter: "ghostWriter"
 			case .standard: String(localized: "Standard")
+			case .theme(let theme): theme.name
 			case .custom: String(localized: "Custom")
 			case .none: String(localized: "None")
 			}
@@ -21,6 +22,7 @@ nonisolated enum DocumentStyle: Codable, Equatable, Sendable {
 		switch self {
 		case .ghostWriter: .ghostWriter
 		case .standard: .standard
+		case .theme(let theme): .theme(theme)
 		case .custom: .custom
 		case .none: .none
 		}
@@ -31,6 +33,7 @@ nonisolated enum DocumentStyle: Codable, Equatable, Sendable {
 		switch self {
 		case .ghostWriter: return .ghostWriter
 		case .standard: return .standard
+		case .theme(let theme): return .theme(theme)
 		case .none: return .none
 		case .custom(var file):
 			let css = try file.read()
@@ -42,13 +45,14 @@ nonisolated enum DocumentStyle: Codable, Equatable, Sendable {
 
 extension DocumentStyle {
 	nonisolated enum Key: Hashable, Sendable {
-		case ghostWriter, standard, saved(UUID), none, external, choose, inherited
+		case ghostWriter, standard, theme(BuiltInStylesheet), saved(UUID), none, external, choose, inherited
 	}
 
 	nonisolated var key: Key {
 		switch self {
 		case .ghostWriter: .ghostWriter
 		case .standard: .standard
+		case .theme(let theme): .theme(theme)
 		case .custom(let file): file.savedID.map(Key.saved) ?? .external
 		case .none: .none
 		}
@@ -65,6 +69,7 @@ extension DocumentStyle {
 			String(localized: "A centered column of sans-serif text with generous line spacing and blue links. Green headings stand out against cream in Light Mode and dark brown in Dark Mode.")
 		case .standard:
 			String(localized: "A simple, centered layout with sans-serif text, bold headings and blue links. Dark text on white switches to light text on charcoal in Dark Mode.")
+		case .theme(let theme): theme.description
 		case .none:
 			String(localized: "The browser or reading app supplies the fonts, colors and spacing.")
 		case .custom(let file):
@@ -78,8 +83,10 @@ extension DocumentStyle {
 		var id: Key { style.key }
 	}
 
+	nonisolated static let builtIns: [DocumentStyle] = [.ghostWriter, .standard] + BuiltInStylesheet.allCases.map(DocumentStyle.theme)
+
 	nonisolated static func entries(_ files: [CustomStylesheet]) -> [Entry] {
-		let styles: [DocumentStyle] = [.ghostWriter, .standard] + files.map(DocumentStyle.custom) + [.none]
+		let styles = builtIns + files.map(DocumentStyle.custom) + [.none]
 		var names = Set<String>()
 		return styles.map { style in
 			var name = style.name

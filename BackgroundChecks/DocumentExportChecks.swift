@@ -70,9 +70,22 @@ enum DocumentExportChecks {
 		}
 
 		request.format = .html
-		for style in [DocumentStyle.ghostWriter, .standard, .none] {
+		for style in DocumentStyle.builtIns + [.none] {
 			request.style = style
 			let html = String(decoding: try export("Copy.html"), as: UTF8.self)
+			if case .theme(let theme) = style {
+				try BuiltInStylesheetChecks.checkCSS(html, theme: theme)
+				var book = request
+				book.format = .epub
+				book.epubStyle = style
+				let target = root.appendingPathComponent("Copy.epub")
+				try book.write(source: source, to: target, language: "fr_CA")
+				let parts = try EPUBExportChecks.inspect(Data(contentsOf: target))
+				let css = String(decoding: parts["OEBPS/style.css"] ?? Data(), as: UTF8.self)
+				try BuiltInStylesheetChecks.checkCSS(css, theme: theme)
+				let body = String(decoding: parts["OEBPS/content.xhtml"] ?? Data(), as: UTF8.self)
+				try verify(body.contains("href=\"style.css\"") && body.contains("<table") && body.contains("<h2"))
+			}
 			try verify(html.contains("<html lang=\"fr-CA\">") && html.contains("<meta charset=\"utf-8\">"))
 			try verify(html.contains("<title>A &amp; B</title>") && html.contains("id=\"footnote-1\""))
 			try verify(html.contains("data:image/svg+xml;base64,") && !html.contains(root.path))

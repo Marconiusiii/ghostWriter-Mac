@@ -10,7 +10,7 @@ enum CompilationEPUBExportChecks {
 		var options = DocumentExporter()
 		options.format = .epub
 		options.includesLinkedFiles = true
-		let styles: [DocumentStyle] = [.standard, .ghostWriter, .custom(try CustomStylesheet(url: file)), .none]
+		let styles: [DocumentStyle] = DocumentStyle.builtIns + [.custom(try CustomStylesheet(url: file)), .none]
 		for style in styles {
 			options.epubStyle = style
 			try await CompilationFileWriter.write(title: "Book", sources: sources, to: target,
@@ -38,6 +38,7 @@ enum CompilationEPUBExportChecks {
 			let css = text("style.css")
 			switch style {
 			case .none: try verify(css.isEmpty && !body.contains("style.css"))
+			case .theme(let theme): try BuiltInStylesheetChecks.checkCSS(css, theme: theme)
 			case .standard: try verify(css.contains("line-height"))
 			case .custom: try verify(css.contains(custom))
 			case .ghostWriter: try verify(css.contains("--page-background"))

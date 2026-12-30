@@ -11,6 +11,7 @@ enum CustomStylesheetChecks {
 		settings.renderSound = false
 		let file = root.appendingPathComponent("Author.css")
 		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+		try await BuiltInStylesheetChecks.run()
 		try await checkPreviewAppearances(file: file, settings: settings)
 		let css = "body {color:navy} @media print { body {color:black} }"
 		try css.write(to: file, atomically: true, encoding: .utf8)
@@ -70,7 +71,7 @@ enum CustomStylesheetChecks {
 	private static func checkPreviewAppearances(file: URL, settings: AppSettings) async throws {
 		let appearance = settings.appearance
 		let originalStyle = settings.defaultStyle
-		for style in [DocumentStyle.ghostWriter, .standard] {
+		for style in DocumentStyle.builtIns {
 			let html = try await style.sampleDocument()
 			try verify(html.contains("color-scheme: light dark") && html.contains("prefers-color-scheme: dark"))
 		}
@@ -139,10 +140,12 @@ enum CustomStylesheetChecks {
 		try Data("body { color: green; }".utf8).write(to: other)
 		let second = try await importFile(other, into: settings)
 		let entries = DocumentStyle.entries(settings.cssStylesheets)
-		try verify(entries.map(\.id) == [.ghostWriter, .standard, key, second, .none])
-		try verify(entries[2].name != entries[3].name)
-		settings.defaultStyle = entries[2].style
-		for invalid in ["  ", "standard", "GHOSTWRITER", "None", entries[3].name.uppercased()] {
+		try verify(entries.map(\.id) == DocumentStyle.builtIns.map(\.key) + [key, second, .none])
+		guard let firstEntry = entries.first(where: { $0.id == key }),
+			let secondEntry = entries.first(where: { $0.id == second }) else { throw CheckFailure() }
+		try verify(firstEntry.name != secondEntry.name)
+		settings.defaultStyle = firstEntry.style
+		for invalid in ["  ", "standard", "GHOSTWRITER", "None", "evergreen", "MIDNIGHT LIBRARY", secondEntry.name.uppercased()] {
 			do {
 				try edit(key, in: settings, name: invalid)
 				throw CheckFailure()
@@ -151,8 +154,9 @@ enum CustomStylesheetChecks {
 		try verify(DocumentStyle.entries(settings.cssStylesheets) == entries)
 		try edit(key, in: settings, name: "  Midnight  ", description: "  Cream text.\nGold links.  ")
 		let renamed = DocumentStyle.entries(settings.cssStylesheets)
-		try verify(renamed[2].id == key && renamed[2].name == "Midnight")
-		try verify(settings.defaultStyle == renamed[2].style)
+		guard let changed = renamed.first(where: { $0.id == key }) else { throw CheckFailure() }
+		try verify(changed.name == "Midnight")
+		try verify(settings.defaultStyle == changed.style)
 		try verify(settings.cssStylesheets[0].filename == file.lastPathComponent)
 		try verify(try String(contentsOf: file, encoding: .utf8) == css)
 		let reopened = AppSettings(defaults: defaults)
@@ -228,7 +232,7 @@ enum CustomStylesheetChecks {
 		try Data(css.utf8).write(to: file, options: .atomic)
 		try FileManager.default.removeItem(at: other)
 		do {
-			_ = try await entries[3].style.sampleDocument()
+			_ = try await secondEntry.style.sampleDocument()
 			throw CheckFailure()
 		} catch is CustomStylesheet.Failure {}
 		reopened.removeStylesheet(second)

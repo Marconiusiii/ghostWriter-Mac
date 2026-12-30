@@ -10,11 +10,12 @@ enum CompilationHTMLExportChecks {
 		var request = DocumentExporter()
 		request.format = .html
 		request.includesTableOfContents = true
-		for style in [DocumentStyle.ghostWriter, .standard, .none, .custom(try CustomStylesheet(url: css))] {
+		for style in DocumentStyle.builtIns + [.none, .custom(try CustomStylesheet(url: css))] {
 			request.style = style
 			try await CompilationFileWriter.write(title: "A & B", sources: chapters, to: target,
 												options: request, preservesHeadings: false)
 			let html = try String(contentsOf: target, encoding: .utf8)
+			if case .theme(let theme) = style { try BuiltInStylesheetChecks.checkCSS(html, theme: theme) }
 			try verify(html.components(separatedBy: "<main>").count == 2)
 			try verify(html.contains("<style>") == (style != .none))
 			try verify(html.contains(custom) == (style.choice == .custom))

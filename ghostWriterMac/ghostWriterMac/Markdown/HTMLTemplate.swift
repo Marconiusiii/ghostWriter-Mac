@@ -52,7 +52,7 @@ nonisolated enum HTMLTemplate {
 	}
 
 	private static func keyboardTables(_ html: String, style: HTMLExportStyle) -> String {
-		guard style == .ghostWriter || style == .standard else { return html }
+		guard HTMLExportStyle.allCases.contains(style), style != .none else { return html }
 		// Focus the table itself so WebKit scrolls its parent with the arrow keys.
 		return html.replacingOccurrences(of: "<div class=\"table-scroll\"><table>",
 										with: "<div class=\"table-scroll\"><table tabindex=\"0\">")
@@ -62,7 +62,7 @@ nonisolated enum HTMLTemplate {
 		switch style {
 		case .none: return ""
 		case .ghostWriter: return "<style>" + stylesheet(baseFontPointSize: size) + builtInAccessibility + "\n" + noteLinkStyles + "</style>"
-		case .standard:
+		case .standard, .theme:
 			let base = String(format: "%.1f", max(12, size))
 			return "<style>" + exportStylesheet(for: style) + "\nhtml { font-size: \(base)px; }</style>"
 		case .custom: return "<style>" + exportStylesheet(for: style) + "</style>"
@@ -347,12 +347,18 @@ nonisolated enum HTMLTemplate {
 
 	/// Shared export CSS, independent of the in-app preview's text sizing.
 	static func exportStylesheet(for style: HTMLExportStyle) -> String {
-		if case .custom(let css) = style { return css }
-		guard style != .none else { return "" }
-		return (style == .ghostWriter ? ghostWriterExportStylesheet : exportStylesheet) + "\n" + builtInAccessibility + "\n" + noteLinkStyles
+		let css: String
+		switch style {
+		case .ghostWriter: css = ghostWriterColors + "\n\n" + documentRules
+		case .theme(let theme): css = theme.colors + "\n\n" + documentRules + "\n\n" + theme.typography
+		case .standard: css = exportStylesheet
+		case .custom(let css): return css
+		case .none: return ""
+		}
+		return css + "\n" + builtInAccessibility + "\n" + noteLinkStyles
 	}
 
-	private static let ghostWriterExportStylesheet = """
+	private static let ghostWriterColors = """
 	/* Colors */
 	:root {
 	\tcolor-scheme: light dark;
@@ -380,7 +386,9 @@ nonisolated enum HTMLTemplate {
 	\t\t--focus-color: #f28d49;
 	\t}
 	}
+	"""
 
+	private static let documentRules = """
 	@media (forced-colors: active) {
 	\t:root {
 	\t\t--page-background: Canvas;

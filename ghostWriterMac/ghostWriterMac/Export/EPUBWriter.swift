@@ -17,6 +17,8 @@ nonisolated enum EPUBWriter {
 			// Keep the palette and relative sizes while allowing the reader's typeface.
 			css = HTMLTemplate.exportStylesheet(for: .ghostWriter)
 				+ "\nbody { font-family: inherit; padding: 0; margin: 0 5%; }"
+		case .theme:
+			css = HTMLTemplate.exportStylesheet(for: style) + "\nbody { padding: 0; margin: 0 5%; }"
 		case .custom(let text): css = text + "\n" + HTMLTemplate.noteLinkStyles
 		case .none: css = ""
 		}
