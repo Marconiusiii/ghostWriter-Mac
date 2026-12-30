@@ -52,7 +52,7 @@ enum CompilationDocumentChecks {
 			try verify(sections.map(\.start) == [0, sections[0].end, sections[1].end])
 			try verify(sections.last?.end == doc.blocks.count)
 			let headings = doc.headings()
-			try verify(headings.map(\.level) == (preserve ? [1,2,2,1,2,5,6,2,1] : [1,3,3,2,3,6,6,3,2]),
+			try verify(headings.map(\.level) == (preserve ? [1,2,2,1,2,5,6,2,1] : [1,2,2,2,3,6,6,3,2]),
 						"Unexpected levels \(headings.map(\.level))")
 			let toc = ExportTableOfContents.html(headings)
 			let markdown = CompilationMarkdownWriter.write(doc)
@@ -79,12 +79,17 @@ enum CompilationDocumentChecks {
 			try verify(returns == [["footnote-1-ref-1", "footnote-1-ref-2"], ["footnote-2-ref-1"]])
 		}
 
+		let extraTitles = try await CompilationDocument.withPreparedDocument(title: "Book",
+			sources: [source("Opening", "# Title\n\n## Introduction\n\n# Another\n\n###### Six"),
+				source("Follow", "## Topic\n\n##### Five\n\n###### Six")]) { doc, _ in doc }
+		try verify(extraTitles.headings().map(\.level) == [1, 2, 2, 6, 2, 3, 6, 6])
+
 		let html = "<div><h1 id=\"title\">Book</h1><h2>Details</h2><a href=\"#title\">Title</a></div>"
 		let mixed = try await CompilationDocument.withPreparedDocument(title: "HTML",
 			sources: [source("One", html), source("Two", html + "\n\n## More\n\n[Jump](#heading-3)")],
 			options: .init(preservesHeadings: false, preservingHTML: true)) { doc, _ in doc }
 		let text = CompilationMarkdownWriter.write(mixed)
-		try verify(mixed.headings().map(\.level) == [1, 3, 2, 3, 3], text)
+		try verify(mixed.headings().map(\.level) == [1, 2, 2, 3, 3], text)
 		for index in 1...2 {
 			try verify(text.contains("id=\"doc\(index)-title\"") && text.contains("href=\"#doc\(index)-title\""), text)
 		}

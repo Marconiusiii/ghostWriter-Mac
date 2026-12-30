@@ -10,10 +10,20 @@ struct CompilationExportOptions: View {
 		let format = options.exporter.format
 		VStack(alignment: .leading, spacing: GhostSpace.row) {
 			Text("\(format.label) Export Options").ghostHeading()
-			if [.markdown, .word, .pdf, .epub].contains(format) {
-				Toggle("Preserve Individual Document Heading Structure", isOn: $options.preservesHeadings)
+			if format.supportsCompilationHeadings {
+				Toggle("Use a Single Heading 1", isOn: $options.usesSingleHeading1)
 					.toggleStyle(.checkbox)
 					.ghostControl()
+				Group {
+					if options.usesSingleHeading1 {
+						Text("Only the first document’s title is Heading 1. Later documents’ headings move down one level. Heading 6 stays at level 6.")
+					} else {
+						Text("Each document keeps its own heading levels. The compilation may have more than one Heading 1.")
+					}
+				}
+				.font(GhostType.detail)
+				.foregroundStyle(GhostPalette.secondary)
+				.fixedSize(horizontal: false, vertical: true)
 			}
 			if format == .word || format == .pdf {
 				Toggle("Start Each Document on a New Page", isOn: $options.startsOnNewPages)

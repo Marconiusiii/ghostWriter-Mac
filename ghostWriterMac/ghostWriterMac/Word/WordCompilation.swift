@@ -106,9 +106,9 @@ nonisolated enum WordCompilation {
 					case .paragraph(var p):
 						p.runs = try p.runs.map(rewrite)
 						if index > 0 || !preservesHeadings { p.openingStyle = nil }
-						if !preservesHeadings, let level = p.headingLevel,
-							!(index == 0 && topLevel && offset == chapter.titleIndex) {
-							p.headingLevel = min(6, level + 1)
+						if !preservesHeadings, let level = p.headingLevel {
+							p.headingLevel = CompilationDocument.headingLevel(level, documentIndex: index,
+								isTitle: topLevel && offset == chapter.titleIndex)
 						}
 						if var list = p.list {
 							list.identifier = prefix + list.identifier

@@ -11,6 +11,13 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 	case brf = "brf"
 	case eBraille = "ebrl"
 
+	var supportsCompilationHeadings: Bool {
+		switch self {
+		case .markdown, .html, .word, .pdf, .epub, .eBraille: true
+		case .plainText, .powerPoint, .brf: false
+		}
+	}
+
 	var label: String {
 		switch self {
 		case .markdown: "Markdown"

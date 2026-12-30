@@ -36,13 +36,16 @@ enum CompilationExportSettingsChecks {
 		presentation[color: .header] = "232456"
 		var session = CompilationExportSettings()
 		try verify(session.format == .word)
+		let supported: [DocumentExportFormat] = [.markdown, .html, .word, .pdf, .epub, .eBraille]
+		try verify(DocumentExportFormat.allCases.filter(\.supportsCompilationHeadings) == supported)
+		try await checkHeadingChoices(formats: supported, root: storage.root, settings: settings)
 		for format in DocumentExportFormat.allCases {
 			session.format = format
 			session.prepare(settings: settings, language: sources[0].language)
 			try verify(session.current.exporter.format == format)
 			switch format {
 			case .markdown:
-				session.current.preservesHeadings = false
+				session.current.usesSingleHeading1 = false
 			case .html:
 				try verify(session.current.exporter.style == .standard)
 				session.current.exporter.style = .none
@@ -52,7 +55,7 @@ enum CompilationExportSettingsChecks {
 			case .word:
 				session.current.startsOnNewPages = false
 			case .pdf:
-				session.current.preservesHeadings = false
+				session.current.usesSingleHeading1 = false
 			case .epub:
 				session.current.exporter.epubStyle = .ghostWriter
 			case .brf:
@@ -78,7 +81,7 @@ enum CompilationExportSettingsChecks {
 			try verify(options.includesTableOfContents == (format == .html))
 			try verify(options.includesLinkedFiles == (format == .html))
 			try verify(request.startsOnNewPages == (format != .word))
-			try verify(request.preservesHeadings == (format != .markdown && format != .pdf))
+			try verify(request.preservesHeadings == (!supported.contains(format) || format == .markdown || format == .pdf))
 			try verify(options.usesSmartPunctuation && options.separator == .asterisks)
 			let file = root.appendingPathComponent(format.filename(for: "Volume"))
 			try await request.write(title: "Volume", sources: sources, root: storage.root,
@@ -118,6 +121,61 @@ enum CompilationExportSettingsChecks {
 		try verify(selection.includedDocuments == [second, first])
 		try await checkRecovery(root: storage.root, settings: settings, sources: sources)
 		print("Compilation option retention, all nine saved formats, ordering, defaults and recovery passed")
+	}
+
+	private static func checkHeadingChoices(formats: [DocumentExportFormat], root: URL, settings: AppSettings) async throws {
+		let chapters = ["# Chapter 1\n\n## Fruits of our labor\n\nOpening.",
+			"# Chapter 2\n\n## USA\n\nText.\n\n## Expansion\n\nClosing."]
+		let sources = chapters.enumerated().map { index, markdown in
+			CompilationSource(sourceURL: root.appendingPathComponent("Chapter \(index + 1).md"),
+				markdown: markdown, language: "en-CA", libraryRoot: root)
+		}
+		var session = CompilationExportSettings()
+		for format in formats {
+			session.format = format
+			session.prepare(settings: settings, language: "en-CA")
+			try verify(session.current.usesSingleHeading1)
+			session.current.exporter.includesTableOfContents = format == .html
+			for single in [true, false] {
+				if !single { session.current.usesSingleHeading1 = false }
+				let request = session.request(settings: settings, presentation: PresentationStyle())
+				try verify(request.preservesHeadings == !single)
+				let target = root.appendingPathComponent(format.filename(for: "Magnificent owls"))
+				try await request.write(title: "Magnificent owls", sources: sources, root: root,
+					to: target, canWriteCompanion: false)
+				let data = try Data(contentsOf: target)
+				let levels: [Int]
+				switch format {
+				case .markdown:
+					levels = String(decoding: data, as: UTF8.self).split(separator: "\n")
+						.filter { $0.first == "#" }.map { $0.prefix(while: { $0 == "#" }).count }
+				case .word:
+					let xml = try WordExportChecks.documentXML(data)
+					levels = xml.matches(of: /<w:pStyle w:val="Heading([1-6])"/).compactMap { Int($0.1) }
+				case .pdf:
+					levels = try CompilationPDFExportChecks.checkSections(data, languages: sources.map(\.language))
+				case .html, .epub, .eBraille:
+					let body: String
+					let navigation: String
+					if format == .html {
+						body = String(decoding: data, as: UTF8.self)
+						navigation = body
+					} else {
+						let parts = try format == .epub ? EPUBExportChecks.inspect(data) : WordPackage.entries(from: data, withPrefix: "")
+						body = String(decoding: parts[format == .epub ? "OEBPS/content.xhtml" : "content.xhtml"] ?? Data(), as: UTF8.self)
+						navigation = String(decoding: parts[format == .epub ? "OEBPS/nav.xhtml" : "index.html"] ?? Data(), as: UTF8.self)
+					}
+					levels = body.matches(of: /<h([1-6]) id="heading-\d+"/).compactMap { Int($0.1) }
+					for index in 2...5 {
+						try verify(navigation.contains("#heading-\(index)\""), "\(format) missing navigation to \(index)")
+					}
+				default: throw CheckFailure()
+				}
+				try verify(levels == (single ? [1, 2, 2, 3, 3] : [1, 2, 1, 2, 2]),
+					"\(format) single Heading 1 \(single) produced \(levels)")
+			}
+		}
+		print("Single Heading 1 and original heading levels in six saved compilation formats passed")
 	}
 
 	private static func checkRecovery(root: URL, settings: AppSettings, sources: [CompilationSource]) async throws {

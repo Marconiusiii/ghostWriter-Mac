@@ -2,11 +2,18 @@ import Foundation
 
 nonisolated enum CompilationDocument {
 	struct Options: Sendable {
-		var preservesHeadings = true
+		var preservesHeadings = false
 		var preservingHTML = false
 		var usesSmartPunctuation = false
 		var includesImages = true
 		var includesLinkedFiles = true
+	}
+
+	// The opening document already sits beneath its own title. Shifting its
+	// subheadings would turn a correctly nested H1, H2 into H1, H3.
+	static func headingLevel(_ level: Int, documentIndex: Int, isTitle: Bool) -> Int {
+		if documentIndex == 0 { return isTitle ? level : max(2, level) }
+		return min(6, level + 1)
 	}
 
 	private struct Chapter {
@@ -129,8 +136,9 @@ nonisolated enum CompilationDocument {
 					node.attributes["src"] = try destination(src, isImage: true)
 				}
 				if !preservesHeadings, node.tag.count == 2, node.tag.first == "h", let level = Int(node.tag.dropFirst()) {
-					if keep && level == 1 { keep = false }
-					else { node.tag = "h\(min(6, level + 1))" }
+					let title = keep && level == 1
+					if title { keep = false }
+					node.tag = "h\(headingLevel(level, documentIndex: index, isTitle: title))"
 				}
 				node.children = try node.children.map(rewriteNode)
 				return node
@@ -164,8 +172,8 @@ nonisolated enum CompilationDocument {
 					return .html(try htmlFragment(html, keepTitle: title),
 								fallback: try blocks(fallback, keepingTitleAt: nestedTitle))
 				case .heading(let level, let content):
-					let keep = preservesHeadings || offset == titleIndex
-					return .heading(level: keep ? level : min(6, level + 1), content: try spans(content))
+					let adjusted = preservesHeadings ? level : headingLevel(level, documentIndex: index, isTitle: offset == titleIndex)
+					return .heading(level: adjusted, content: try spans(content))
 				case .paragraph(let content): return .paragraph(try spans(content))
 				case .blockQuote(let c): return .blockQuote(try blocks(c))
 				case .list(var list):

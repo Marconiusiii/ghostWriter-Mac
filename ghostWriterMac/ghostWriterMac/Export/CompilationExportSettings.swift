@@ -4,7 +4,7 @@ import Foundation
 struct CompilationExportSettings {
 	struct Options {
 		var exporter: DocumentExporter
-		var preservesHeadings = true
+		var usesSingleHeading1 = true
 		var startsOnNewPages = true
 
 		var canExport: Bool {
@@ -39,7 +39,8 @@ struct CompilationExportSettings {
 		options.usesSmartPunctuation = settings.usesSmartPunctuation
 		options.presentationStyle = presentation
 		return Request(options: options, wordStylesheet: settings.wordStylesheet,
-			preservesHeadings: current.preservesHeadings, startsOnNewPages: current.startsOnNewPages)
+			preservesHeadings: !format.supportsCompilationHeadings || !current.usesSingleHeading1,
+			startsOnNewPages: current.startsOnNewPages)
 	}
 
 	nonisolated struct Request: Sendable {

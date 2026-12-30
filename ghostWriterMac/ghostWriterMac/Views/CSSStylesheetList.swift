@@ -33,16 +33,6 @@ struct CSSStylesheetList: View {
 				.contextMenu(forSelectionType: DocumentStyle.Key.self) { ids in
 					if let id = ids.first { CSSStylesheetActions(commands: commands(for: id)) }
 				}
-				if let description = entries.first(where: { $0.id == selection })?.style.styleDescription {
-					Divider()
-					VStack(alignment: .leading, spacing: GhostSpace.row) {
-						Text("Description").ghostHeading()
-						Text(verbatim: description)
-							.fixedSize(horizontal: false, vertical: true)
-					}
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(GhostSpace.row)
-				}
 				if actions.setDefault != nil || actions.reveal != nil {
 					Divider()
 					let styleActions = HStack(spacing: GhostSpace.row) {
@@ -62,6 +52,16 @@ struct CSSStylesheetList: View {
 							styleActions
 							fileActions
 						}
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(GhostSpace.row)
+				}
+				if let description = entries.first(where: { $0.id == selection })?.style.styleDescription {
+					Divider()
+					VStack(alignment: .leading, spacing: GhostSpace.row) {
+						Text("Description").ghostHeading()
+						Text(verbatim: description)
+							.fixedSize(horizontal: false, vertical: true)
 					}
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(GhostSpace.row)

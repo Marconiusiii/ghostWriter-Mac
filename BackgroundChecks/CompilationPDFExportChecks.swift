@@ -65,7 +65,8 @@ enum CompilationPDFExportChecks {
 		print("Compilation PDF section languages, tags, links, both page modes and contents destinations passed")
 	}
 
-	private static func checkSections(_ data: Data, languages: [String]) throws {
+	@discardableResult
+	static func checkSections(_ data: Data, languages: [String]) throws -> [Int] {
 		guard let provider = CGDataProvider(data: data as CFData), let pdf = CGPDFDocument(provider),
 			let catalog = pdf.catalog else { throw CheckFailure() }
 		func dictionary(_ parent: CGPDFDictionaryRef, _ key: String) throws -> CGPDFDictionaryRef {
@@ -82,6 +83,7 @@ enum CompilationPDFExportChecks {
 		try verify(try language(catalog) == languages.first)
 		let document = try dictionary(dictionary(catalog, "StructTreeRoot"), "K")
 		var found = [String]()
+		var headings = [Int]()
 		func visit(_ parent: CGPDFDictionaryRef) throws {
 			var kids: CGPDFArrayRef?
 			guard CGPDFDictionaryGetArray(parent, "K", &kids), let kids else { return }
@@ -90,11 +92,14 @@ enum CompilationPDFExportChecks {
 				var role: UnsafePointer<CChar>?
 				guard CGPDFArrayGetDictionary(kids, index, &item), let item,
 					CGPDFDictionaryGetName(item, "S", &role), let role else { continue }
-				if String(cString: role) == "Sect" { found.append(try language(item)) }
-				else { try visit(item) }
+				let tag = String(cString: role)
+				if tag == "Sect" { found.append(try language(item)) }
+				if tag.first == "H", let level = Int(tag.dropFirst()) { headings.append(level) }
+				try visit(item)
 			}
 		}
 		try visit(document)
 		try verify(found == languages, "Unexpected PDF chapter languages: \(found)")
+		return headings
 	}
 }

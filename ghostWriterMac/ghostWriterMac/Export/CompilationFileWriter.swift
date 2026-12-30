@@ -5,7 +5,7 @@ nonisolated enum CompilationFileWriter {
 
 	@concurrent
 	static func write(title: String, sources: [CompilationSource], to destination: URL,
-					options: DocumentExporter, preservesHeadings: Bool = true,
+					options: DocumentExporter, preservesHeadings: Bool = false,
 					startsDocumentsOnNewPages: Bool = true, canWriteCompanion: Bool = true) async throws {
 		try Task.checkCancellation()
 		guard let first = sources.first else { throw CompilationSourceError.empty }
@@ -21,7 +21,7 @@ nonisolated enum CompilationFileWriter {
 		let markdown = options.format == .markdown
 		let html = options.format == .html
 		let preparation = CompilationDocument.Options(
-			preservesHeadings: [.plainText, .powerPoint, .brf].contains(options.format) || preservesHeadings,
+			preservesHeadings: !options.format.supportsCompilationHeadings || preservesHeadings,
 			preservingHTML: markdown || html || options.format == .epub, usesSmartPunctuation: options.usesSmartPunctuation,
 			includesImages: [.markdown, .pdf, .epub, .powerPoint, .eBraille].contains(options.format) || (html && options.localImages != .preserve),
 			includesLinkedFiles: markdown || (options.format != .brf && options.includesLinkedFiles))
@@ -42,7 +42,7 @@ nonisolated enum CompilationFileWriter {
 				source: resources.directory.appendingPathComponent("Compilation.md"), destination: destination, project: nil)
 			if options.format == .word {
 				data = try WordCompilation.write(title: title, sources: sources, options: options,
-					preservesHeadings: preservesHeadings, startsDocumentsOnNewPages: startsDocumentsOnNewPages,
+					preservesHeadings: preparation.preservesHeadings, startsDocumentsOnNewPages: startsDocumentsOnNewPages,
 					staging: resources, resources: images)
 			} else {
 				let document = try CompilationDocument.prepare(sources, options: preparation, resources: resources)
