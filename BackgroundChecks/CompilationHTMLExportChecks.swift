@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 enum CompilationHTMLExportChecks {
 	@MainActor static func run(root: URL) async throws {
@@ -9,12 +9,23 @@ enum CompilationHTMLExportChecks {
 		let target = root.appendingPathComponent("Book.html")
 		var request = DocumentExporter()
 		request.format = .html
+		let board = NSPasteboard.withUniqueName()
+		defer { board.releaseGlobally() }
+		func compareClipboard(_ options: DocumentExporter, title: String, html: String) async throws {
+			var clipboard = options
+			clipboard.htmlDestination = .clipboard
+			let data = try await CompilationFileWriter.clipboardHTML(title: title, sources: chapters,
+				options: clipboard, preservesHeadings: false)
+			try HTMLClipboard.copy(data, to: board)
+			try verify(Data((board.string(forType: .string) ?? "").utf8) == Data(html.utf8))
+		}
 		request.includesTableOfContents = true
 		for style in DocumentStyle.builtIns + [.none, .custom(try CustomStylesheet(url: css))] {
 			request.style = style
 			try await CompilationFileWriter.write(title: "A & B", sources: chapters, to: target,
 												options: request, preservesHeadings: false)
 			let html = try String(contentsOf: target, encoding: .utf8)
+			try await compareClipboard(request, title: "A & B", html: html)
 			if case .theme(let theme) = style { try BuiltInStylesheetChecks.checkCSS(html, theme: theme) }
 			try verify(html.components(separatedBy: "<main>").count == 2)
 			try verify(html.contains("<style>") == (style != .none))
@@ -45,6 +56,7 @@ enum CompilationHTMLExportChecks {
 		request.includesTableOfContents = false
 		try await CompilationFileWriter.write(title: "Book", sources: chapters, to: target, options: request)
 		let fragment = try String(contentsOf: target, encoding: .utf8)
+		try await compareClipboard(request, title: "Book", html: fragment)
 		try verify(fragment.hasPrefix("<section") && fragment.contains("lang=\"es-MX\""))
 		try verify(!fragment.contains("<html") && !fragment.contains("<style") && !fragment.contains("<details>"))
 		try verify(fragment.contains("src=\"cover.png\"") && fragment.contains("href=\"notes%20file.pdf#page=2\""))

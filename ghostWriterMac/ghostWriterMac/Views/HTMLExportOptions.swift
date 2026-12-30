@@ -12,6 +12,13 @@ struct HTMLExportOptions: View {
 		.pickerStyle(.menu)
 		.ghostControl()
 
+		Picker("Destination", selection: $options.htmlDestination) {
+			Text("File").tag(DocumentExporter.HTMLDestination.file)
+			Text("Clipboard").tag(DocumentExporter.HTMLDestination.clipboard)
+		}
+		.pickerStyle(.menu)
+		.ghostControl()
+
 		if options.output == .completeDocument {
 			DocumentStylePicker(title: "Stylesheet", style: Binding(
 				get: { options.style },
@@ -23,15 +30,17 @@ struct HTMLExportOptions: View {
 
 		Picker("Local Images", selection: $options.localImages) {
 			Text("Embed Images").tag(LocalImageHandling.embed)
-			Text("Copy Images").tag(LocalImageHandling.copy)
+			if !options.copyingHTML { Text("Copy Images").tag(LocalImageHandling.copy) }
 			Text("Preserve References").tag(LocalImageHandling.preserve)
 		}
 		.pickerStyle(.menu)
 		.ghostControl()
 
-		Toggle("Include Linked Files", isOn: $options.includesLinkedFiles)
-			.toggleStyle(.checkbox)
-			.ghostControl()
+		if !options.copyingHTML {
+			Toggle("Include Linked Files", isOn: $options.includesLinkedFiles)
+				.toggleStyle(.checkbox)
+				.ghostControl()
+		}
 
 		Toggle("Include Table of Contents", isOn: $options.includesTableOfContents)
 			.toggleStyle(.checkbox)

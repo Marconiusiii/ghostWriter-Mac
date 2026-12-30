@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 enum DocumentExportChecks {
 	static func contents(of url: URL, format: DocumentExportFormat) throws -> String {
@@ -113,6 +113,18 @@ enum DocumentExportChecks {
 		let userCSS = "p {\n  color: navy;\n\tmargin: 0;\n}"
 		try Data(userCSS.utf8).write(to: css)
 		let complete = try export("Copy.html")
+		let board = NSPasteboard.withUniqueName()
+		defer { board.releaseGlobally() }
+		func copyHTML() throws -> Data {
+			var clipboard = request
+			clipboard.htmlDestination = .clipboard
+			let plan = try clipboard.prepareClipboard(source: source, language: "fr_CA")
+			try verify(!plan.review.required)
+			try HTMLClipboard.copy(plan.data, to: board)
+			try verify(board.pasteboardItems?.count == 1 && board.string(forType: .html) == nil)
+			return Data((board.string(forType: .string) ?? "").utf8)
+		}
+		try verify(try copyHTML() == complete)
 		let html = String(decoding: complete, as: UTF8.self)
 		try verify(html.contains("<style>\n" + userCSS + "\n\t\t</style>"))
 		try checkContents(html, indent: "\t\t\t")
@@ -123,11 +135,30 @@ enum DocumentExportChecks {
 			try verify(false, "Invalid stylesheet accepted")
 		} catch CustomStylesheet.Failure.unreadable { }
 		try verify(try Data(contentsOf: root.appendingPathComponent("Copy.html")) == complete)
+		let unchanged = board.changeCount
+		do {
+			_ = try copyHTML()
+			try verify(false, "Invalid stylesheet copied")
+		} catch CustomStylesheet.Failure.unreadable { }
+		do {
+			try HTMLClipboard.copy(Data([0xff]), to: board)
+			try verify(false, "Invalid text copied")
+		} catch DocumentExporter.Failure.clipboard { }
+		try verify(board.changeCount == unchanged)
 		request.output = .contentOnly
 		let fragment = String(decoding: try export("Fragment.html"), as: UTF8.self)
 		try verify(!fragment.contains("<html") && !fragment.contains("<style>") && !fragment.contains("<head>"))
 		try verify(fragment.contains(".ghostwriter-assets-export/map.svg") && !fragment.contains("data:image/svg+xml"))
 		try verify(fragment.contains("Café") && fragment.hasPrefix("<h1"))
+		try verify(try copyHTML() == Data(fragment.utf8))
+		var unsaved = request
+		unsaved.htmlDestination = .clipboard
+		unsaved.includesTableOfContents = false
+		let draft = try unsaved.prepareClipboard(source: nil, language: "en", snapshot: Data("**Draft**".utf8))
+		try HTMLClipboard.copy(draft.data, to: board)
+		try verify(board.string(forType: .string)?.contains("<strong>Draft</strong>") == true)
+		unsaved.format = .word
+		try verify(!unsaved.copyingHTML)
 		try checkContents(fragment, indent: "")
 		try checkWhitespace()
 		do {

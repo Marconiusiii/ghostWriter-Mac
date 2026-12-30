@@ -54,6 +54,11 @@ struct CompilationExportSettings {
 				(options.localImages == .copy || options.includesLinkedFiles))
 		}
 
+		func clipboardHTML(title: String, sources: [CompilationSource]) async throws -> Data {
+			try await CompilationFileWriter.clipboardHTML(title: title, sources: sources, options: options,
+				preservesHeadings: preservesHeadings)
+		}
+
 		func write(title: String, sources: [CompilationSource], root: URL, to destination: URL,
 					canWriteCompanion: Bool) async throws {
 			try Task.checkCancellation()

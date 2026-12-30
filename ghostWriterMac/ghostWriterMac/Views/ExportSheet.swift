@@ -12,6 +12,7 @@ struct ExportSheet: View {
 	@Environment(AppSettings.self) private var settings
 	@Environment(\.dismiss) private var dismiss
 	@State private var options = DocumentExporter()
+	@State private var copyError: String?
 	@State private var exporting = false
 
 	var body: some View {
@@ -51,12 +52,15 @@ struct ExportSheet: View {
 				HTMLExportOptions(options: $options, reportError: reportError)
 			}
 
-			if exporting { ProgressView("Exporting...") }
-			SheetButtons(action: "Export...", enabled: options.format != .eBraille || options.eBraille.validationMessage == nil) { export() }
+			if exporting { ProgressView(options.copyingHTML ? "Copying…" : "Exporting...") }
+			SheetButtons(action: options.copyingHTML ? "Copy HTML" : "Export...", enabled: options.format != .eBraille || options.eBraille.validationMessage == nil) { export() }
 		}
 		.disabled(exporting)
 		.interactiveDismissDisabled(exporting)
 		.ghostSheet("Export")
+		.alert(copyError ?? "", isPresented: Binding(get: { copyError != nil }, set: { if !$0 { copyError = nil } })) {
+			Button("OK") { copyError = nil }
+		}
 		.onAppear {
 			options.brf = settings.brfOptions(for: details.language)
 			options.setEBrailleDefaults(settings.eBrailleMetadataDefaults, language: details.language)
@@ -65,6 +69,7 @@ struct ExportSheet: View {
 	}
 
 	private func reportError(_ message: String) {
+		if options.copyingHTML { copyError = message; return }
 		if let owner { owner.failure = message } else { store.failure = message }
 	}
 
@@ -75,11 +80,8 @@ struct ExportSheet: View {
 		request.separator = settings.thematicSeparator
 		request.usesSmartPunctuation = settings.usesSmartPunctuation
 		let stylesheet = settings.wordStylesheet
-		let panel = NSSavePanel()
-		panel.allowedContentTypes = [request.format.contentType]
-		panel.nameFieldStringValue = request.format.filename(for: title)
-		panel.beginSheetModal(for: window) { result in
-			guard result == .OK, let target = panel.url else { return }
+		let parent = window.sheetParent ?? window
+		func submit(_ target: URL?) {
 			let session = owner ?? url.flatMap { store.session(for: $0) }
 			if session?.cloudDisconnected == true || (owner == nil && url.map { !store.containsItem($0) } == true) {
 				reportError(DocumentAvailability.unavailable.localizedDescription)
@@ -101,18 +103,44 @@ struct ExportSheet: View {
 						name: name, snapshot: snapshot, external: session?.externalURL, window: window) else { return }
 					if request.format == .brf { settings.rememberBRF(request.brf, for: language) }
 					dismiss()
+					if request.copyingHTML {
+						EditorAnnouncements.status(String(localized: "HTML copied to clipboard."), in: parent)
+					}
 				} catch {
 					reportError(error.localizedDescription)
 				}
 			}
 		}
+		if request.copyingHTML {
+			submit(nil)
+			return
+		}
+		let panel = NSSavePanel()
+		panel.allowedContentTypes = [request.format.contentType]
+		panel.nameFieldStringValue = request.format.filename(for: title)
+		panel.beginSheetModal(for: window) { result in
+			guard result == .OK, let target = panel.url else { return }
+			submit(target)
+		}
 	}
 
-	private func save(_ request: DocumentExporter, source: URL?, target: URL, language: String, name: String,
+	private enum Plan: Sendable {
+		case file(ExportResourceWriter)
+		case clipboard(DocumentExporter.ClipboardHTML)
+
+		var review: ExportResourceWriter.Review {
+			switch self {
+			case .file(let writer): writer.review
+			case .clipboard(let html): html.review
+			}
+		}
+	}
+
+	private func save(_ request: DocumentExporter, source: URL?, target: URL?, language: String, name: String,
 					snapshot: Data?, external: URL?, window: NSWindow) async throws -> Bool {
 		let folders = settings.projectFolders
 		let copiesPossible = request.format == .html && (request.localImages == .copy || request.includesLinkedFiles)
-		var destinationAccess = copiesPossible ? folders.writeAccess(for: target) : nil
+		var destinationAccess = copiesPossible ? target.flatMap { folders.writeAccess(for: $0) } : nil
 		var temporaryFolder: URL?
 		defer {
 			temporaryFolder?.stopAccessingSecurityScopedResource()
@@ -126,12 +154,16 @@ struct ExportSheet: View {
 			let project = [.html, .word, .pdf, .epub, .powerPoint, .eBraille].contains(request.format) ? external.map {
 				ProjectResourceResolver.Project(document: $0, folders: folders.folders, websiteRoot: settings.websiteRoots.root(for: $0))
 			} : nil
-			let plan: ExportResourceWriter
+			let plan: Plan
 			do {
 				plan = try await Task.detached(priority: .userInitiated) { [current, recovered] in
 					try await DocumentAssets.$selected.withValue(recovered) {
-						try await request.prepareExport(source: source, to: target, language: language,
-							snapshot: current, title: name, project: project)
+						guard let target else {
+							return Plan.clipboard(try request.prepareClipboard(source: source, language: language,
+								snapshot: current, title: name, project: project))
+						}
+						return Plan.file(try await request.prepareExport(source: source, to: target, language: language,
+							snapshot: current, title: name, project: project))
 					}
 				}.value
 			} catch EBrailleExportError.missingTactileGraphic(let path) {
@@ -163,11 +195,11 @@ struct ExportSheet: View {
 					continue
 				}
 			}
-			if plan.folder != nil && destinationAccess == nil && temporaryFolder == nil {
+			if case .file(let writer) = plan, let proposed = writer.folder, let target, destinationAccess == nil, temporaryFolder == nil {
 				guard let folder = try await folders.chooseExportDestination(for: target, in: window) else { return false }
 				temporaryFolder = folder
 				// The sandbox may have hidden an existing companion folder before selection.
-				if let proposed = plan.folder, FileManager.default.fileExists(atPath: proposed.path) { continue }
+				if FileManager.default.fileExists(atPath: proposed.path) { continue }
 			}
 			var remaining = plan.review
 			remaining.missing.subtract(handled.subtracting(recovered.keys))
@@ -178,7 +210,7 @@ struct ExportSheet: View {
 					offeredAccess = true
 					guard let file = plan.review.needsAccess,
 						await folders.pickFolder(containing: file, in: window) else { return false }
-					if copiesPossible { destinationAccess = folders.writeAccess(for: target) }
+					if copiesPossible, let target { destinationAccess = folders.writeAccess(for: target) }
 					continue
 				case .proceed: break
 				}
@@ -189,7 +221,12 @@ struct ExportSheet: View {
 			if let destinationAccess, !folders.folders.contains(destinationAccess.current) {
 				throw DocumentExporter.Failure.accessChanged
 			}
-			try await Task.detached(priority: .userInitiated) { try plan.write(reviewed: true) }.value
+			switch plan {
+			case .clipboard(let html):
+				try HTMLClipboard.copy(html.data)
+			case .file(let writer):
+				try await Task.detached(priority: .userInitiated) { try writer.write(reviewed: true) }.value
+			}
 			return true
 		}
 	}
@@ -203,7 +240,7 @@ struct ExportSheet: View {
 		let outside = review.outside.sorted().map { "Outside the document folder or website, \($0)" }
 		let items = missing + outside
 		if !outside.isEmpty {
-			alert.informativeText = "Exporting will include the listed files outside the document folder or website."
+			alert.informativeText = "The listed files are outside the document folder or website and will be included."
 		}
 		let list = List(items, id: \.self) { item in
 			Text(verbatim: item).ghostRow()
@@ -216,7 +253,8 @@ struct ExportSheet: View {
 		alert.accessoryView = host
 		let allow = canRequest && review.needsAccess != nil
 		if allow { alert.addButton(withTitle: "Allow Folder Access...") }
-		let proceed = alert.addButton(withTitle: missing.isEmpty ? "Export" : "Export Without Missing Files")
+		let action = options.copyingHTML ? "Copy HTML" : "Export"
+		let proceed = alert.addButton(withTitle: missing.isEmpty ? action : "\(action) Without Missing Files")
 		let cancel = alert.addButton(withTitle: "Cancel")
 		cancel.keyEquivalent = "\u{1b}"
 		if !outside.isEmpty { proceed.keyEquivalent = "" }

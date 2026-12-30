@@ -52,6 +52,13 @@ enum ProjectExportChecks {
 		try verify(html(complete).contains("Tactile graphic: Map") && html(complete).contains("title=\"Directions\""))
 		try verify(html(complete).contains("alt=\"Overview\"") && html(complete).contains("title=\"Trip\""))
 		try verify(html(complete).contains(file.absoluteString))
+		var clipboard = request
+		clipboard.htmlDestination = .clipboard
+		let embedded = try clipboard.prepareClipboard(source: source, language: "en", snapshot: Data(markdown.utf8), project: project)
+		try verify(embedded.data == complete.data && !embedded.review.required)
+		let unresolved = try clipboard.prepareClipboard(source: source, language: "en",
+			snapshot: Data("![Missing](never-existed.png)".utf8), project: project)
+		try verify(unresolved.review.missingImages.contains("never-existed.png"))
 		try complete.write()
 		request.output = .contentOnly
 		try verify(request.localImages == .preserve)
@@ -64,6 +71,13 @@ enum ProjectExportChecks {
 		try verify(!html(references).contains("data:image") && !html(references).contains("<html"))
 		request.localImages = .copy
 		request.includesLinkedFiles = true
+		clipboard = request
+		clipboard.htmlDestination = .clipboard
+		try verify(clipboard.localImages == .preserve && !clipboard.includesLinkedFiles)
+		let preserved = try clipboard.prepareClipboard(source: source, language: "en", snapshot: Data(markdown.utf8), project: denied)
+		try verify(!preserved.review.required && !String(decoding: preserved.data, as: UTF8.self).contains("data:image"))
+		clipboard.htmlDestination = .file
+		try verify(clipboard.localImages == .copy && clipboard.includesLinkedFiles)
 		let copy = try prepare(markdown)
 		try verify(!copy.review.required && copy.copies.count == 3)
 		let result = html(copy)

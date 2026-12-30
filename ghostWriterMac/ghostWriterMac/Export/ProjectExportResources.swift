@@ -22,10 +22,10 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 	private(set) var referencesDestination = false
 	private(set) var review = ExportResourceWriter.Review()
 	private(set) var copies: [ExportResourceWriter.Copy] = []
-	private(set) lazy var folder = ExportResourceWriter.availableFolder(for: destination)
-	private let destination: URL
+	private(set) lazy var folder = destination.map { ExportResourceWriter.availableFolder(for: $0) }
+	private let destination: URL?
 
-	init(options: DocumentExporter, source: URL?, destination: URL, project: ProjectResourceResolver.Project?) {
+	init(options: DocumentExporter, source: URL?, destination: URL?, project: ProjectResourceResolver.Project?) {
 		supportsSVG = options.format == .epub || options.format == .powerPoint
 		images = options.format == .html ? options.localImages : .embed
 		includeLinks = options.includesLinkedFiles
@@ -48,7 +48,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 		if let path = recoveredPaths[source] { return path }
 		if let image = DocumentAssets.selected[source], budget.include(image.data) {
 			if images == .embed { return "data:\(image.mediaType);base64,\(image.data.base64EncodedString())" }
-			let path = copy(named: image.fileName, contents: .image(image.data))
+			guard let path = try? copy(named: image.fileName, contents: .image(image.data)) else { return nil }
 			recoveredPaths[source] = path
 			return path
 		}
@@ -98,7 +98,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 				throw ProjectResourceResolver.Failure.unavailable
 			}
 
-			if file == destination || DocumentExporter.sameFile(file, destination) {
+			if let destination, file == destination || DocumentExporter.sameFile(file, destination) {
 				referencesDestination = true
 				return nil
 			}
@@ -122,7 +122,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 					if embedding {
 						result = "data:\(image.mediaType);base64,\(image.data.base64EncodedString())"
 					} else {
-						result = copy(file, contents: .image(image.data)) + suffix
+						result = try copy(file, contents: .image(image.data)) + suffix
 					}
 				} else {
 					throw ProjectResourceResolver.Failure.unavailable
@@ -131,7 +131,7 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 				guard let access, Self.linkedExtensions.contains(ext), FileManager.default.isReadableFile(atPath: file.path) else {
 					throw ProjectResourceResolver.Failure.unavailable
 				}
-				result = copy(file, contents: .linked(file, access)) + suffix
+				result = try copy(file, contents: .linked(file, access)) + suffix
 			}
 			if let boundary = project?.websiteRoot ?? directory,
 				!file.pathComponents.starts(with: boundary.resolvingSymlinksInPath().pathComponents) {
@@ -151,13 +151,14 @@ nonisolated final class ProjectExportResources: HTMLResourceResolver {
 
 	private let linkedImageBudget = ExportImageResource.Budget()
 
-	private func copy(_ url: URL, contents: ExportResourceWriter.Copy.Contents) -> String {
-		let path = copy(named: url.lastPathComponent, contents: contents)
+	private func copy(_ url: URL, contents: ExportResourceWriter.Copy.Contents) throws -> String {
+		let path = try copy(named: url.lastPathComponent, contents: contents)
 		paths[url] = path
 		return path
 	}
 
-	private func copy(named filename: String, contents: ExportResourceWriter.Copy.Contents) -> String {
+	private func copy(named filename: String, contents: ExportResourceWriter.Copy.Contents) throws -> String {
+		guard let folder else { throw DocumentExporter.Failure.clipboard }
 		var name = filename.precomposedStringWithCanonicalMapping
 		let stem = (name as NSString).deletingPathExtension
 		var number = 2

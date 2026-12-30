@@ -1,4 +1,17 @@
-import Foundation
+import AppKit
+
+@MainActor
+enum HTMLClipboard {
+	static func copy(_ data: Data, to board: NSPasteboard = .general) throws {
+		try Task.checkCancellation()
+		let item = NSPasteboardItem()
+		guard let html = String(data: data, encoding: .utf8), item.setString(html, forType: .string) else {
+			throw DocumentExporter.Failure.clipboard
+		}
+		board.clearContents()
+		guard board.writeObjects([item]) else { throw DocumentExporter.Failure.clipboard }
+	}
+}
 
 nonisolated struct DocumentExporter: Sendable {
 	var format = DocumentExportFormat.markdown
@@ -17,20 +30,33 @@ nonisolated struct DocumentExporter: Sendable {
 	var output = HTMLExportOutput.completeDocument
 	var style = DocumentStyle.ghostWriter
 	var epubStyle = DocumentStyle.standard
+	enum HTMLDestination { case file, clipboard }
+	var htmlDestination = HTMLDestination.file
+	var copyingHTML: Bool { format == .html && htmlDestination == .clipboard }
+
 	var imageChoice: LocalImageHandling?
 	var localImages: LocalImageHandling {
-		get { imageChoice ?? (output == .completeDocument ? .embed : .preserve) }
+		get {
+			if let imageChoice, !copyingHTML || imageChoice != .copy { return imageChoice }
+			return output == .completeDocument ? .embed : .preserve
+		}
 		set { imageChoice = newValue }
 	}
-	var includesLinkedFiles = false
+	var linkedFileChoice = false
+	var includesLinkedFiles: Bool {
+		get { !copyingHTML && linkedFileChoice }
+		set { linkedFileChoice = newValue }
+	}
 	var includesTableOfContents = false
 
 	enum Failure: LocalizedError {
-		case accessChanged, destinationFolder(String)
+		case clipboard, accessChanged, destinationFolder(String)
 		case sameFile, review, unreadable(String), invalidText(String), write(String)
 
 		var errorDescription: String? {
 			switch self {
+			case .clipboard:
+				"Could not copy HTML to the clipboard. Choose Copy HTML again or select File as the destination."
 			case .accessChanged:
 				"File access or the website root changed. Export again to use the current settings."
 			case .destinationFolder(let name):
@@ -94,6 +120,23 @@ nonisolated struct DocumentExporter: Sendable {
 		return ExportResourceWriter(destination: destination, data: data, review: .init(), folder: nil, copies: [])
 	}
 
+	struct ClipboardHTML: Sendable {
+		let data: Data
+		let review: ExportResourceWriter.Review
+	}
+
+	func prepareClipboard(source: URL?, language: String, snapshot: Data? = nil, title: String = "Untitled",
+						project: ProjectResourceResolver.Project? = nil) throws -> ClipboardHTML {
+		guard copyingHTML else { throw Failure.clipboard }
+		try Task.checkCancellation()
+		let name = source?.deletingPathExtension().lastPathComponent ?? title
+		let data = try input(source, nil, snapshot, name)
+		let resources = ProjectExportResources(options: self, source: source, destination: nil, project: project)
+		let result = try convert(data, source: source, title: name, language: language, resources: resources)
+		guard resources.copies.isEmpty else { throw Failure.clipboard }
+		return ClipboardHTML(data: result, review: resources.review)
+	}
+
 	func prepare(source: URL?, to destination: URL, language: String, snapshot: Data? = nil,
 				title: String = "Untitled", project: ProjectResourceResolver.Project? = nil) throws -> ExportResourceWriter {
 		let name = source?.deletingPathExtension().lastPathComponent ?? title
@@ -107,15 +150,14 @@ nonisolated struct DocumentExporter: Sendable {
 			folder: resources.copies.isEmpty ? nil : resources.folder, copies: resources.copies)
 	}
 
-	private func input(_ source: URL?, _ destination: URL, _ snapshot: Data?, _ name: String) throws -> Data {
+	private func input(_ source: URL?, _ destination: URL?, _ snapshot: Data?, _ name: String) throws -> Data {
 		if let source { return try sourceData(source, destination: destination, snapshot: snapshot) }
 		guard let snapshot else { throw Failure.unreadable(name) }
 		return snapshot
 	}
 
-	private func sourceData(_ source: URL, destination: URL, snapshot: Data?) throws -> Data {
-		guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath(),
-				!Self.sameFile(source, destination) else {
+	private func sourceData(_ source: URL, destination: URL?, snapshot: Data?) throws -> Data {
+		if let destination, source.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() || Self.sameFile(source, destination) {
 			throw Failure.sameFile
 		}
 		do {

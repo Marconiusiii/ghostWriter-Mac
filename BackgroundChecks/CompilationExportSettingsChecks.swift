@@ -52,6 +52,16 @@ enum CompilationExportSettingsChecks {
 				session.current.exporter.localImages = .copy
 				session.current.exporter.includesTableOfContents = true
 				session.current.exporter.includesLinkedFiles = true
+				try verify(!session.current.exporter.copyingHTML)
+				session.current.exporter.htmlDestination = .clipboard
+				session.current.usesSingleHeading1 = false
+				let copy = session.request(settings: settings, presentation: presentation)
+				try verify(copy.preservesHeadings && !copy.mayCopyFiles && copy.options.localImages == .embed)
+				let data = try await copy.clipboardHTML(title: "Collection", sources: sources)
+				try verify(String(decoding: data, as: UTF8.self).components(separatedBy: "<h1 ").count == 3)
+				session.current.usesSingleHeading1 = true
+				session.current.exporter.htmlDestination = .file
+				try verify(session.current.exporter.localImages == .copy && session.current.exporter.includesLinkedFiles)
 			case .word:
 				session.current.startsOnNewPages = false
 			case .pdf:

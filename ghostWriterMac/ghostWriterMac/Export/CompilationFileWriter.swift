@@ -3,6 +3,28 @@ import Foundation
 nonisolated enum CompilationFileWriter {
 	struct CompanionAccessRequired: Error {}
 
+	private static func preparation(_ options: DocumentExporter, preservesHeadings: Bool) -> CompilationDocument.Options {
+		let markdown = options.format == .markdown
+		let html = options.format == .html
+		return CompilationDocument.Options(
+			preservesHeadings: !options.format.supportsCompilationHeadings || preservesHeadings,
+			preservingHTML: markdown || html || options.format == .epub, usesSmartPunctuation: options.usesSmartPunctuation,
+			includesImages: [.markdown, .pdf, .epub, .powerPoint, .eBraille].contains(options.format) || (html && options.localImages != .preserve),
+			includesLinkedFiles: markdown || (options.format != .brf && options.includesLinkedFiles))
+	}
+
+	static func clipboardHTML(title: String, sources: [CompilationSource], options: DocumentExporter,
+							preservesHeadings: Bool) async throws -> Data {
+		guard options.copyingHTML else { throw DocumentExporter.Failure.clipboard }
+		guard let first = sources.first else { throw CompilationSourceError.empty }
+		return try await CompilationDocument.withPreparedDocument(title: title, sources: sources,
+			options: preparation(options, preservesHeadings: preservesHeadings)) { document, directory in
+			// The text renderer uses this path only for collision checks. No HTML file is written.
+			try CompilationTextWriter.data(document, title: title, language: first.language,
+				directory: directory, destination: directory.appendingPathComponent("Compilation.html"), options: options)
+		}
+	}
+
 	@concurrent
 	static func write(title: String, sources: [CompilationSource], to destination: URL,
 					options: DocumentExporter, preservesHeadings: Bool = false,
@@ -18,15 +40,9 @@ nonisolated enum CompilationFileWriter {
 				throw DocumentExporter.Failure.sameFile
 			}
 		}
-		let markdown = options.format == .markdown
-		let html = options.format == .html
-		let preparation = CompilationDocument.Options(
-			preservesHeadings: !options.format.supportsCompilationHeadings || preservesHeadings,
-			preservingHTML: markdown || html || options.format == .epub, usesSmartPunctuation: options.usesSmartPunctuation,
-			includesImages: [.markdown, .pdf, .epub, .powerPoint, .eBraille].contains(options.format) || (html && options.localImages != .preserve),
-			includesLinkedFiles: markdown || (options.format != .brf && options.includesLinkedFiles))
+		let preparation = preparation(options, preservesHeadings: preservesHeadings)
 		let resources = try CompilationResources(title: title, destination: destination,
-			copyImages: markdown || (html && options.localImages == .copy))
+			copyImages: options.format == .markdown || (options.format == .html && options.localImages == .copy))
 		defer { resources.cleanUp() }
 		let data: Data
 		switch options.format {

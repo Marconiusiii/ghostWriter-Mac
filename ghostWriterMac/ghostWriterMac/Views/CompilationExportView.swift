@@ -5,6 +5,7 @@ struct CompilationExportView: View {
 	@Environment(\.dismiss) private var dismiss
 	@Environment(AppSettings.self) private var settings
 	@State private var options = CompilationExportSettings()
+	@State private var copyError: String?
 	@State private var showingOptions = false
 	@State private var exportTask: Task<Void, Never>?
 	@State private var selection: CompilationSelection
@@ -90,7 +91,7 @@ struct CompilationExportView: View {
 					Button("Back") { showingOptions = false }.ghostSecondary()
 				}
 				Spacer()
-				if exportTask != nil { ProgressView("Exporting…") }
+				if exportTask != nil { ProgressView(options.current.exporter.copyingHTML ? "Copying…" : "Exporting…") }
 				Button("Cancel") {
 					if let exportTask { exportTask.cancel() }
 					else { dismiss() }
@@ -98,7 +99,7 @@ struct CompilationExportView: View {
 				.keyboardShortcut(editing ? nil : .cancelAction)
 				.ghostSecondary()
 				if showingOptions && exportTask == nil {
-					Button("Export…", action: export)
+					Button(options.current.exporter.copyingHTML ? "Copy HTML" : "Export…", action: export)
 						.ghostPrimary()
 						.keyboardShortcut(.defaultAction)
 						.disabled(!options.current.canExport)
@@ -113,6 +114,9 @@ struct CompilationExportView: View {
 		.interactiveDismissDisabled(exportTask != nil)
 		.ghostSheet(showingOptions ? "Export Options" : "Export Compilation")
 		.frame(width: GhostSize.compilationWidth)
+		.alert(copyError ?? "", isPresented: Binding(get: { copyError != nil }, set: { if !$0 { copyError = nil } })) {
+			Button("OK") { copyError = nil }
+		}
 		.onExitCommand(perform: finishEditingWithEscape)
 	}
 
@@ -133,6 +137,26 @@ struct CompilationExportView: View {
 		let root = store.root
 		let request = options.request(settings: settings, presentation: store.presentationStyles.selected.style)
 		let format = request.options.format
+		if request.options.copyingHTML {
+			let parent = window.sheetParent ?? window
+			exportTask = Task {
+				defer { exportTask = nil }
+				do {
+					guard store.root == root else { throw LibraryError.changed }
+					let sources = try await store.compilationSources(for: selection)
+					let data = try await request.clipboardHTML(title: title, sources: sources)
+					guard store.root == root, !store.disconnected else { throw LibraryError.changed }
+					try HTMLClipboard.copy(data)
+					dismiss()
+					EditorAnnouncements.status(String(localized: "HTML copied to clipboard."), in: parent)
+				} catch is CancellationError {
+					return
+				} catch {
+					if !Task.isCancelled { copyError = error.localizedDescription }
+				}
+			}
+			return
+		}
 		let panel = NSSavePanel()
 		panel.allowedContentTypes = [format.contentType]
 		panel.nameFieldStringValue = format.filename(for: title.replacingOccurrences(of: "/", with: "-"))
