@@ -3,6 +3,7 @@ import SwiftUI
 struct StylerSidebar: View {
 	enum Category: String, CaseIterable, Identifiable {
 		case powerPoint = "PowerPoint"
+		case word = "Microsoft Word"
 		var id: Self { self }
 	}
 	@Binding var selection: Category?

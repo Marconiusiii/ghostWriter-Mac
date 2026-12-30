@@ -20,6 +20,7 @@ struct WordExportOptions: View {
 	@State private var choices: [WordStylesheetLoader.Choice] = []
 	@State private var failure: String?
 	@State private var ready = false
+	@State private var revision = UUID()
 
 	var body: some View {
 		Picker("Word Stylesheet", selection: $settings.wordStylesheet) {
@@ -33,9 +34,14 @@ struct WordExportOptions: View {
 		}
 		.pickerStyle(.menu)
 		.ghostControl()
-		.task(id: root) { await refresh() }
+		.task(id: revision) { await refresh() }
+		.onChange(of: root) { revision = UUID() }
+		.onReceive(NotificationCenter.default.publisher(for: WordStylesheetLoader.changed)) { change in
+			guard change.object as? URL == root else { return }
+			revision = UUID()
+		}
 		.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-			Task { await refresh() }
+			revision = UUID()
 		}
 
 		Button("Show Stylesheets in Finder") {
@@ -63,7 +69,9 @@ struct WordExportOptions: View {
 		failure = nil
 		guard let root else { return }
 		do {
-			choices = try await WordStylesheetLoader.choices(in: root)
+			let updated = try await WordStylesheetLoader.choices(in: root)
+			try Task.checkCancellation()
+			choices = updated
 			ready = true
 		} catch is CancellationError {
 			return

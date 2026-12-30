@@ -7,6 +7,8 @@ enum GhostSize {
 	static let presentationHeight: CGFloat = 410
 	static let presentationStatus: CGFloat = 80
 	static let slidePreview: CGFloat = 365
+	static let wordPreview: CGFloat = 300
+	static let wordPreviewIdeal: CGFloat = 440
 	static let referenceWidth: CGFloat = 860
 	static let referenceHeight: CGFloat = 460
 	static let referenceTopicMinimum: CGFloat = 184

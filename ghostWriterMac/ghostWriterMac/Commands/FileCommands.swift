@@ -41,6 +41,7 @@ struct FileCommands: DocumentCommands {
 	@Environment(\.openWindow) private var openWindow
 	private var designer: PresentationStyleWindowController? { PresentationStyleWindowController.windows.active }
 	@FocusedValue(\.styler) private var styler
+	@FocusedValue(\.wordStylesheets) private var wordStylesheets
 	let editors: EditorWindowManager
 	@FocusedValue(\.library) var library
 	@FocusedValue(\.libraryBrowser) private var browser
@@ -72,6 +73,9 @@ struct FileCommands: DocumentCommands {
 			} else {
 				Button("Open File…") { editors.openPanel() }
 					.keyboardShortcut("o")
+			}
+			if let wordStylesheets {
+				Button("Import Stylesheet…", action: wordStylesheets.startImport)
 			}
 			Button("Import...") {
 				editors.importDocuments { openWindow(id: "library") }
@@ -123,7 +127,9 @@ struct FileCommands: DocumentCommands {
 			}
 			.keyboardShortcut("s", modifiers: [.command, .option])
 			.disabled(active == nil || active?.libraryURL != nil || editors.store.disconnected || editors.store.working)
-			if let styler {
+			if let wordStylesheets {
+				WordStylesheetActions(commands: wordStylesheets, shortcuts: true)
+			} else if let styler {
 				if let entry = styler.selected {
 					Button("Duplicate Style…") { styler.perform(.duplicate, entry) }.keyboardShortcut("d")
 					if !entry.builtIn {

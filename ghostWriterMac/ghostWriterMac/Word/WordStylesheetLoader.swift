@@ -54,6 +54,7 @@ nonisolated enum WordStylesheetLoader {
 	struct Choice: Identifiable, Equatable, Sendable {
 		var filename: String
 		var error: String?
+		var version: Version?
 		var id: String { filename }
 		var name: String { filename == "Large Print.json" ? String(localized: "Large Print") : String(filename.dropLast(5)) }
 	}
@@ -79,11 +80,126 @@ nonisolated enum WordStylesheetLoader {
 				guard try await load(in: root, filename: url.lastPathComponent, checkedFolder: true) != nil else {
 					throw WordThemeError.invalid(String(localized: "The stylesheet is no longer available."))
 				}
-				result.append(Choice(filename: url.lastPathComponent))
+				result.append(Choice(filename: url.lastPathComponent, version: try Version(url)))
 			} catch is CancellationError { throw CancellationError() }
-			catch { result.append(Choice(filename: url.lastPathComponent, error: error.localizedDescription)) }
+			catch { result.append(Choice(filename: url.lastPathComponent, error: error.localizedDescription, version: try? Version(url))) }
 		}
 		return result
+	}
+
+	static let changed = Notification.Name("WordStylesheetsChanged")
+
+	struct Version: Equatable, Sendable {
+		let number: UInt64
+		let modified: Date
+		let size: UInt64
+
+		init(_ url: URL) throws {
+			let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+			guard attributes[.type] as? FileAttributeType == .typeRegular,
+				let number = attributes[.systemFileNumber] as? NSNumber,
+				let modified = attributes[.modificationDate] as? Date,
+				let size = attributes[.size] as? NSNumber else {
+				throw WordThemeError.invalid("Choose a regular Word stylesheet file.")
+			}
+			self.number = number.uint64Value
+			self.modified = modified
+			self.size = size.uint64Value
+		}
+	}
+
+	static func filename(for input: String) throws -> String {
+		var name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+		if name.lowercased().hasSuffix(".json") { name.removeLast(5) }
+		name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":"),
+			name.rangeOfCharacter(from: .controlCharacters) == nil, name.utf8.count <= 250,
+			name.localizedCaseInsensitiveCompare("Standard Word output") != .orderedSame else {
+			throw WordThemeError.invalid("Enter a different stylesheet name without slashes, colons or a leading period.")
+		}
+		return name + ".json"
+	}
+
+	private static func destination(_ name: String, in root: URL) throws -> URL {
+		let filename = try filename(for: name)
+		let folder = try prepare(in: root)
+		let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+		guard !names.contains(where: {
+			$0.caseInsensitiveCompare(filename) == .orderedSame ||
+			$0.caseInsensitiveCompare(".\(filename).icloud") == .orderedSame
+		}) else {
+			throw WordThemeError.invalid("A stylesheet named “\(filename.dropLast(5))” already exists. Choose a different name.")
+		}
+		return folder.appendingPathComponent(filename)
+	}
+
+	private static func check(_ entry: Choice, at url: URL) throws {
+		try DocumentAvailability.requireLocal(url)
+		guard let version = entry.version, try Version(url) == version else {
+			throw WordThemeError.invalid("The stylesheet changed. Select it again and retry.")
+		}
+	}
+
+	static func file(_ entry: Choice, in root: URL) throws -> URL {
+		let folder = directory(in: root)
+		guard !entry.filename.hasPrefix("."), !entry.filename.contains("/"),
+			entry.filename.lowercased().hasSuffix(".json"), managed(folder) else {
+			throw WordThemeError.invalid("Choose a file in Word Stylesheets.")
+		}
+		let url = folder.appendingPathComponent(entry.filename)
+		try check(entry, at: url)
+		return url
+	}
+
+	@concurrent static func add(_ source: URL, in root: URL, name: String? = nil, original: Choice? = nil) async throws -> String {
+		try Task.checkCancellation()
+		let access = source.startAccessingSecurityScopedResource()
+		defer { if access { source.stopAccessingSecurityScopedResource() } }
+		guard source.pathExtension.lowercased() == "json" else {
+			throw WordThemeError.invalid("Choose a Word stylesheet with a .json extension.")
+		}
+		var error: NSError?
+		var result: Result<Data, Error>?
+		NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &error) { url in
+			result = Result {
+				if let original { try check(original, at: url) }
+				_ = try Version(url)
+				let handle = try FileHandle(forReadingFrom: url)
+				defer { try? handle.close() }
+				let data = try handle.read(upToCount: WordExportTheme.maximumBytes + 1) ?? Data()
+				_ = try WordExportTheme.decode(data)
+				return data
+			}
+		}
+		if let error { throw error }
+		guard let result else { throw CocoaError(.fileReadUnknown) }
+		let data = try result.get()
+		try Task.checkCancellation()
+		let target = try destination(name ?? source.lastPathComponent, in: root)
+		try CoordinatedFileAccess.write(target) { url in
+			try Task.checkCancellation()
+			try data.write(to: url, options: .withoutOverwriting)
+		}
+		return target.lastPathComponent
+	}
+
+	@concurrent static func rename(_ entry: Choice, to name: String, in root: URL) async throws -> String {
+		try Task.checkCancellation()
+		let source = try file(entry, in: root)
+		if try filename(for: name) == entry.filename { return entry.filename }
+		let target = try destination(name, in: root)
+		try CoordinatedFileAccess.move(source, to: target)
+		return target.lastPathComponent
+	}
+
+	@concurrent static func delete(_ entry: Choice, in root: URL) async throws {
+		try Task.checkCancellation()
+		let url = try file(entry, in: root)
+		try CoordinatedFileAccess.write(url, options: .forDeleting) { target in
+			try Task.checkCancellation()
+			try check(entry, at: target)
+			try FileManager.default.removeItem(at: target)
+		}
 	}
 
 	static let largePrint = """

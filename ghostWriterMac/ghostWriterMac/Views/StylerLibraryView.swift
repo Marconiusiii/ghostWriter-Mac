@@ -24,6 +24,8 @@ struct StylerLibraryView: View {
 	@Environment(\.controlActiveState) private var state
 	@State private var category: StylerSidebar.Category? = .powerPoint
 	@State private var selection: String?
+	@State private var wordSelection: String?
+	@State private var wordEntries: [WordStylesheetLoader.Choice] = []
 	@State private var request: NewPresentationStyleView.Request?
 	@State private var deleting: DeletePresentationStyleView.Request?
 	@State private var error: String?
@@ -34,23 +36,29 @@ struct StylerLibraryView: View {
 	var body: some View {
 		HSplitView {
 			StylerSidebar(selection: $category)
-			VStack(alignment: .leading, spacing: GhostSpace.section) {
-				HStack {
-					Text("PowerPoint").ghostHeading()
-					Spacer()
-					Button("New Style…", action: newStyle).ghostPrimary()
+			if category == .word {
+				WordStylesheetList(library: library, entries: $wordEntries, selection: $wordSelection)
+				WordStylesheetPreview(selection: library.disconnected ? nil : .init(
+					root: library.root, filename: wordSelection, entries: wordEntries))
+			} else {
+				VStack(alignment: .leading, spacing: GhostSpace.section) {
+					HStack {
+						Text("PowerPoint").ghostHeading()
+						Spacer()
+						Button("New Style…", action: newStyle).ghostPrimary()
+					}
+					if let problem = store.problem { Text(problem) }
+					PresentationStyleList(store: store, selection: $selection, perform: perform)
 				}
-				if let problem = store.problem { Text(problem) }
-				PresentationStyleList(store: store, selection: $selection, perform: perform)
+				.padding(GhostSpace.margin)
+				.frame(minWidth: GhostSize.settings, alignment: .topLeading)
+				.foregroundStyle(GhostPalette.text)
+				.ghostPage()
 			}
-			.padding(GhostSpace.margin)
-			.frame(minWidth: GhostSize.settings, alignment: .topLeading)
-			.foregroundStyle(GhostPalette.text)
-			.ghostPage()
 		}
 		.frame(minHeight: GhostSize.windowHeight)
 		.navigationTitle("Styler")
-		.focusedSceneValue(\.styler, request == nil && deleting == nil && error == nil
+		.focusedSceneValue(\.styler, category != .word && request == nil && deleting == nil && error == nil
 			? StylerCommands(newStyle: newStyle, selected: selected, perform: perform) : nil)
 		.onChange(of: state, initial: true) { _, value in
 			guard value == .key, deleting == nil else { return }
