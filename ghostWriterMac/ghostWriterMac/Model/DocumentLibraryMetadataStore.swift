@@ -20,12 +20,54 @@ struct DocumentDetails: Codable, Equatable {
 	private let defaults: UserDefaults
 	private let lastKey: String
 	private let detailsKey: String
+	private var cloudRoot: URL?
+	private var attaching = false
+
+	// A relative Library key can never begin with a slash. Namespace cloud
+	// keys in memory only, retaining the existing on-disk relative keys.
+	func attachCloud(_ url: URL?) {
+		attaching = true
+		defer { attaching = false }
+		cloudRoot = url
+		records = records.filter { !$0.key.hasPrefix("/") }
+		sorts = sorts.filter { !$0.key.hasPrefix("/") }
+		orderRevision &+= 1
+		guard let url else { return }
+		let cloud = DocumentLibraryMetadataStore(root: url, defaults: defaults, lastKey: "lastCloudDocument")
+		var next = records
+		for (key, value) in cloud.records { next["/" + key] = value }
+		records = next
+		var orders = sorts
+		for (key, var value) in cloud.sorts {
+			value.manualOrder = value.manualOrder.map { "/" + $0 }
+			orders["/" + key] = value
+		}
+		sorts = orders
+	}
+
+	private func persist<T: Encodable>(_ values: [String: T], localKey: String, suffix: String,
+		cloudValue: (T) -> T) {
+		guard !attaching else { return }
+		let local = values.filter { !$0.key.hasPrefix("/") }
+		if let data = try? PropertyListEncoder().encode(local) { defaults.set(data, forKey: localKey) }
+		guard cloudRoot != nil else { return }
+		var cloud = [String: T]()
+		for (key, value) in values where key.hasPrefix("/") {
+			cloud[String(key.dropFirst())] = cloudValue(value)
+		}
+		if let data = try? PropertyListEncoder().encode(cloud) {
+			defaults.set(data, forKey: "lastCloudDocument." + suffix)
+		}
+	}
+
 	private(set) var orderRevision = 0
 	private(set) var openedRevision = 0
 	private var sorts: [String: DocumentSort] {
 		didSet {
-			if let data = try? PropertyListEncoder().encode(sorts) {
-				defaults.set(data, forKey: lastKey + ".sorts")
+			persist(sorts, localKey: lastKey + ".sorts", suffix: "sorts") { sort in
+				var order = sort
+				order.manualOrder = sort.manualOrder.compactMap { $0.hasPrefix("/") ? String($0.dropFirst()) : nil }
+				return order
 			}
 		}
 	}
@@ -33,6 +75,7 @@ struct DocumentDetails: Codable, Equatable {
 	// Empty key is All Documents. A dot denotes the Library root folder.
 	private func sortKey(_ folder: URL?) -> String {
 		guard let folder else { return "" }
+		if folder.path == cloudRoot?.path { return "/." }
 		return folder.path == root.path ? "." : key(folder)
 	}
 
@@ -59,9 +102,7 @@ struct DocumentDetails: Codable, Equatable {
 
 	private var records: [String: DocumentDetails] {
 		didSet {
-			if let data = try? PropertyListEncoder().encode(records) {
-				defaults.set(data, forKey: detailsKey)
-			}
+			persist(records, localKey: detailsKey, suffix: "details") { $0 }
 		}
 	}
 
@@ -82,6 +123,9 @@ struct DocumentDetails: Codable, Equatable {
 
 	func key(_ url: URL) -> String {
 		let path = url.path
+		if let cloudRoot, path.hasPrefix(cloudRoot.path + "/") {
+			return String(path.dropFirst(cloudRoot.path.count))
+		}
 		if path.hasPrefix(rootPrefix), !path.contains("/../"), !path.contains("/./") {
 			return String(path.dropFirst(rootPrefix.count))
 		}
@@ -93,7 +137,13 @@ struct DocumentDetails: Codable, Equatable {
 			guard let path = defaults.string(forKey: lastKey) else { return nil }
 			return root.appendingPathComponent(path, isDirectory: false)
 		}
-		set { defaults.set(newValue.map(key), forKey: lastKey) }
+		set {
+			if let value = newValue.map(key), value.hasPrefix("/") {
+				defaults.set(String(value.dropFirst()), forKey: "lastCloudDocument")
+			} else {
+				defaults.set(newValue.map(key), forKey: lastKey)
+			}
+		}
 	}
 
 	func details(for url: URL) -> DocumentDetails {
@@ -129,6 +179,16 @@ struct DocumentDetails: Codable, Equatable {
 	func relocateTree(_ url: URL, to destination: URL?, copying: Bool = false) {
 		let old = key(url)
 		let new = destination.map(key)
+		if copying, let new {
+			var updated = sorts
+			for (path, var sort) in sorts where path == old || path.hasPrefix(old + "/") {
+				sort.manualOrder = sort.manualOrder.compactMap {
+					$0.hasPrefix(old + "/") ? new + $0.dropFirst(old.count) : nil
+				}
+				updated[new + path.dropFirst(old.count)] = sort
+			}
+			if updated != sorts { sorts = updated }
+		}
 		if !copying {
 			func moved(_ path: String) -> String? {
 				guard path == old || path.hasPrefix(old + "/") else { return path }

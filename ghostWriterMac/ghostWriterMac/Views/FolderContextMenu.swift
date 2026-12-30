@@ -7,7 +7,7 @@ struct FolderContextMenu: View {
 
 	var body: some View {
 		Button("Open") { store.navigate(.folder(url)) }
-		if url != store.root {
+		if !store.isRoot(url) {
 			Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 			Button("Copy") { store.clipboard.copy([url], from: store) }
 		}

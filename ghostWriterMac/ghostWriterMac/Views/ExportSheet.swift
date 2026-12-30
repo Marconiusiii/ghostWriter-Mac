@@ -81,7 +81,7 @@ struct ExportSheet: View {
 		panel.beginSheetModal(for: window) { result in
 			guard result == .OK, let target = panel.url else { return }
 			let session = owner ?? url.flatMap { store.session(for: $0) }
-			if store.disconnected, owner == nil || owner?.libraryURL != nil {
+			if session?.cloudDisconnected == true || (owner == nil && url.map { !store.containsItem($0) } == true) {
 				reportError(DocumentAvailability.unavailable.localizedDescription)
 				return
 			}

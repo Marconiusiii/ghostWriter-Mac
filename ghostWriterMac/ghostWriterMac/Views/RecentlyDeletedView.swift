@@ -8,7 +8,7 @@ struct RecentlyDeletedView: View {
 			store.locationTitle.ghostHeading()
 				.padding(GhostSpace.row)
 			List(store.deleted, id: \.self, selection: $store.trashSelection) { url in
-				Label(url.libraryTitle, systemImage: url.hasDirectoryPath ? "folder" : "doc.text")
+				Label(store.deletedTitle(url), systemImage: url.hasDirectoryPath ? "folder" : "doc.text")
 					.ghostRow()
 					.contextMenu { TrashActions(store: store, url: url) }
 			}

@@ -11,6 +11,11 @@ enum DocumentStep: String, CaseIterable {
 enum DocumentPlacement: Equatable {
 	case above(URL), below(URL), top, bottom, folder(URL)
 
+	func message(in store: DocumentStore) -> String {
+		if case .folder(let folder) = self { return "Moved into \(store.folderTitle(folder))." }
+		return message(root: store.root, library: store.storage.name)
+	}
+
 	func message(root: URL, library: String) -> String {
 		switch self {
 		case .above(let file): "Moved above \(file.libraryTitle)."
@@ -134,7 +139,7 @@ extension DocumentStore {
 		let fromSheet = sheet != nil
 		if case .move = sheet { sheet = nil }
 		registerLibraryUndo(LibraryUndo(action: .move, order: previous, reordered: order.moving))
-		if !announced { reportLibraryResult(placement.message(root: root, library: storage.name), afterSheet: fromSheet) }
+		if !announced { reportLibraryResult(placement.message(in: self), afterSheet: fromSheet) }
 		return true
 	}
 
@@ -143,7 +148,7 @@ extension DocumentStore {
 		let url = url.standardizedFileURL
 		let folder = folder.standardizedFileURL
 		guard !working, !disconnected, directories.contains(folder),
-				url.hasDirectoryPath ? directories.contains(url) : documents.contains(url) else { return false }
+				containsItem(url) else { return false }
 		let order = order(for: url, destination: folder)
 		if let position {
 			guard let order, (1...order.count).contains(position) else { return false }
@@ -164,7 +169,7 @@ extension DocumentStore {
 		transferCompleted()
 		registerLibraryUndo(LibraryUndo(action: .move, steps: [.init(target, to: url)], order: previous))
 		if !announced {
-			reportLibraryResult(DocumentPlacement.folder(folder).message(root: root, library: storage.name), afterSheet: fromSheet)
+			reportLibraryResult(DocumentPlacement.folder(folder).message(in: self), afterSheet: fromSheet)
 		}
 		return true
 	}
@@ -250,14 +255,14 @@ enum MovementTarget: Equatable {
 	func movementLabel(for url: URL, order: ManualOrder?, in store: DocumentStore) -> String? {
 		guard activeSource != nil else { return nil }
 		if case .folder(let folder) = cursorTarget(url) {
-			return accepts(folder) ? DocumentPlacement.folder(folder).message(root: store.root, library: store.storage.name) : "Can't move here."
+			return accepts(folder) ? DocumentPlacement.folder(folder).message(in: store) : "Can't move here."
 		}
 		guard let order else { return url == activeSource ? nil : "Can't move here." }
 		guard let placement = centeredPlacement(url, in: order) else {
 			// The held document has no direction until the cursor moves.
 			return url == order.source ? nil : "Can't move here."
 		}
-		return placement.message(root: store.root, library: store.storage.name)
+		return placement.message(in: store)
 	}
 
 	func navigate(to url: URL, in store: DocumentStore, spokenByRow: Bool = false) {
@@ -380,7 +385,7 @@ enum MovementTarget: Equatable {
 		if last != placement {
 			last = placement
 			if shouldAnnounce {
-				store.announceMovement(placement.message(root: store.root, library: store.storage.name))
+				store.announceMovement(placement.message(in: store))
 			}
 		}
 		return !original

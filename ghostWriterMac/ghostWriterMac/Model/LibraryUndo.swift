@@ -78,6 +78,7 @@ extension DocumentStore {
 
 	private func validate(_ step: LibraryUndo.Step) throws {
 		let source = step.source
+		let storage = try library(for: source)
 		let parent = source.deletingLastPathComponent()
 		let current = URL(fileURLWithPath: source.path)
 		let info = try current.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey, .fileResourceIdentifierKey])
@@ -105,6 +106,7 @@ extension DocumentStore {
 
 	private func apply(_ step: LibraryUndo.Step) throws -> LibraryUndo.Step {
 		let source = step.source
+		let storage = try library(for: source)
 		if let destination = step.destination, destination.deletingLastPathComponent() != storage.trash {
 			if source.deletingLastPathComponent() == storage.trash {
 				let original = storage.originalLocation(of: source)

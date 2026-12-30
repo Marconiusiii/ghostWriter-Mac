@@ -93,11 +93,11 @@ extension DocumentStore {
 			case .paste(let folder): destination = folder
 			case .duplicate, .trash: continue
 			}
-			guard destination == root || (destination.hasDirectoryPath && containsItem(destination)),
+			guard isRoot(destination) || (destination.hasDirectoryPath && containsItem(destination)),
 				!destination.pathComponents.starts(with: source.pathComponents) else { throw LibraryError.invalidLocation }
 			if case .move = operation {
 				if destination.path == source.deletingLastPathComponent().path { continue }
-				let target = try storage.destination(source.libraryTitle, in: destination,
+				let target = try library(for: destination).destination(source.libraryTitle, in: destination,
 					folder: source.hasDirectoryPath, preserving: source)
 				guard reserved.insert(target.lastPathComponent.lowercased()).inserted else { throw LibraryError.exists }
 			}
@@ -127,7 +127,7 @@ extension DocumentStore {
 				switch operation {
 				case .trash:
 					let target = try discardOnDisk(source)
-					undo.steps.append(.init(target, to: source, trash: storage.trash))
+					undo.steps.append(.init(target, to: source, trash: try library(for: source).trash))
 				case .move(let folder):
 					if source.deletingLastPathComponent().path == folder.path { continue }
 					let target = try relocateOnDisk(source, parent: folder, name: source.libraryTitle)
@@ -138,16 +138,16 @@ extension DocumentStore {
 					if case .paste(let folder) = operation { parent = folder }
 					else { parent = source.deletingLastPathComponent() }
 					let same = parent.path == source.deletingLastPathComponent().path
-					let target = try storage.destination(source.libraryTitle + (same ? " copy" : ""),
+					let target = try library(for: parent).destination(source.libraryTitle + (same ? " copy" : ""),
 						in: parent, folder: source.hasDirectoryPath, unique: true, preserving: source)
 					if source.hasDirectoryPath {
-						try FileManager.default.copyItem(at: source, to: target)
+						try library(for: parent).copyFolder(source, to: target)
 					} else if containsItem(source) {
 						try DocumentAssets.duplicate(source, to: target)
 					} else {
 						try CoordinatedFileAccess.write(target) { try FileManager.default.copyItem(at: source, to: $0) }
 					}
-					if containsItem(source) { metadata.relocateTree(source, to: target, copying: true) }
+					if containsItem(source) { copyPreferences(source, to: target) }
 					undo.steps.append(.init(target))
 					results.append(target)
 				}
@@ -189,9 +189,9 @@ extension DocumentStore {
 				}
 				if !announced {
 					if completed == 1 || !fromClipboard {
-						message = DocumentPlacement.folder(folder).message(root: root, library: storage.name)
+						message = DocumentPlacement.folder(folder).message(in: self)
 					} else {
-						let name = folder == root ? storage.name : folder.lastPathComponent
+						let name = folderTitle(folder)
 						message = "Moved \(completed) items into \(name)."
 					}
 				}

@@ -26,6 +26,14 @@ enum EditorSheet: Identifiable {
 	@ObservationIgnored private var refresh: Task<Void, Never>?
 	@ObservationIgnored private var reportedExternalChange = false
 	var cloudDisconnected = false
+
+	func disconnectCloud() {
+		localDetails = details
+		metadata = nil
+		positions = nil
+		cloudDisconnected = true
+		refresh?.cancel()
+	}
 	// Keep a sheet on its originating window even when the sheet becomes key.
 	private(set) var sheetInRender = false
 	var sheet: EditorSheet? {

@@ -139,7 +139,7 @@ struct DocumentListView: View {
 				}
 			}
 		)
-		let title: LocalizedStringKey = column.map { "\($0 == store.root ? store.storage.name : $0.libraryTitle)" } ?? "Documents"
+		let title: LocalizedStringKey = column.map { "\(store.folderTitle($0))" } ?? "Documents"
 		let target = column.map(LibraryFocus.column) ?? .documents
 		let focusedRow = voiceOver ? voiceOverRow : nil
 		let targets = store.openTargets(focusedRow: focusedRow)
@@ -272,13 +272,9 @@ extension DocumentStore {
 		switch location {
 		case .recents: Text("Recents")
 		case .all: Text("All Documents")
-		case .folder(let url): Text(verbatim: url == root ? storage.name : url.libraryTitle)
+		case .folder(let url): Text(verbatim: folderTitle(url))
 		case .deleted: Text("Deleted")
 		}
-	}
-
-	func folderName(_ url: URL) -> String {
-		url.path == root.path ? storage.name : DocumentStorageKey.key(for: url, relativeTo: root)
 	}
 }
 

@@ -202,7 +202,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 			layout.applyDividerFraction(sharedDivider)
 			self.sharedDivider = nil
 		}
-		if manager?.store.storage.cloud == true { session.checkForExternalChanges() }
+		if let file = session.libraryURL, manager?.store.cloudStorage?.contains(file) == true { session.checkForExternalChanges() }
 	}
 	func windowDidResignKey(_ notification: Notification) {
 		insertion.resigned()

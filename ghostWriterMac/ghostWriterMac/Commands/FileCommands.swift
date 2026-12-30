@@ -151,7 +151,7 @@ struct FileCommands: DocumentCommands {
 				if browser === store {
 					LibrarySelectionActions(store: store, urls: store.orderedItems(store.selection), shortcuts: true)
 				}
-				if store.directory != store.root {
+				if !store.isRoot(store.directory) {
 					Menu("Folder") { FolderContextMenu(store: store, url: store.directory) }
 				}
 				if store.location == .deleted, let url = store.trashSelection {

@@ -19,7 +19,7 @@ extension DocumentStore {
 							progress: (Int, Int, String) -> Void = { _, _, _ in }) async throws -> [CompilationSource] {
 		try Task.checkCancellation()
 		guard !disconnected else { throw DocumentAvailability.unavailable }
-		let library = root
+		let library = try library(for: selection.directory).root
 		let directory = selection.directory
 		guard directory == library || (directory.hasDirectoryPath && containsItem(directory)) else {
 			throw LibraryError.invalidLocation

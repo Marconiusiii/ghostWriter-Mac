@@ -73,7 +73,7 @@ struct DocumentRow: View {
 			document: store.document(for: url),
 			details: actions,
 			folder: store.location == .all || store.location == .recents ? store.folderName(url.deletingLastPathComponent()) : nil,
-			fields: store.location == .recents ? settings.fileListFields.union([.folder]) : settings.fileListFields
+			fields: store.location == .recents || (store.location == .all && store.cloudStorage != nil) ? settings.fileListFields.union([.folder]) : settings.fileListFields
 		)
 		return Label {
 			Text(label(for: row))

@@ -7,14 +7,25 @@ struct LibrarySettingsView: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
-			Picker("Document Storage", selection: Binding(
-				get: { store.storage.cloud },
-				set: { if $0 != store.storage.cloud { choosingStorage = true } }
-			)) {
-				Text("On My Mac").tag(false)
-				Text("iCloud Drive").tag(true)
+			Toggle("Enable iCloud Drive", isOn: Binding(
+				get: { store.cloudStorage != nil },
+				set: { enabled in
+					if enabled { Task { await store.enableCloud() } }
+					else if store.cloudSessions.isEmpty { Task { await store.disableCloud() } }
+					else { choosingStorage = true }
+				}
+			))
+			.toggleStyle(.checkbox)
+			if store.cloudStorage != nil {
+				Picker("Default Document Location", selection: Binding(
+					get: { store.storage.cloud },
+					set: { cloud in Task { await store.setDefaultCloud(cloud) } }
+				)) {
+					Text("On My Mac").tag(false)
+					Text("iCloud Drive").tag(true)
+				}
+				.pickerStyle(.menu)
 			}
-			.pickerStyle(.menu)
 			if store.working { ProgressView("Updating Library") }
 			if let message = store.storageStatus {
 				Text(message).fixedSize(horizontal: false, vertical: true)
@@ -32,6 +43,6 @@ struct LibrarySettingsView: View {
 		}
 		.disabled(store.working)
 		.ghostSettingsPane("Library")
-		.sheet(isPresented: $choosingStorage) { ICloudMigrationView(store: store) }
+		.sheet(isPresented: $choosingStorage) { DisconnectCloudView(store: store) }
 	}
 }

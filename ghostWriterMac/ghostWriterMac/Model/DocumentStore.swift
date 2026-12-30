@@ -25,7 +25,8 @@ enum LibrarySheet: Identifiable {
 	private var cloudDetails: [URL: Document] = [:]
 	@ObservationIgnored private var needsCloudRescan = false
 	private var positions: EditorPositionStore
-	private let local: DocumentStorage
+	let local: DocumentStorage
+	private(set) var cloudStorage: DocumentStorage?
 	private let defaults: UserDefaults
 	private let monitor = ICloudDocumentMonitor()
 	private var restored = false
@@ -71,7 +72,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func selectColumn(_ parent: URL, items: [URL]) {
-		guard showsColumns, parent == root || (parent.hasDirectoryPath && containsItem(parent)) else { return }
+		guard showsColumns, isRoot(parent) || (parent.hasDirectoryPath && containsItem(parent)) else { return }
 		if parent != directory { navigate(.folder(parent)) }
 		setSelection(Set(items))
 	}
@@ -79,6 +80,7 @@ enum LibrarySheet: Identifiable {
 	// Each ancestor supplies one column. A search filters only the active one.
 	var columnPath: [URL] {
 		guard showsColumns else { return [] }
+		guard let root = try? library(for: directory).root else { return [] }
 		var path = [directory]
 		while let last = path.last, last.path != root.path {
 			guard last.pathComponents.starts(with: root.pathComponents) else { return [] }
@@ -170,7 +172,9 @@ enum LibrarySheet: Identifiable {
 		return selected
 	}
 	var root: URL { storage.root }
-	var directories: [URL] { [root] + folders.flatMap(\.flattened) }
+	var directories: [URL] { locations.flatMap { location in
+		[location.root] + folders.filter { location.contains($0.id) }.flatMap(\.flattened)
+	} }
 
 	var wordCountSheet: LibrarySheet? {
 		guard location != .deleted else { return nil }
@@ -411,13 +415,31 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func reload() throws {
+		try reload(connecting: false)
+	}
+
+	private func reload(connecting: Bool) throws {
 		var urls: [URL] = []
-		let tree = try storage.scan(root, documents: &urls)
-		var trash = try storage.items(in: storage.trash)
+		var tree = [LibraryFolder]()
+		var trash = [URL]()
+		for location in locations {
+			do {
+				tree += try location.scan(location.root, documents: &urls)
+				trash += try location.items(in: location.trash)
+			} catch {
+				// A missing container can precede the account-change notification.
+				// Discard the partial scan and rebuild from the local Library only.
+				guard !connecting, location.root == cloudStorage?.root,
+					!FileManager.default.fileExists(atPath: location.root.path) else { throw error }
+				cloudUnavailable()
+				return
+			}
+		}
+		let cloudTrash = (cloudStorage ?? storage).trash
 		for url in remoteOnly {
-			if url.deletingLastPathComponent().path == storage.trash.path {
+			if url.deletingLastPathComponent().path == cloudTrash.path {
 				if !trash.contains(url) { trash.append(url) }
-			} else if !url.pathComponents.starts(with: storage.trash.pathComponents), !urls.contains(url) {
+			} else if !url.pathComponents.starts(with: cloudTrash.pathComponents), !urls.contains(url) {
 				urls.append(url)
 			}
 		}
@@ -445,7 +467,9 @@ enum LibrarySheet: Identifiable {
 		deleted = trash
 		if let trashSelection, !trash.contains(trashSelection) { self.trashSelection = nil }
 		selection = selection.filter { details[$0] != nil }
-		if case .folder(let folder) = location, !directories.contains(folder) { location = .folder(root) }
+		if case .folder(let folder) = location, !directories.contains(folder) {
+			location = .folder((try? library(for: folder).root) ?? root)
+		}
 		if location == .recents { setSelection(selection.intersection(recentDocuments)) }
 		if !query.isEmpty { updateSearch() }
 	}
@@ -460,7 +484,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func containsLibraryFile(_ url: URL) -> Bool {
-		url.pathComponents.starts(with: root.resolvingSymlinksInPath().pathComponents)
+		locations.contains { url.pathComponents.starts(with: $0.root.resolvingSymlinksInPath().pathComponents) }
 	}
 
 	func session(for url: URL) -> EditorSession? {
@@ -549,17 +573,20 @@ enum LibrarySheet: Identifiable {
 		let buffer = session.buffer
 		guard let source = session.libraryURL, !session.closed, buffer.dirty else { return }
 		perform(from: session) {
-			let destination = session.cloudDisconnected ? local : storage
+			let destination = session.cloudDisconnected ? local : try library(for: source)
 			let copy = try destination.destination(session.title + " copy", in: destination.root,
 													folder: false, unique: true, preserving: source)
 			let incomplete = try session.recoverCopy(to: copy)
 			let warning = "Some images could not be copied to \(copy.lastPathComponent). Check the image links in the copy."
 			if session.cloudDisconnected {
+				metadata.setLanguage(session.details.language, for: copy)
+				metadata.setStyle(session.details.style, for: copy)
 				let localPositions = EditorPositionStore(defaults: defaults)
 				localPositions.useLibraryRoot(local.root)
 				localPositions.save(position: buffer.position, for: copy)
 				finish(session)
 				dismissEditor?(session)
+				try reload()
 				if incomplete { failure = warning }
 				return
 			}
@@ -634,7 +661,7 @@ enum LibrarySheet: Identifiable {
 		switch location {
 		case .recents where !items.contains(.recents),
 			.all where !items.contains(.allDocuments),
-			.folder where directory != root && !items.contains(.folders):
+			.folder where !isRoot(directory) && !items.contains(.folders):
 			return nil
 		default: return location
 		}
@@ -644,7 +671,7 @@ enum LibrarySheet: Identifiable {
 		let wasVisible = sidebarLocation(showing: settings.sidebarItems) != nil
 		settings.setSidebarItem(item, visible: visible)
 		if wasVisible && sidebarLocation(showing: settings.sidebarItems) == nil {
-			navigate(.folder(root))
+			navigate(.folder((try? library(for: directory).root) ?? root))
 		}
 	}
 
@@ -652,7 +679,7 @@ enum LibrarySheet: Identifiable {
 		guard var next else { return }
 		if case .folder(let url) = next {
 			let folder = url.standardizedFileURL
-			guard folder == root || (folder.hasDirectoryPath && fileDetails[folder] != nil) else { return }
+			guard isRoot(folder) || (folder.hasDirectoryPath && fileDetails[folder] != nil) else { return }
 			next = .folder(folder)
 			expandSidebar(to: folder)
 		}
@@ -663,6 +690,7 @@ enum LibrarySheet: Identifiable {
 	}
 
 	private func expandSidebar(to folder: URL) {
+		guard let root = try? library(for: folder).root else { return }
 		var parent = folder.deletingLastPathComponent()
 		while parent.path != root.path && parent.pathComponents.starts(with: root.pathComponents) {
 			sidebarExpansion.insert(parent)
@@ -681,7 +709,7 @@ enum LibrarySheet: Identifiable {
 
 	@discardableResult
 	func openParent() -> Bool {
-		guard case .folder(let folder) = location, folder.path != root.path else { return false }
+		guard case .folder(let folder) = location, !isRoot(folder) else { return false }
 		showInParent(folder)
 		return true
 	}
@@ -689,7 +717,7 @@ enum LibrarySheet: Identifiable {
 	private func showInParent(_ url: URL) {
 		if !search.isEmpty { search = "" }
 		navigate(.folder(url.deletingLastPathComponent()))
-		if directory != root { sidebarExpansion.insert(directory) }
+		if !isRoot(directory) { sidebarExpansion.insert(directory) }
 		select(url)
 	}
 
@@ -729,7 +757,7 @@ enum LibrarySheet: Identifiable {
 		let parent = parent.standardizedFileURL
 		guard !working, !disconnected, directories.contains(parent),
 				!session.closed, session.libraryURL == nil else { throw LibraryError.invalidLocation }
-		let target = try storage.destination(name, in: parent, folder: false)
+		let target = try library(for: parent).destination(name, in: parent, folder: false)
 		guard editorSessions.existing(at: target) == nil else { throw LibraryError.exists }
 		let text = session.buffer.currentText
 		var plan: DocumentAssets.Plan
@@ -787,7 +815,8 @@ enum LibrarySheet: Identifiable {
 	func create(_ name: String, parent: URL, folder: Bool, from owner: EditorSession? = nil) {
 		guard !disconnected, !working else { return }
 		perform(from: owner) {
-			let url = try storage.create(name, in: parent, folder: folder)
+			guard directories.contains(parent.standardizedFileURL) else { throw LibraryError.invalidLocation }
+			let url = try library(for: parent).create(name, in: parent, folder: folder)
 			try reload()
 			if let owner {
 				owner.pendingOpen = url
@@ -809,16 +838,16 @@ enum LibrarySheet: Identifiable {
 	func duplicate(_ url: URL, from owner: EditorSession? = nil) {
 		let url = url.standardizedFileURL
 		guard !disconnected, !working else { return }
-		guard flush(url) else { return }
+		guard containsItem(url), flush(url) else { return }
 		perform(from: owner) {
-			let target = try storage.destination(url.libraryTitle + " copy", in: url.deletingLastPathComponent(),
+			let target = try library(for: url).destination(url.libraryTitle + " copy", in: url.deletingLastPathComponent(),
 												folder: url.hasDirectoryPath, unique: true, preserving: url)
 			if url.hasDirectoryPath {
-				try FileManager.default.copyItem(at: url, to: target)
+				try library(for: url).copyFolder(url, to: target)
 			} else {
 				try DocumentAssets.duplicate(url, to: target)
 			}
-			metadata.relocateTree(url, to: target, copying: true)
+			copyPreferences(url, to: target)
 			try reload()
 			if let owner { open(target, from: owner) } else {
 				reveal(target)
@@ -828,9 +857,17 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
+	func copyPreferences(_ source: URL, to target: URL) {
+		metadata.relocateTree(source, to: target, copying: true)
+		positions.relocateTree(source, to: target, copying: true)
+	}
+
 	func relocateOnDisk(_ url: URL, parent: URL, name: String) throws -> URL {
 		var updates: DocumentAssets.Plan?
-		let target = try storage.relocate(url, to: parent, name: name) { updates = $0 }
+		guard !isRoot(url), (try? library(for: url)) != nil, directories.contains(parent) else {
+			throw LibraryError.invalidLocation
+		}
+		let target = try library(for: parent).relocate(url, to: parent, name: name) { updates = $0 }
 		positions.relocateTree(url, to: target)
 		metadata.relocateTree(url, to: target)
 		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
@@ -841,6 +878,7 @@ enum LibrarySheet: Identifiable {
 				session.render.sourceChanged(session)
 			} else {
 				session.buffer.location = .library(file.replacingAncestor(url, with: target))
+				session.render.sourceChanged(session)
 			}
 			updateTitle?(session)
 		}
@@ -854,7 +892,7 @@ enum LibrarySheet: Identifiable {
 	func relocate(_ url: URL, parent: URL, name: String, from owner: EditorSession? = nil, recordChange: Bool = true) -> URL? {
 		let url = url.standardizedFileURL
 		let parent = parent.standardizedFileURL
-		guard !disconnected, !working, flush(url) else { return nil }
+		guard !disconnected, !working, containsItem(url), flush(url) else { return nil }
 		let fromSheet = sheet != nil
 		var moved: URL?
 		perform(from: owner) {
@@ -884,6 +922,8 @@ enum LibrarySheet: Identifiable {
 	}
 
 	func discardOnDisk(_ url: URL, to exact: URL? = nil, original: URL? = nil) throws -> URL {
+		guard !isRoot(url) else { throw LibraryError.invalidLocation }
+		let storage = try library(for: url)
 		let target = try storage.discard(url, to: exact, original: original)
 		for (session, file) in editorSessions.library where file.pathComponents.starts(with: url.pathComponents) {
 			finish(session)
@@ -892,7 +932,7 @@ enum LibrarySheet: Identifiable {
 		positions.relocateTree(url, to: target)
 		metadata.relocateTree(url, to: target)
 		selection = selection.filter { !$0.pathComponents.starts(with: url.pathComponents) }
-		if directory.pathComponents.starts(with: url.pathComponents) { location = .folder(root) }
+		if directory.pathComponents.starts(with: url.pathComponents) { location = .folder(storage.root) }
 		return target
 	}
 
@@ -902,7 +942,9 @@ enum LibrarySheet: Identifiable {
 
 	@discardableResult
 	func restoreOnDisk(_ url: URL, to exact: URL? = nil) throws -> URL {
-		let target = try storage.restore(url, folders: directories, to: exact)
+		let storage = try library(for: url)
+		guard url.deletingLastPathComponent() == storage.trash else { throw LibraryError.invalidLocation }
+		let target = try storage.restore(url, folders: directories.filter(storage.contains), to: exact)
 		positions.relocateTree(url, to: target)
 		metadata.relocateTree(url, to: target)
 		return target
@@ -913,7 +955,7 @@ enum LibrarySheet: Identifiable {
 		guard !disconnected, !working else { return }
 		guard deleted.contains(url) else { return }
 		perform {
-			let original = storage.originalLocation(of: url)
+			let original = try library(for: url).originalLocation(of: url)
 			let target = try restoreOnDisk(url)
 			try reload()
 			reveal(target)
@@ -927,7 +969,7 @@ enum LibrarySheet: Identifiable {
 		guard !disconnected, !working else { return }
 		guard deleted.contains(url) else { return }
 		perform {
-			try storage.purge(url)
+			try library(for: url).purge(url)
 			positions.relocateTree(url, to: nil)
 			metadata.relocateTree(url, to: nil)
 			try reload()
@@ -943,40 +985,136 @@ extension DocumentStore {
 			await presentationStyles.connect(to: root)
 			return
 		}
-		await switchLibrary(cloud: true, copy: false, startup: true)
-		if !storage.cloud {
-			await presentationStyles.connect(to: root)
-			failure = "Could not open the iCloud Library. \(storageStatus ?? "") Select iCloud Drive in Settings to reconnect. The active Library is On My Mac."
+		await enableCloud(startup: true)
+		if cloudStorage == nil {
+			await presentationStyles.connect(to: local.root)
+			failure = storageStatus
 		}
 	}
 
-	func switchLibrary(cloud: Bool, copy: Bool, startup: Bool = false) async {
-		guard !working, cloud != storage.cloud else { return }
+	func enableCloud(startup: Bool = false) async {
+		guard !working, cloudStorage == nil else { return }
 		working = true
+		defer { working = false }
+		guard !sessions.contains(where: { $0.cloudDisconnected }) else {
+			storageStatus = "Close the disconnected iCloud documents before reconnecting. Use Save a Copy for unsaved edits."
+			return
+		}
+		do {
+			let url = try await Task.detached { try DocumentStorage.cloudRoot() }.value
+			try await connectCloud(DocumentStorage(root: url, cloud: true), startup: startup)
+			if cloudStorage != nil { startMonitor() }
+		} catch {
+			storageStatus = "Could not open iCloud Drive. \(error.localizedDescription)"
+		}
+	}
+
+	func connectCloud(_ cloud: DocumentStorage, startup: Bool = false) async throws {
+		guard cloudStorage == nil, cloud.cloud, !local.contains(cloud.root), !cloud.contains(local.root) else {
+			throw LibraryError.invalidLocation
+		}
+		guard !sessions.contains(where: { $0.cloudDisconnected }) else { throw DocumentAvailability.busy }
+		try cloud.prepare()
+		cloudStorage = cloud
+		do { try reload(connecting: true) }
+		catch {
+			cloudStorage = nil
+			throw error
+		}
+		metadata.attachCloud(cloud.root)
+		positions.attachCloud(cloud.root)
 		storageStatus = nil
+		// Earlier releases had only one preference. Preserve that location at launch.
+		let preferred = defaults.object(forKey: "defaultCloudDocuments") as? Bool
+			?? defaults.bool(forKey: "useICloudLibrary")
+		defaults.set(true, forKey: "useICloudLibrary")
+		defaults.set(preferred, forKey: "defaultCloudDocuments")
+		if preferred {
+			storage = cloud
+			if startup {
+				navigate(.folder(root))
+				if let path = defaults.string(forKey: "lastCloudDocument") {
+					select(root.appendingPathComponent(path))
+				}
+			}
+		}
+		if startup || preferred { await presentationStyles.connect(to: root) }
+	}
+
+	private func reviewStorageChange() async throws {
+		guard sheet == nil, !presentationStyles.writing, !presentationStyles.loading else {
+			throw DocumentAvailability.busy
+		}
+		if let review = presentationStyles.beforeSwitch, !(await review()) { throw CancellationError() }
+	}
+
+	func setDefaultCloud(_ cloud: Bool) async {
+		guard !working, let destination = cloud ? cloudStorage : local, storage.cloud != cloud else { return }
+		working = true
 		defer { working = false }
 		do {
-			let destination: DocumentStorage
-			if cloud {
-				let url = try await Task.detached { try DocumentStorage.cloudRoot() }.value
-				destination = DocumentStorage(root: url, cloud: true)
-			} else {
-				destination = local
-			}
-			try await changeRoot(to: destination, copy: copy, startup: startup)
-			defaults.set(cloud, forKey: "useICloudLibrary")
-			if cloud { startMonitor() }
-		} catch is CancellationError {
-			return
-		} catch {
-			storageStatus = error.localizedDescription
-		}
+			try await reviewStorageChange()
+			guard !cloud || cloudStorage?.root == destination.root else { throw DocumentAvailability.unavailable }
+			storage = destination
+			defaults.set(cloud, forKey: "defaultCloudDocuments")
+			storageStatus = nil
+			await presentationStyles.connect(to: root)
+		} catch is CancellationError { return }
+		catch { storageStatus = error.localizedDescription }
 	}
 
-	// Resolve the destination before ending any editing sessions. Only the
-	// Settings confirmation can request a copy or close existing editors.
+	func disableCloud() async {
+		guard !working, cloudStorage != nil else { return }
+		working = true
+		defer { working = false }
+		do {
+			if storage.cloud { try await reviewStorageChange() }
+			let editors = cloudSessions
+			guard cloudStorage != nil, sheet == nil, !editors.contains(where: { $0.sheet != nil }) else {
+				throw DocumentAvailability.busy
+			}
+			guard save(editors) else { throw DocumentAvailability.saveFailed }
+			for session in editors {
+				finish(session)
+				dismissEditor?(session)
+			}
+			defaults.set(false, forKey: "useICloudLibrary")
+			defaults.set(false, forKey: "defaultCloudDocuments")
+			storageStatus = nil
+			detachCloud()
+		} catch is CancellationError { return }
+		catch { storageStatus = error.localizedDescription }
+	}
+
+	private func cloudUnavailable() {
+		detachCloud()
+		failure = "iCloud Drive is unavailable. Check your Apple Account and enable iCloud Drive in Library Settings."
+	}
+
+	func detachCloud() {
+		guard let cloudStorage else { return }
+		monitor.stop()
+		for session in cloudSessions { session.disconnectCloud() }
+		if storage.cloud {
+			storage = local
+			presentationStyles.disconnect()
+			Task { await presentationStyles.connect(to: root) }
+		}
+		self.cloudStorage = nil
+		cloudDetails = [:]
+		remoteOnly = []
+		needsCloudRescan = false
+		positions.attachCloud(nil)
+		metadata.attachCloud(nil)
+		if let permanentDeletion, cloudStorage.contains(permanentDeletion) { self.permanentDeletion = nil }
+		if let pendingOpen, cloudStorage.contains(pendingOpen) { self.pendingOpen = nil }
+		if case .folder(let folder) = location, cloudStorage.contains(folder) { navigate(.folder(local.root)) }
+		perform { try reload() }
+	}
+
+	// The explicit migration path is separate from enabling either location.
 	func changeRoot(to destination: DocumentStorage, copy: Bool, startup: Bool = false) async throws {
-		guard sheet == nil, !sessions.contains(where: { $0.sheet != nil }),
+		guard cloudStorage == nil, sheet == nil, !sessions.contains(where: { $0.sheet != nil }),
 				!startup || sessions.isEmpty else { throw DocumentAvailability.busy }
 		if copy && disconnected { throw DocumentAvailability.signedOut }
 		if copy && !remoteOnly.isEmpty {
@@ -1075,29 +1213,25 @@ extension DocumentStore {
 				if !query.isEmpty { updateSearch() }
 			}
 		}
-		for (session, url) in editorSessions.library where !remoteOnly.contains(url) {
+		for (session, url) in editorSessions.library where (cloudStorage ?? storage).contains(url) && !remoteOnly.contains(url) {
 			session.checkForExternalChanges()
 		}
 	}
 
 	private func startMonitor() {
+		guard let cloudStorage else { return }
 		monitor.onStyleChange = { [weak self] in
+			guard self?.storage.cloud == true else { return }
 			Task { await self?.presentationStyles.refresh() }
 		}
 		monitor.onChange = { [weak self] items, structureChanged in
-			guard let self, storage.cloud else { return }
+			guard let self, self.cloudStorage?.root == cloudStorage.root else { return }
 			perform { try self.applyCloudSnapshot(items, structureChanged: structureChanged) }
 		}
 		monitor.onIdentityChange = { [weak self] in
-			guard let self, storage.cloud else { return }
-			monitor.stop()
-			disconnected = true
-			presentationStyles.disconnect()
-			search = ""
-			defaults.set(false, forKey: "useICloudLibrary")
-			for session in sessions { session.cloudDisconnected = true }
-			failure = "The iCloud Library is unavailable. Switch to On My Mac in Library Settings and check your Apple Account."
+			guard let self, self.cloudStorage?.root == cloudStorage.root else { return }
+			cloudUnavailable()
 		}
-		monitor.start(at: root)
+		monitor.start(at: cloudStorage.root)
 	}
 }

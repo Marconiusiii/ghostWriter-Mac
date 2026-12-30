@@ -16,7 +16,7 @@ struct CompilationExportView: View {
 	init(store: DocumentStore, selection: CompilationSelection) {
 		self.store = store
 		_selection = State(initialValue: selection)
-		_name = State(initialValue: selection.directory == store.root ? store.storage.name : selection.directory.lastPathComponent)
+		_name = State(initialValue: store.folderTitle(selection.directory))
 	}
 
 	var body: some View {

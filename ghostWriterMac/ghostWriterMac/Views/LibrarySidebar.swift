@@ -30,24 +30,26 @@ struct LibrarySidebar: View {
 					.ghostRow().tag(Location.all)
 					.onDrop(of: [.utf8PlainText], delegate: LibraryDrop(drag: store.documentDrag))
 			}
-			Label(store.storage.name, systemImage: store.storage.cloud ? "icloud" : "internaldrive")
-				.ghostRow().tag(Location.folder(store.root))
-				.accessibilityFocused($focusedFolder, equals: store.root)
-				.folderDestination(store: store, url: store.root, name: store.storage.name)
-				.accessibilityActions {
-					FolderCountButton(store: store, folder: store.root)
-					ExportCompilationButton(store: store, folder: store.root)
+			ForEach(store.locations, id: \.root) { location in
+				Label(location.name, systemImage: location.cloud ? "icloud" : "internaldrive")
+					.ghostRow().tag(Location.folder(location.root))
+					.accessibilityFocused($focusedFolder, equals: location.root)
+					.folderDestination(store: store, url: location.root, name: location.name)
+					.accessibilityActions {
+						FolderCountButton(store: store, folder: location.root)
+						ExportCompilationButton(store: store, folder: location.root)
+					}
+					.contextMenu {
+						Button("New Library Document") { store.sheet = .document(location.root) }
+						Button("New Folder") { store.sheet = .folder(location.root) }
+						PasteLibraryItems(store: store, folder: location.root)
+						Divider()
+						FolderCountButton(store: store, folder: location.root)
+						ExportCompilationButton(store: store, folder: location.root)
+					}
+				if items.contains(.folders) {
+					SidebarFolders(store: store, folders: store.folders.filter { location.contains($0.id) }, focusedFolder: $focusedFolder)
 				}
-				.contextMenu {
-					Button("New Library Document") { store.sheet = .document(store.root) }
-					Button("New Folder") { store.sheet = .folder(store.root) }
-					PasteLibraryItems(store: store, folder: store.root)
-					Divider()
-					FolderCountButton(store: store, folder: store.root)
-					ExportCompilationButton(store: store, folder: store.root)
-				}
-			if items.contains(.folders) {
-				SidebarFolders(store: store, folders: store.folders, focusedFolder: $focusedFolder)
 			}
 			Label("Deleted", systemImage: "trash")
 				.ghostRow().tag(Location.deleted)
