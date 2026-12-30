@@ -55,7 +55,7 @@ extension DocumentStyle {
 	}
 
 	nonisolated var name: String {
-		if case .custom(let file) = self { return file.filename }
+		if case .custom(let file) = self { return file.displayName ?? file.filename }
 		return choice.label
 	}
 

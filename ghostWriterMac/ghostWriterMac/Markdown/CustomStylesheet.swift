@@ -4,6 +4,19 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 	private(set) var filename: String
 	private var bookmark: Data
 	var savedID: UUID?
+	var displayName: String?
+
+	enum RenameFailure: LocalizedError {
+		case empty, duplicate, missing
+
+		var errorDescription: String? {
+			switch self {
+			case .empty: "Enter a stylesheet name."
+			case .duplicate: "This stylesheet name is in use. Choose another name."
+			case .missing: "This stylesheet is no longer in Styler. Choose another stylesheet."
+			}
+		}
+	}
 
 	enum Failure: LocalizedError {
 		case unavailable(String), unreadable(String), linked(String)
@@ -59,6 +72,7 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 			if let source = try? entry.resolvedURL(stale: &stale),
 				source.standardizedFileURL.resolvingSymlinksInPath().path == target.path {
 				file.savedID = entry.savedID
+				file.displayName = entry.displayName
 				return file
 			}
 		}

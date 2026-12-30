@@ -237,6 +237,24 @@ enum LibrarySidebarItem: String, CaseIterable {
 		return style.key
 	}
 
+	func renameStylesheet(_ key: DocumentStyle.Key, to proposed: String) throws {
+		guard case .saved(let id) = key,
+			let index = cssStylesheets.firstIndex(where: { $0.savedID == id }) else {
+			throw CustomStylesheet.RenameFailure.missing
+		}
+		let name = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !name.isEmpty else { throw CustomStylesheet.RenameFailure.empty }
+		let entries = DocumentStyle.entries(cssStylesheets)
+		guard !entries.contains(where: { $0.id != key && $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+			throw CustomStylesheet.RenameFailure.duplicate
+		}
+		cssStylesheets[index].displayName = name
+		if case .custom(var file) = defaultStyle, file.savedID == id {
+			file.displayName = name
+			defaultStyle = .custom(file)
+		}
+	}
+
 	func removeStylesheet(_ key: DocumentStyle.Key) {
 		guard case .saved(let id) = key else { return }
 		if defaultStyle.key == key { defaultStyle = .ghostWriter }

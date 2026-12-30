@@ -46,15 +46,26 @@ struct WordStylesheetList: View {
 				}
 				if available, let commands = commands(for: selection), commands.canSetDefault || selected != nil {
 					Divider()
-					HStack(spacing: GhostSpace.row) {
+					let styleActions = HStack(spacing: GhostSpace.row) {
 						if commands.canSetDefault {
 							Button("Set as Default") { commands.perform(.use) }.ghostSecondary()
 						}
 						if selected != nil {
-							Button("Show in Finder") { commands.perform(.reveal) }.ghostSecondary()
+							Button("Rename…") { commands.perform(.rename) }.ghostSecondary()
 						}
-						Spacer()
 					}
+					let reveal = Button("Show in Finder") { commands.perform(.reveal) }.ghostSecondary()
+					ViewThatFits(in: .horizontal) {
+						HStack(spacing: GhostSpace.row) {
+							styleActions
+							if selected != nil { reveal }
+						}
+						VStack(alignment: .leading, spacing: GhostSpace.row) {
+							styleActions
+							if selected != nil { reveal }
+						}
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(GhostSpace.row)
 				}
 			}

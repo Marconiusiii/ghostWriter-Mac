@@ -35,12 +35,27 @@ struct PresentationStyleList: View {
 		VStack(spacing: 0) {
 			list
 			Divider()
-			HStack(spacing: GhostSpace.row) {
+			let primaryActions = HStack(spacing: GhostSpace.row) {
 				if let entry = store.entries.first(where: { $0.id == selection }) {
 					Button("Preview") { perform(.preview, entry) }.ghostSecondary()
 					Button("Duplicate…") { perform(.duplicate, entry) }.ghostSecondary()
-					if !entry.builtIn {
-						Button("Edit") { perform(.edit, entry) }.ghostSecondary()
+				}
+			}
+			let customActions = HStack(spacing: GhostSpace.row) {
+				if let entry = store.custom.first(where: { $0.id == selection }) {
+					Button("Edit") { perform(.edit, entry) }.ghostSecondary()
+					Button("Rename…") { perform(.rename, entry) }.ghostSecondary()
+				}
+			}
+			HStack(spacing: GhostSpace.row) {
+				ViewThatFits(in: .horizontal) {
+					HStack(spacing: GhostSpace.row) {
+						primaryActions
+						customActions
+					}
+					VStack(alignment: .leading, spacing: GhostSpace.row) {
+						primaryActions
+						customActions
 					}
 				}
 				Spacer()

@@ -89,8 +89,30 @@ enum CustomStylesheetChecks {
 		try verify(entries.map(\.id) == [.ghostWriter, .standard, key, second, .none])
 		try verify(entries[2].name != entries[3].name)
 		settings.defaultStyle = entries[2].style
+		for invalid in ["  ", "standard", "GHOSTWRITER", "None", entries[3].name.uppercased()] {
+			do {
+				try settings.renameStylesheet(key, to: invalid)
+				throw CheckFailure()
+			} catch is CustomStylesheet.RenameFailure {}
+		}
+		try verify(DocumentStyle.entries(settings.cssStylesheets) == entries)
+		try settings.renameStylesheet(key, to: "  Midnight  ")
+		let renamed = DocumentStyle.entries(settings.cssStylesheets)
+		try verify(renamed[2].id == key && renamed[2].name == "Midnight")
+		try verify(settings.defaultStyle == renamed[2].style)
+		try verify(settings.cssStylesheets[0].filename == file.lastPathComponent)
+		try verify(try String(contentsOf: file, encoding: .utf8) == css)
 		let reopened = AppSettings(defaults: defaults)
-		try verify(reopened.defaultStyle.key == key && DocumentStyle.entries(reopened.cssStylesheets) == entries)
+		try verify(reopened.defaultStyle.key == key && DocumentStyle.entries(reopened.cssStylesheets) == renamed)
+		let reimported = try await reopened.importStylesheet(file)
+		try verify(reimported == key && reopened.defaultStyle.name == "Midnight")
+		try verify(DocumentStyle.entries(reopened.cssStylesheets).map(\.name) == renamed.map(\.name))
+		do {
+			try reopened.renameStylesheet(second, to: "midnight")
+			throw CheckFailure()
+		} catch CustomStylesheet.RenameFailure.duplicate {}
+		try reopened.renameStylesheet(second, to: "Daylight")
+		try verify(reopened.defaultStyle.name == "Midnight")
 		for entry in entries {
 			let preview = try await entry.style.sampleDocument()
 			for element in ["<h1", "<h2", "<p>", "<ul>", "<a ", "<blockquote>", "<code>", "<table"] {
@@ -125,6 +147,6 @@ enum CustomStylesheetChecks {
 		try verify(empty.cssStylesheets.isEmpty && empty.defaultStyle == .ghostWriter)
 		try verify(try options.style.resolve() == .custom(css))
 		try verify(try String(contentsOf: file, encoding: .utf8) == css)
-		print("CSS imports, duplicate names, previews, saved defaults, compilation HTML and EPUB, and removal passed")
+		print("CSS imports, renaming, duplicate names, previews, saved defaults, compilation HTML and EPUB, and removal passed")
 	}
 }

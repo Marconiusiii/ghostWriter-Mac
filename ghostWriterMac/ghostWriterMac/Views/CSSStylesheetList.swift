@@ -7,10 +7,11 @@ struct CSSStylesheetList: View {
 	@Environment(AppSettings.self) private var settings
 	@State private var importing = false
 	@State private var busy = false
+	@State private var renaming: DocumentStyle.Entry?
 	@State private var removing: DocumentStyle.Entry?
 	@State private var failure: String?
 
-	private var idle: Bool { !busy && !importing && removing == nil && failure == nil }
+	private var idle: Bool { !busy && !importing && renaming == nil && removing == nil && failure == nil }
 
 	var body: some View {
 		let actions = commands(for: selection)
@@ -33,11 +34,25 @@ struct CSSStylesheetList: View {
 				}
 				if actions.setDefault != nil || actions.reveal != nil {
 					Divider()
-					HStack(spacing: GhostSpace.row) {
+					let styleActions = HStack(spacing: GhostSpace.row) {
 						if let use = actions.setDefault { Button("Set as Default", action: use).ghostSecondary() }
-						if let reveal = actions.reveal { Button("Show in Finder", action: reveal).ghostSecondary() }
-						Spacer()
+						if let rename = actions.rename { Button("Rename…", action: rename).ghostSecondary() }
 					}
+					let fileActions = HStack(spacing: GhostSpace.row) {
+						if let reveal = actions.reveal { Button("Show in Finder", action: reveal).ghostSecondary() }
+						if let remove = actions.remove { Button("Remove from Styler…", action: remove).ghostSecondary() }
+					}
+					ViewThatFits(in: .horizontal) {
+						HStack(spacing: GhostSpace.row) {
+							styleActions
+							fileActions
+						}
+						VStack(alignment: .leading, spacing: GhostSpace.row) {
+							styleActions
+							fileActions
+						}
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(GhostSpace.row)
 				}
 			}
@@ -54,6 +69,9 @@ struct CSSStylesheetList: View {
 		}
 		.fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "css") ?? .plainText]) { result in
 			perform { selection = try await settings.importStylesheet(result.get()) }
+		}
+		.sheet(item: $renaming) { entry in
+			RenameCSSStylesheetSheet(entry: entry)
 		}
 		.sheet(item: $removing) { entry in
 			RemoveCSSStylesheetSheet(entry: entry, isDefault: settings.defaultStyle.key == entry.id) {
@@ -99,6 +117,7 @@ struct CSSStylesheetList: View {
 			}
 		}
 		if case .custom(let file) = entry.style {
+			actions.rename = { renaming = entry }
 			actions.reveal = {
 				do {
 					try file.withFile { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
