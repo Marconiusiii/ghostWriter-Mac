@@ -114,7 +114,20 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 		let data: Data
 		do { data = try Data(contentsOf: url, options: .mappedIfSafe) }
 		catch { throw Failure.unavailable(name) }
-		guard var css = String(data: data, encoding: .utf8), !css.contains("\0"),
+		guard let css = String(data: data, encoding: .utf8) else { throw Failure.unreadable(name) }
+		return try validatedCSS(css, name: name)
+	}
+
+	mutating func portable() throws -> PortableStylesheet {
+		guard let savedID else { throw RenameFailure.missing }
+		let css = try read()
+		return try PortableStylesheet(id: savedID, name: displayName ?? filename,
+			description: styleDescription, css: css).validated()
+	}
+
+	static func validatedCSS(_ source: String, name: String) throws -> String {
+		var css = source
+		guard !css.contains("\0"),
 				css.range(of: "</style", options: .caseInsensitive) == nil else { throw Failure.unreadable(name) }
 		if css.first == "\u{feff}" { css.removeFirst() }
 		// Ignore commented imports. Embedded data and in-document fragments are self-contained.

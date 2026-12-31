@@ -39,6 +39,7 @@ nonisolated struct DocumentMigration: Sendable {
 		var documents: [String] = []
 		var styles: URL?
 		var presentations = [PresentationStyleFile]()
+		var css = [PortableStylesheet]()
 		func visit(_ folder: URL, into output: URL, assets: Bool) throws {
 			let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .isPackageKey]
 			for item in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) {
@@ -56,6 +57,12 @@ nonisolated struct DocumentMigration: Sendable {
 				}
 				let values = try item.resourceValues(forKeys: keys)
 				guard values.isSymbolicLink != true else { throw Failure.invalid(name) }
+				if folder == from, StylesheetStorage.managed(item) {
+					let snapshot = try StylesheetStorage(root: from).load()
+					if let problem = snapshot.problem { throw problem }
+					css = snapshot.entries
+					continue
+				}
 				if folder == from, PresentationStyleStorage.managed(item) {
 					let snapshot = try PresentationStyleStorage(root: from).load()
 					guard snapshot.problem == nil else { throw PresentationStyleStorage.Failure.unavailable }
@@ -87,11 +94,10 @@ nonisolated struct DocumentMigration: Sendable {
 			}
 		}
 		try visit(from, into: stage, assets: false)
-		guard !documents.isEmpty || !presentations.isEmpty else { throw Failure.empty }
-		if !presentations.isEmpty {
-			try PresentationStyleStorage(root: to).merge(presentations)
-			if documents.isEmpty { return Transfer(folder: to, paths: []) }
-		}
+		guard !documents.isEmpty || !presentations.isEmpty || !css.isEmpty else { throw Failure.empty }
+		if !css.isEmpty { try StylesheetStorage(root: to).merge(css) }
+		if !presentations.isEmpty { try PresentationStyleStorage(root: to).merge(presentations) }
+		if documents.isEmpty { return Transfer(folder: to, paths: []) }
 		var count = 1
 		var target = to.appendingPathComponent(folderName, isDirectory: true)
 		while files.fileExists(atPath: target.path) {

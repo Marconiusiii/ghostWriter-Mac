@@ -121,6 +121,12 @@ enum CustomStylesheetChecks {
 		try verify(settings.cssStylesheets.first?.styleDescription == "A dark heading.")
 		var legacy = initial.file
 		legacy.styleDescription = nil
+		var saved = settings.cssStylesheets[0]
+		let snapshot = try saved.portable()
+		try verify(snapshot.id == saved.savedID && snapshot.css == css && snapshot.description == "A dark heading.")
+		let fields = try JSONSerialization.jsonObject(with: snapshot.encoded()) as? [String: Any]
+		try verify(Set(fields?.keys.map { $0 } ?? []) == ["version", "id", "name", "description", "css"])
+		try verify(try saved.read() == css && settings.cssStylesheets[0].savedID == snapshot.id)
 		let legacyData = try PropertyListEncoder().encode([legacy])
 		try verify(AppSettings.stylesheets(from: legacyData) == [legacy])
 		let builtIns = DocumentStyle.entries([])

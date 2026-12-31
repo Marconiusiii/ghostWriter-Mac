@@ -8,6 +8,8 @@ import Foundation
 	private var otherPaths: Set<URL>?
 	var onChange: (([URL: Document], Bool) -> Void)?
 	var onStyleChange: (() -> Void)?
+	var onStylesheetChange: (() -> Void)?
+	private var stylesheets: [URL: String] = [:]
 	private var styles: [URL: String] = [:]
 	var onIdentityChange: (() async -> Void)?
 
@@ -34,6 +36,7 @@ import Foundation
 		root = nil
 		otherPaths = nil
 		styles = [:]
+		stylesheets = [:]
 	}
 
 	@objc nonisolated private func accountChanged() {
@@ -50,6 +53,7 @@ import Foundation
 			var documents: [URL: Document] = [:]
 			var other = Set<URL>()
 			var currentStyles = [URL: String]()
+			var currentCSS = [URL: String]()
 			let rootComponents = root.pathComponents
 			for index in 0..<query.resultCount {
 				guard let item = query.result(at: index) as? NSMetadataItem,
@@ -58,10 +62,19 @@ import Foundation
 				let components = url.pathComponents
 				let relative = components.dropFirst(rootComponents.count)
 				guard components.starts(with: rootComponents), !relative.isEmpty else { continue }
-				if relative.first == PresentationStyleStorage.folderName, url.pathExtension == "json" {
+				let css = relative.count == 2 && relative.first == StylesheetStorage.folderName &&
+					StylesheetStorage.isStorageItem(url.lastPathComponent)
+				if css && !url.lastPathComponent.hasSuffix(".json") { other.insert(url) }
+				if css || (relative.first == PresentationStyleStorage.folderName && url.pathExtension == "json") {
 					let date = item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date
 					let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
-					currentStyles[url] = "\(date?.timeIntervalSince1970 ?? 0)-\(status ?? "")"
+					let state = "\(date?.timeIntervalSince1970 ?? 0)-\(status ?? "")"
+					if css {
+						let conflict = item.value(forAttribute: NSMetadataUbiquitousItemHasUnresolvedConflictsKey) as? NSNumber
+						currentCSS[url] = "\(state)-\(conflict?.boolValue ?? false)"
+					} else {
+						currentStyles[url] = state
+					}
 					continue
 				}
 				if relative.first == WordStylesheetLoader.folderName, url.pathExtension.lowercased() == "json" { continue }
@@ -93,6 +106,10 @@ import Foundation
 				)
 			}
 			query.enableUpdates()
+			if currentCSS != stylesheets {
+				stylesheets = currentCSS
+				onStylesheetChange?()
+			}
 			if currentStyles != styles {
 				styles = currentStyles
 				onStyleChange?()

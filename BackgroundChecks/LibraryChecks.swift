@@ -23,6 +23,7 @@ import Foundation
 		try await WelcomeDocumentChecks.run(root: root.appendingPathComponent(".welcome", isDirectory: true))
 		try await LibraryStorageLocationsChecks.run(root: root.appendingPathComponent(".locations", isDirectory: true))
 		try await BRFWriterChecks.run(root: root.appendingPathComponent(".brf", isDirectory: true))
+		try await StylesheetStorageChecks.run(root: root.appendingPathComponent(".portable-css", isDirectory: true))
 		try await CustomStylesheetChecks.run(root: root.appendingPathComponent(".styles", isDirectory: true))
 		try MarkdownRendererChecks.run(root: root.appendingPathComponent(".renderer", isDirectory: true))
 		try await ProjectFolderChecks.run(root: root.appendingPathComponent(".projects", isDirectory: true), defaults: defaults)
