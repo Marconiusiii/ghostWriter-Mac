@@ -111,7 +111,7 @@ struct WordStylesheetList: View {
 	private func row(_ entry: Loader.Choice?) -> some View {
 		let id = entry?.id ?? ""
 		let name = entry?.name ?? String(localized: "Standard Word output")
-		let status = entry?.error != nil ? "Unavailable" : settings.wordStylesheet == id ? "Default" : ""
+		let status = entry?.error != nil ? String(localized: "Unavailable") : settings.wordStylesheet == id ? String(localized: "Default") : ""
 		return Text(verbatim: status.isEmpty ? name : "\(name), \(status)")
 			.ghostRow()
 			.tag(id)

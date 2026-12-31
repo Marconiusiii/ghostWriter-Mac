@@ -194,7 +194,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 	}
 
 	func windowDidBecomeKey(_ notification: Notification) {
-		window?.labelNativeToolbar("Editor")
+		window?.labelNativeToolbar(String(localized: "Editor"))
 		tools.updateInsert(in: window?.toolbar)
 		manager?.activated(self)
 		if let sharedDivider {

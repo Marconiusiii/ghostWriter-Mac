@@ -72,6 +72,6 @@ struct DocumentImportView: View {
 			}
 		}
 		.frame(width: GhostSize.settings)
-		.ghostSheet("Import")
+		.ghostSheet(String(localized: "Import"))
 	}
 }

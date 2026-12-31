@@ -40,7 +40,7 @@ final class EditorSplitViewController: NSViewController, NSSplitViewDelegate {
 		divider.isVertical = true
 		divider.dividerStyle = .thin
 		divider.autoresizingMask = [.width, .height]
-		divider.setAccessibilityLabel("Editor and Render View")
+		divider.setAccessibilityLabel(String(localized: "Editor and Render View"))
 		let minimum = GhostSize.editor * 2 + divider.dividerThickness
 		window.contentMinSize.width = minimum
 		if view.bounds.width < minimum {

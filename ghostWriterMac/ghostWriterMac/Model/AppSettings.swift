@@ -56,9 +56,9 @@ enum LibrarySidebarItem: String, CaseIterable {
 
 	var label: String {
 		switch self {
-		case .recents: "Show Recents"
-		case .allDocuments: "Show All Documents"
-		case .folders: "Show Library Folders"
+		case .recents: String(localized: "Show Recents")
+		case .allDocuments: String(localized: "Show All Documents")
+		case .folders: String(localized: "Show Library Folders")
 		}
 	}
 }

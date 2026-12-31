@@ -40,11 +40,11 @@ nonisolated struct LineStructure: Sendable {
 		case .heading(let level):
 			return String(localized: "Heading level \(level)")
 		case .unorderedItem(let depth):
-			return depth > 0 ? "Bullet, level \(depth + 1)" : "Bullet"
+			return depth > 0 ? String(localized: "Bullet, level \(depth + 1)") : String(localized: "Bullet")
 		case .orderedItem(let number, let depth):
-			return depth > 0 ? "Item \(number), level \(depth + 1)" : "Item \(number)"
+			return depth > 0 ? String(localized: "Item \(number), level \(depth + 1)") : String(localized: "Item \(number)")
 		case .blockquote(let depth):
-			return depth > 1 ? "Quote, level \(depth)" : "Quote"
+			return depth > 1 ? String(localized: "Quote, level \(depth)") : String(localized: "Quote")
 		case .codeFence:
 			return String(localized: "Code fence")
 		case .codeContent:

@@ -18,7 +18,7 @@ struct JumpToLineView: View {
 					.font(GhostType.detail)
 					.foregroundStyle(GhostPalette.secondary)
 			}
-			SheetButtons(action: "Jump", enabled: lines != nil) {
+			SheetButtons(action: String(localized: "Jump"), enabled: lines != nil) {
 				guard let lines else { return }
 				do {
 					jump(try lines.destination(for: input))
@@ -27,13 +27,13 @@ struct JumpToLineView: View {
 				}
 			}
 		}
-		.ghostSheet("Jump to Line")
+		.ghostSheet(String(localized: "Jump to Line"))
 		.task {
 			do {
 				lines = try await status.documentLines()
 			} catch {
 				guard !Task.isCancelled else { return }
-				failure = "Could not count lines. Close Jump to Line and try again."
+				failure = String(localized: "Could not count lines. Close Jump to Line and try again.")
 			}
 		}
 		.alert(failure ?? "", isPresented: Binding(

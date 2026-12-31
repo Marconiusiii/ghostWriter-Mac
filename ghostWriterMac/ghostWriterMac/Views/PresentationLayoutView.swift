@@ -12,7 +12,7 @@ struct PresentationPicker<Value: CaseIterable & RawRepresentable & Hashable>: Vi
 	var body: some View {
 		Picker(title, selection: $selection) {
 			ForEach(Array(Value.allCases), id: \.self) { value in
-				Text(value.rawValue).tag(value)
+				Text(NSLocalizedString(value.rawValue, comment: "")).tag(value)
 			}
 		}
 		.pickerStyle(.menu)

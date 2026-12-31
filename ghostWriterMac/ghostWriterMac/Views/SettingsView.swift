@@ -25,7 +25,7 @@ struct SettingsView: View {
 		.fixedSize()
 		.onChange(of: state, initial: true) { _, current in
 			guard current == .key else { return }
-			NSApp.keyWindow?.labelNativeToolbar("Settings")
+			NSApp.keyWindow?.labelNativeToolbar(String(localized: "Settings"))
 		}
 	}
 }

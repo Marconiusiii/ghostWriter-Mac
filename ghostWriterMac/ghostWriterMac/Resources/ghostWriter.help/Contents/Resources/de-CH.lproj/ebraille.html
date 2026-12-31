@@ -1,0 +1,40 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="de-CH">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<title>Ein eBraille-Buch erstellen</title>
+	<meta name="description" content="In einem eBraille-Buch (.ebrl) kannst du in einer geeigneten Lese-App von Überschrift zu Überschrift springen. Für feste Zeilenlängen und Seiten verwende BRF.">
+	<meta name="keywords" content="Ein eBraille-Buch erstellen, Text vorbereiten, Angaben wiederverwenden, Angaben zum Buch ergänzen, Eine taktile Grafik einfügen, Buch sichern">
+	<link rel="stylesheet" type="text/css" href="help.css">
+</head>
+<body>
+	<h1><a name="gw-ebraille"></a>Ein eBraille-Buch erstellen</h1>
+	<p>In einem eBraille-Buch (.ebrl) kannst du in einer geeigneten Lese-App von Überschrift zu Überschrift springen. Für feste Zeilenlängen und Seiten verwende BRF.</p>
+	<h2><a name="gw-prepare-book"></a>Text vorbereiten</h2>
+	<p>Verwende Ebene 1 für den Titel und darunterliegende Ebenen für Abschnitte. Prüfe die Gliederung mit Befehl+Umschalt+O. Exportiere einzelne Kapitel zusammen als Ordner. Sichere unter Werkzeuge &gt; Dokumentsprache die Sprache des Originals.</p>
+	<h2><a name="gw-defaults"></a>Angaben wiederverwenden</h2>
+	<p>Wähle unter Einstellungen &gt; eBraille die bevorzugte Brailleschrift und trage wiederkehrende Angaben wie die herstellende Organisation ein. Du kannst diese Vorgaben für jedes Buch ändern.</p>
+	<h2><a name="gw-publication"></a>Angaben zum Buch ergänzen</h2>
+	<p>Drücke Befehl+E, wähle eBraille und prüfe Schrift und Kürzungsstufe. Für den Export sind drei Angaben erforderlich.</p>
+	<ul>
+		<li>Autor*in – Name der Person, die das Original schrieb, gegebenenfalls «Unbekannt».</li>
+		<li>Erstellt von – Person oder Organisation, die die Brailleausgabe erstellt.</li>
+		<li>Copyright-Datum – 2025, 2025-09 oder 2025-09-12.</li>
+	</ul>
+	<p>Deaktiviere Vollständiges Dokument für einen Auszug. Ergänze bei Bedarf Quelle, Verlag, Rechte, Thema, Beschreibung oder Bildungsstufe in den weiteren Metadaten.</p>
+	<h2><a name="gw-tactile"></a>Eine taktile Grafik einfügen</h2>
+	<p>Beschreibe das Bild in eckigen Klammern. Ergänze bei einer bereits für das Ertasten aufbereiteten Grafik den Titel "tactile" nach dem Dateinamen innerhalb der runden Klammern.</p>
+	<pre>![Der Ostweg überquert den Fluss bei der Mühle](map.svg "tactile")</pre>
+	<p>Der Titel kennzeichnet die Grafik. Er erzeugt kein Relief. Gib eine Beschreibung an und suche fehlende Dateien vor dem Export. Lass bei gewöhnlichen Bildern den Titel weg. Die Beschreibung erscheint in Braille. Bei rein dekorativen Bildern bleiben die eckigen Klammern leer.</p>
+	<h2><a name="gw-save-braille"></a>Buch sichern</h2>
+	<p>Exportiere das Buch und prüfe Kapitelnavigation und Beschreibungen in einem eBraille-Leseprogramm.</p>
+	<h2>Siehe auch</h2>
+	<ul>
+		<li><a href="brf.html">Eine BRF-Datei zum Lesen oder Drucken vorbereiten</a></li>
+		<li><a href="compilations.html">Dokumente gemeinsam veröffentlichen</a></li>
+		<li><a href="brf.html#gw-code">Brailleschrift wählen</a></li>
+		<li><a href="images-and-links.html#gw-missing">Fehlende Bilder finden</a></li>
+	</ul>
+	<p><a href="index.html">Hilfe zu ghostWriter Markdown</a></p>
+</body>
+</html>

@@ -77,13 +77,13 @@ nonisolated enum WordConversionError: LocalizedError, Equatable, Sendable {
 	var errorDescription: String? {
 		switch self {
 		case .couldNotCreateDocument:
-			"Could not create the Word document. Check available space and export again."
+			String(localized: "Could not create the Word document. Check available space and export again.")
 		case .invalidPackage, .missingDocument, .invalidXML:
-			"Could not read the Word document. Save a new .docx copy in Word and import it again."
+			String(localized: "Could not read the Word document. Save a new .docx copy in Word and import it again.")
 		case .oversizedDocument:
-			"The Word document is too large. Split it into smaller documents and import them separately."
+			String(localized: "The Word document is too large. Split it into smaller documents and import them separately.")
 		case .unsupportedEncryptedDocument:
-			"Save a copy without password protection in Word and import that copy."
+			String(localized: "Save a copy without password protection in Word and import that copy.")
 		}
 	}
 }

@@ -12,12 +12,12 @@ extension FolderTextCount {
 struct DocumentCountView: View {
 	let store: DocumentStore
 	let url: URL?
-	private var title: String { owner?.title ?? url?.libraryTitle ?? "Untitled" }
+	private var title: String { owner?.title ?? url?.libraryTitle ?? String(localized: "Untitled") }
 	var owner: EditorSession? = nil
 	@Environment(\.dismiss) private var dismiss
 	@State private var result: FolderTextCount?
 	@State private var failure: String?
-	@State private var progress = "Counting document…"
+	@State private var progress = String(localized: "Counting document…")
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
@@ -39,7 +39,7 @@ struct DocumentCountView: View {
 				}
 			}
 		}
-		.ghostSheet("Word Count")
+		.ghostSheet(String(localized: "Word Count"))
 		.task(id: url) { await count() }
 	}
 
@@ -47,7 +47,7 @@ struct DocumentCountView: View {
 		do {
 			let session = owner ?? url.flatMap { store.session(for: $0) }
 			if let url, session == nil, store.remoteOnly.contains(url) {
-				progress = "Downloading document…"
+				progress = String(localized: "Downloading document…")
 				try FileManager.default.startDownloadingUbiquitousItem(at: url)
 				while store.remoteOnly.contains(url) {
 					try await Task.sleep(for: .milliseconds(300))
@@ -56,7 +56,7 @@ struct DocumentCountView: View {
 					if let error = values.ubiquitousItemDownloadingError { throw error }
 					if values.ubiquitousItemDownloadingStatus == .current { break }
 				}
-				progress = "Counting document…"
+				progress = String(localized: "Counting document…")
 			}
 			let snapshot = session?.buffer.currentText
 			let file = url
@@ -81,11 +81,11 @@ struct DocumentCountView: View {
 			return
 		} catch {
 			if let url, store.remoteOnly.contains(url) {
-				failure = "Could not download \(title). Check your iCloud connection and try again."
+				failure = String(localized: "Could not download \(title). Check your iCloud connection and try again.")
 			} else if (error as? CocoaError)?.code == .fileReadInapplicableStringEncoding {
-				failure = "Could not count \(title). Save the document as UTF-8 and try again."
+				failure = String(localized: "Could not count \(title). Save the document as UTF-8 and try again.")
 			} else {
-				failure = "Could not count \(title). \(error.localizedDescription) Check the file's location and permissions."
+				failure = String(localized: "Could not count \(title). \(error.localizedDescription) Check the file's location and permissions.")
 			}
 		}
 	}

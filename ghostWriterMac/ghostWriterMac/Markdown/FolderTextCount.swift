@@ -48,7 +48,7 @@ extension DocumentStore {
 			let path = DocumentStorageKey.key(for: file, relativeTo: folder)
 			let snapshot = session(for: file)?.buffer.currentText
 			let download = snapshot == nil && remoteOnly.contains(file)
-			progress(result.attempted, files.count, download ? "Downloading \(path)…" : "Counting \(path)…")
+			progress(result.attempted, files.count, download ? String(localized: "Downloading \(path)…") : String(localized: "Counting \(path)…"))
 			let work = Task.detached(priority: .userInitiated) {
 				try Task.checkCancellation()
 				if let snapshot { return try FolderTextCount.count(snapshot) }

@@ -15,7 +15,7 @@ struct AccessibilitySettingsView: View {
 				Text("VoiceOver").ghostHeading()
 				Picker("Editor Verbosity", selection: $settings.editorVerbosity) {
 					ForEach(EditorVerbosity.allCases, id: \.self) { level in
-						Text(level.rawValue).tag(level)
+						Text(NSLocalizedString(level == .light ? "editorVerbosity.light" : level.rawValue, value: level.rawValue, comment: "Editor verbosity")).tag(level)
 					}
 				}
 				.pickerStyle(.menu)
@@ -23,7 +23,7 @@ struct AccessibilitySettingsView: View {
 				DisclosureGroup("File List Verbosity") {
 					VStack(alignment: .leading, spacing: GhostSpace.row) {
 						ForEach(FileListField.allCases, id: \.self) { field in
-							Toggle(field.rawValue, isOn: Binding(
+							Toggle(NSLocalizedString(field.rawValue, comment: ""), isOn: Binding(
 								get: { settings.fileListFields.contains(field) },
 								set: { settings.setFileListField(field, visible: $0) }
 							))

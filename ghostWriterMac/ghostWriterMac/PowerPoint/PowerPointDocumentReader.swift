@@ -146,13 +146,13 @@ nonisolated final class PowerPointDocumentReader {
 			))
 		}
 		guard !result.slides.isEmpty else { throw PowerPointImportError.noSlides }
-		if skippedImages { result.notices.append("Some images could not be included. Available descriptions were kept.") }
-		if unsupportedObjects { result.notices.append("Some objects or media could not be converted. Available descriptions were kept.") }
-		if mergedTables { result.notices.append("Tables with merged cells were converted to labeled rows.") }
-		if linkedSlides { result.notices.append("Links to other slides became plain text.") }
-		if unavailableNotes { result.notices.append("Some speaker notes could not be read.") }
-		if animatedSlides { result.notices.append("Animations or transitions were omitted.") }
-		if result.hasUndescribedImages { result.notices.append("Some images have no alternative text.") }
+		if skippedImages { result.notices.append(String(localized: "Some images could not be included. Available descriptions were kept.")) }
+		if unsupportedObjects { result.notices.append(String(localized: "Some objects or media could not be converted. Available descriptions were kept.")) }
+		if mergedTables { result.notices.append(String(localized: "Tables with merged cells were converted to labeled rows.")) }
+		if linkedSlides { result.notices.append(String(localized: "Links to other slides became plain text.")) }
+		if unavailableNotes { result.notices.append(String(localized: "Some speaker notes could not be read.")) }
+		if animatedSlides { result.notices.append(String(localized: "Animations or transitions were omitted.")) }
+		if result.hasUndescribedImages { result.notices.append(String(localized: "Some images have no alternative text.")) }
 		result.notices += encounteredLimits.map(\.description)
 		return result
 	}

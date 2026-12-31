@@ -51,7 +51,7 @@ import SwiftUI
 		}
 		let host = NSHostingController(rootView: StylerLibraryView(library: library).ghostTheme(settings))
 		let window = NSWindow(contentViewController: host)
-		window.title = "Styler"
+		window.title = String(localized: "Styler")
 		window.tabbingMode = .disallowed
 		window.isReleasedWhenClosed = false
 		window.setContentSize(NSSize(width: GhostSize.referenceWidth, height: GhostSize.defaultHeight))
@@ -73,7 +73,7 @@ import SwiftUI
 		}
 		let host = NSHostingController(rootView: MarkdownReferenceView().ghostTheme(settings))
 		let window = NSWindow(contentViewController: host)
-		window.title = "Markdown Reference"
+		window.title = String(localized: "Markdown Reference")
 		window.tabbingMode = .disallowed
 		window.isReleasedWhenClosed = false
 		window.setContentSize(NSSize(width: GhostSize.referenceWidth, height: GhostSize.referenceHeight))

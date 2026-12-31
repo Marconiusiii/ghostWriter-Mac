@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct ExportSheet: View {
 	let store: DocumentStore
 	let url: URL?
-	private var title: String { owner?.title ?? url?.libraryTitle ?? "Untitled" }
+	private var title: String { owner?.title ?? url?.libraryTitle ?? String(localized: "Untitled") }
 	private var details: DocumentDetails {
 		owner?.details ?? url.map { store.metadata.details(for: $0) } ?? DocumentDetails()
 	}
@@ -53,11 +53,11 @@ struct ExportSheet: View {
 			}
 
 			if exporting { ProgressView(options.copyingHTML ? "Copying…" : "Exporting...") }
-			SheetButtons(action: options.copyingHTML ? "Copy HTML" : "Export...", enabled: options.format != .eBraille || options.eBraille.validationMessage == nil) { export() }
+			SheetButtons(action: options.copyingHTML ? String(localized: "Copy HTML") : String(localized: "Export..."), enabled: options.format != .eBraille || options.eBraille.validationMessage == nil) { export() }
 		}
 		.disabled(exporting)
 		.interactiveDismissDisabled(exporting)
-		.ghostSheet("Export")
+		.ghostSheet(String(localized: "Export"))
 		.alert(copyError ?? "", isPresented: Binding(get: { copyError != nil }, set: { if !$0 { copyError = nil } })) {
 			Button("OK") { copyError = nil }
 		}
@@ -235,12 +235,12 @@ struct ExportSheet: View {
 
 	private func review(_ review: ExportResourceWriter.Review, canRequest: Bool, window: NSWindow) async -> ReviewChoice {
 		let alert = NSAlert()
-		alert.messageText = "Review Local Files"
-		let missing = review.missing.sorted().map { "Unavailable, \($0)" }
-		let outside = review.outside.sorted().map { "Outside the document folder or website, \($0)" }
+		alert.messageText = String(localized: "Review Local Files")
+		let missing = review.missing.sorted().map { String(localized: "Unavailable, \($0)") }
+		let outside = review.outside.sorted().map { String(localized: "Outside the document folder or website, \($0)") }
 		let items = missing + outside
 		if !outside.isEmpty {
-			alert.informativeText = "The listed files are outside the document folder or website and will be included."
+			alert.informativeText = String(localized: "The listed files are outside the document folder or website and will be included.")
 		}
 		let list = List(items, id: \.self) { item in
 			Text(verbatim: item).ghostRow()
@@ -252,10 +252,10 @@ struct ExportSheet: View {
 		host.setFrameSize(host.fittingSize)
 		alert.accessoryView = host
 		let allow = canRequest && review.needsAccess != nil
-		if allow { alert.addButton(withTitle: "Allow Folder Access...") }
-		let action = options.copyingHTML ? "Copy HTML" : "Export"
-		let proceed = alert.addButton(withTitle: missing.isEmpty ? action : "\(action) Without Missing Files")
-		let cancel = alert.addButton(withTitle: "Cancel")
+		if allow { alert.addButton(withTitle: String(localized: "Allow Folder Access...")) }
+		let action = options.copyingHTML ? String(localized: "Copy HTML") : String(localized: "Export")
+		let proceed = alert.addButton(withTitle: missing.isEmpty ? action : String(localized: "\(action) Without Missing Files"))
+		let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
 		cancel.keyEquivalent = "\u{1b}"
 		if !outside.isEmpty { proceed.keyEquivalent = "" }
 		let response = await alert.beginSheetModal(for: window)

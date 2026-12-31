@@ -17,6 +17,6 @@ struct PresentationIssuesView: View {
 				Button("Done") { dismiss() }.ghostPrimary().keyboardShortcut(.defaultAction)
 			}
 		}
-		.ghostSheet("Review Issues")
+		.ghostSheet(String(localized: "Review Issues"))
 	}
 }

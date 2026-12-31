@@ -12,10 +12,10 @@ nonisolated struct PresentationStyleStorage: Sendable {
 		case collision, invalid, changed, unavailable
 		var errorDescription: String? {
 			switch self {
-			case .collision: "PowerPoint Styles is already in use. Rename that folder in the Library."
+			case .collision: String(localized: "PowerPoint Styles is already in use. Rename that folder in the Library.")
 			case .invalid: "Could not read a PowerPoint style. Check the file or update ghostWriter."
-			case .changed: "This style changed elsewhere. Reopen it before editing."
-			case .unavailable: "Could not access the style. Check the selected Library in Settings."
+			case .changed: String(localized: "This style changed elsewhere. Reopen it before editing.")
+			case .unavailable: String(localized: "Could not access the style. Check the selected Library in Settings.")
 			}
 		}
 	}

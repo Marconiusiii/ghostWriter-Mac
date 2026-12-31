@@ -14,10 +14,10 @@ nonisolated struct DocumentMigration: Sendable {
 		case overlapping, empty, invalid(String), verification(String)
 		var errorDescription: String? {
 			switch self {
-			case .overlapping: "Choose a folder outside the destination Library."
-			case .empty: "Choose a folder containing Markdown documents."
-			case .invalid(let name): "Cannot copy \(name). Choose a folder without symbolic links or special files."
-			case .verification(let name): "Could not verify the copy of \(name). Check the destination's available space."
+			case .overlapping: String(localized: "Choose a folder outside the destination Library.")
+			case .empty: String(localized: "Choose a folder containing Markdown documents.")
+			case .invalid(let name): String(localized: "Cannot copy \(name). Choose a folder without symbolic links or special files.")
+			case .verification(let name): String(localized: "Could not verify the copy of \(name). Check the destination's available space.")
 			}
 		}
 	}

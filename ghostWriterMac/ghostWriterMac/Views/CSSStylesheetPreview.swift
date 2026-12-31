@@ -75,7 +75,7 @@ struct CSSStylesheetPreview: View {
 				guard !Task.isCancelled else { return }
 				preview = nil
 				problem = error is CustomStylesheet.Failure ? error.localizedDescription
-					: "Could not preview “\(entry.name)”. Select the stylesheet again to retry."
+					: String(localized: "Could not preview “\(entry.name)”. Select the stylesheet again to retry.")
 			}
 		}
 	}

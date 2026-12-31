@@ -5,11 +5,11 @@ enum DocumentImporter {
 		case unsupported, encoding, read, write, tooLarge
 		var errorDescription: String? {
 			switch self {
-			case .unsupported: "Choose a Markdown, plain text, Word (.docx) or PowerPoint (.pptx) file."
-			case .encoding: "Save the text as UTF-8 and import it again."
-			case .read: "Check that the file is available and you have permission to read it."
-			case .write: "Check available space and write access, or choose another folder."
-			case .tooLarge: "Choose a file of 134 MB or less."
+			case .unsupported: String(localized: "Choose a Markdown, plain text, Word (.docx) or PowerPoint (.pptx) file.")
+			case .encoding: String(localized: "Save the text as UTF-8 and import it again.")
+			case .read: String(localized: "Check that the file is available and you have permission to read it.")
+			case .write: String(localized: "Check available space and write access, or choose another folder.")
+			case .tooLarge: String(localized: "Choose a file of 134 MB or less.")
 			}
 		}
 	}

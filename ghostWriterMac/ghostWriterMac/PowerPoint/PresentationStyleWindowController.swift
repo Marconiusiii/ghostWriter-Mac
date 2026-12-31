@@ -12,7 +12,7 @@ import Observation
 	private let root: URL?
 	private(set) var isNew: Bool
 	var draft: PresentationStyle
-	var title: String { "\(original.name) — PowerPoint Styler" }
+	var title: String { String(localized: "\(original.name) — PowerPoint Styler") }
 	var pendingColor: String?
 	var preview: PresentationStyle {
 		var result = draft
@@ -157,7 +157,7 @@ private final class PresentationStyleWindow: NSWindow {
 		} catch {
 			if let window {
 				let alert = NSAlert()
-				alert.messageText = "Could not save \(session.original.name)."
+				alert.messageText = String(localized: "Could not save \(session.original.name).")
 				alert.informativeText = error.localizedDescription
 				await alert.beginSheetModal(for: window)
 			}
@@ -175,14 +175,14 @@ private final class PresentationStyleWindow: NSWindow {
 		if session.changed {
 			window.makeKeyAndOrderFront(nil)
 			let alert = NSAlert()
-			alert.messageText = "Save changes to “\(session.original.name)”?"
+			alert.messageText = String(localized: "Save changes to “\(session.original.name)”?")
 			if session.invalidColor {
-				alert.informativeText = "Cancel and enter a valid hex color before saving."
+				alert.informativeText = String(localized: "Cancel and enter a valid hex color before saving.")
 			} else {
-				alert.addButton(withTitle: "Save")
+				alert.addButton(withTitle: String(localized: "Save"))
 			}
-			alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
-			alert.addButton(withTitle: "Don’t Save")
+			alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+			alert.addButton(withTitle: String(localized: "Don’t Save"))
 			let response = await alert.beginSheetModal(for: window)
 			if response == .alertFirstButtonReturn && !session.invalidColor {
 				guard await saveChanges() else { return false }

@@ -100,7 +100,7 @@ enum EditorSheet: Identifiable {
 
 	init(location: EditorDocumentLocation, positions: EditorPositionStore? = nil,
 		metadata: DocumentLibraryMetadataStore? = nil, externalLanguages: ExternalDocumentLanguageStore? = nil,
-		text: String = "", draftTitle: String = "Untitled") throws {
+		text: String = "", draftTitle: String = String(localized: "Untitled")) throws {
 		self.draftTitle = draftTitle
 		self.externalLanguages = externalLanguages
 		self.positions = positions
@@ -197,7 +197,7 @@ enum EditorSheet: Identifiable {
 			guard access?.permitsSaving(url) == true else { return false }
 		}
 		if cloudDisconnected && buffer.dirty {
-			failure = "The iCloud account changed. Choose Save a Copy to save your edits on this Mac."
+			failure = String(localized: "The iCloud account changed. Choose Save a Copy to save your edits on this Mac.")
 			return false
 		}
 		do {
@@ -208,11 +208,11 @@ enum EditorSheet: Identifiable {
 			return true
 		} catch {
 			if externalDocument != nil, case LibraryError.changed = error {
-				failure = "This file changed on disk. Use Export to save your edits as a separate Markdown file."
+				failure = String(localized: "This file changed on disk. Use Export to save your edits as a separate Markdown file.")
 				return false
 			}
-			failure = "Could not save \(url.libraryTitle). \(error.localizedDescription)" +
-				(error is LibraryError ? "" : " Check available disk space and file permissions.")
+			failure = String(localized: "Could not save \(url.libraryTitle). \(error.localizedDescription)") +
+				(error is LibraryError ? "" : String(localized: " Check available disk space and file permissions."))
 			return false
 		}
 	}
@@ -244,9 +244,9 @@ extension EditorSession {
 				guard buffer.differsFromSaved(data) else { return }
 				reportedExternalChange = true
 				failure = buffer.dirty ? LibraryError.changed.localizedDescription :
-					"This document changed in iCloud. Close and reopen it to read the latest version."
+					String(localized: "This document changed in iCloud. Close and reopen it to read the latest version.")
 			case .failure(let error):
-				failure = "Could not refresh \(file.libraryTitle). \(error.localizedDescription) Check iCloud Drive."
+				failure = String(localized: "Could not refresh \(file.libraryTitle). \(error.localizedDescription) Check iCloud Drive.")
 			}
 		}
 	}

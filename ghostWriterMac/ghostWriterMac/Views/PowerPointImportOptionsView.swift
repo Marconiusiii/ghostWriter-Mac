@@ -48,7 +48,7 @@ struct PowerPointImportOptionsView: View {
 		.toggleStyle(.checkbox)
 		.ghostControl()
 		.frame(width: GhostSize.settings)
-		.ghostSheet("PowerPoint Options")
+		.ghostSheet(String(localized: "PowerPoint Options"))
 		.ghostTheme(settings)
 	}
 }

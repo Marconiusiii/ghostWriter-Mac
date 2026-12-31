@@ -12,7 +12,7 @@ extension PresentationStyle {
 		let resolved = resolvedFonts()
 		var messages = [String]()
 		for role in PresentationText.allCases where self[role].family != resolved[role].family {
-			let message = "\(self[role].family) is unavailable. Using \(resolved[role].family)."
+			let message = String(localized: "\(self[role].family) is unavailable. Using \(resolved[role].family).")
 			if !messages.contains(message) { messages.append(message) }
 		}
 		return messages

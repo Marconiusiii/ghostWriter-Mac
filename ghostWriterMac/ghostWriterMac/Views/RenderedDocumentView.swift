@@ -77,9 +77,9 @@ struct RenderFindSheet: View {
 			LabeledContent("Find") {
 				TextField("Find", text: $query, prompt: Text("")).labelsHidden().ghostField()
 			}
-			SheetButtons(action: "Find", enabled: !query.isEmpty) { surface.submitFind(query) }
+			SheetButtons(action: String(localized: "Find"), enabled: !query.isEmpty) { surface.submitFind(query) }
 		}
-		.ghostSheet("Find in Render View")
+		.ghostSheet(String(localized: "Find in Render View"))
 	}
 }
 

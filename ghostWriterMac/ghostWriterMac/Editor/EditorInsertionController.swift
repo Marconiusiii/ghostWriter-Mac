@@ -125,7 +125,7 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation, NSToolbar
 	}
 
 	func menu() -> NSMenu {
-		let menu = NSMenu(title: "Insert")
+		let menu = NSMenu(title: String(localized: "Insert"))
 		for section in InsertionSection.sections {
 			if section.title.isEmpty {
 				for choice in section.choices { menu.addItem(item(choice)) }
@@ -160,17 +160,17 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation, NSToolbar
 	}
 
 	func extend(_ context: NSMenu) {
-		let insert = NSMenuItem(title: "Insert", action: nil, keyEquivalent: "")
+		let insert = NSMenuItem(title: String(localized: "Insert"), action: nil, keyEquivalent: "")
 		insert.submenu = menu()
 		context.addItem(.separator())
-		let outline = NSMenuItem(title: "Document Outline", action: #selector(showOutline), keyEquivalent: "")
+		let outline = NSMenuItem(title: String(localized: "Document Outline"), action: #selector(showOutline), keyEquivalent: "")
 		outline.target = self
 		context.addItem(outline)
-		let jump = NSMenuItem(title: "Jump to Line...", action: #selector(showJumpToLine), keyEquivalent: "")
+		let jump = NSMenuItem(title: String(localized: "Jump to Line..."), action: #selector(showJumpToLine), keyEquivalent: "")
 		jump.target = self
 		context.addItem(jump)
 		context.addItem(insert)
-		let reference = NSMenuItem(title: "Markdown Reference", action: #selector(showReference), keyEquivalent: "")
+		let reference = NSMenuItem(title: String(localized: "Markdown Reference"), action: #selector(showReference), keyEquivalent: "")
 		reference.target = self
 		context.addItem(reference)
 		if let text, text.selectedRange().length > 0 {

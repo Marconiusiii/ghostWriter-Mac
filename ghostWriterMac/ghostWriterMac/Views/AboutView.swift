@@ -12,7 +12,7 @@ import SwiftUI
 		let host = NSHostingController(rootView: AboutView(openWindow: openWindow).ghostTheme(settings))
 		let dialog = NSPanel(contentRect: NSRect(origin: .zero, size: host.view.fittingSize),
 			styleMask: [.titled, .closable], backing: .buffered, defer: false)
-		dialog.title = "About ghostWriter Markdown"
+		dialog.title = String(localized: "About ghostWriter Markdown")
 		dialog.contentViewController = host
 		dialog.setAccessibilitySubrole(.dialog)
 		dialog.isExcludedFromWindowsMenu = true

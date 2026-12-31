@@ -51,7 +51,7 @@ extension View {
 				case .document:
 					NewDocumentView(store: store, parent: store.directory, owner: session)
 				case .rename:
-					NameSheet(title: "Rename Document", label: "Name", action: "Rename",
+					NameSheet(title: String(localized: "Rename Document"), label: String(localized: "Name"), action: String(localized: "Rename"),
 								initial: session.title) { name in
 						guard let url = session.libraryURL else { return }
 						store.relocate(url, parent: url.deletingLastPathComponent(),

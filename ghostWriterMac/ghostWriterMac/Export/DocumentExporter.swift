@@ -56,21 +56,21 @@ nonisolated struct DocumentExporter: Sendable {
 		var errorDescription: String? {
 			switch self {
 			case .clipboard:
-				"Could not copy HTML to the clipboard. Choose Copy HTML again or select File as the destination."
+				String(localized: "Could not copy HTML to the clipboard. Choose Copy HTML again or select File as the destination.")
 			case .accessChanged:
-				"File access or the website root changed. Export again to use the current settings."
+				String(localized: "File access or the website root changed. Export again to use the current settings.")
 			case .destinationFolder(let name):
-				"Choose \(name) to save the accompanying files beside the HTML document."
+				String(localized: "Choose \(name) to save the accompanying files beside the HTML document.")
 			case .review:
-				"Review the local files before exporting."
+				String(localized: "Review the local files before exporting.")
 			case .sameFile:
-				"Choose a different name or location for the exported file."
+				String(localized: "Choose a different name or location for the exported file.")
 			case .unreadable(let name):
-				"Could not read \(name). Check that the file is available and you have permission to open it."
+				String(localized: "Could not read \(name). Check that the file is available and you have permission to open it.")
 			case .invalidText(let name):
-				"Could not read \(name) as text. Save the document as UTF-8 and export again."
+				String(localized: "Could not read \(name) as text. Save the document as UTF-8 and export again.")
 			case .write(let name):
-				"Could not save \(name). Check available space or choose another location."
+				String(localized: "Could not save \(name). Check available space or choose another location.")
 			}
 		}
 	}

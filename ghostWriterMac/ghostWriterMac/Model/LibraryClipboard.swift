@@ -16,9 +16,9 @@ import AppKit
 		guard !urls.isEmpty, urls.allSatisfy(store.containsItem), urls.allSatisfy(store.flush) else { return }
 		board.clearContents()
 		if board.writeObjects(urls.map { $0 as NSURL }) {
-			store.reportLibraryResult(urls.count == 1 ? "Copied \(urls[0].lastPathComponent)." : "Copied \(urls.count) items.")
+			store.reportLibraryResult(urls.count == 1 ? String(localized: "Copied \(urls[0].lastPathComponent).") : String(localized: "Copied \(urls.count) items."))
 		} else {
-			store.failure = "Could not copy the selection. Select the items and copy again."
+			store.failure = String(localized: "Could not copy the selection. Select the items and copy again.")
 		}
 	}
 
@@ -40,7 +40,7 @@ import AppKit
 		defer { for url in scopes { url.stopAccessingSecurityScopedResource() } }
 		let urls = files.map(DocumentStorageKey.normalized)
 		guard !moving || urls.allSatisfy(store.containsItem) else {
-			store.failure = "Move Here requires items from this Library. Use Paste to copy documents from Finder."
+			store.failure = String(localized: "Move Here requires items from this Library. Use Paste to copy documents from Finder.")
 			return false
 		}
 		return store.transfer(urls, operation: moving ? .move(folder) : .paste(folder),
@@ -50,7 +50,7 @@ import AppKit
 
 private enum ClipboardError: LocalizedError {
 	case unsupported
-	var errorDescription: String? { "Choose Markdown or plain text files to paste from Finder." }
+	var errorDescription: String? { String(localized: "Choose Markdown or plain text files to paste from Finder.") }
 }
 
 enum LibraryOperation {
@@ -155,18 +155,18 @@ extension DocumentStore {
 			}
 		} catch {
 			let reason = error is LibraryError || error is DocumentAssets.Failure || error is ClipboardError
-				? error.localizedDescription : "The operation failed. Check the file names and access permissions."
-			failure = completed == 0 ? reason : "Completed \(completed) of \(sources.count) items. \(reason)"
+				? error.localizedDescription : String(localized: "The operation failed. Check the file names and access permissions.")
+			failure = completed == 0 ? reason : String(localized: "Completed \(completed) of \(sources.count) items. \(reason)")
 			if completed > 0 {
 				do { try reload() }
-				catch { failure = "Completed \(completed) of \(sources.count) items. Reopen the Library to refresh the list." }
+				catch { failure = String(localized: "Completed \(completed) of \(sources.count) items. Reopen the Library to refresh the list.") }
 			}
 			return false
 		}
 		guard completed > 0 else { return false }
 		do { try reload() }
 		catch {
-			failure = "The files changed, but the Library could not refresh. Reopen the Library."
+			failure = String(localized: "The files changed, but the Library could not refresh. Reopen the Library.")
 			return false
 		}
 		let fromSheet = sheet != nil
@@ -174,10 +174,10 @@ extension DocumentStore {
 		var message: String?
 		switch operation {
 		case .trash:
-			reportLibraryResult(completed == 1 ? "Moved to Trash." : "Moved \(completed) items to Trash.")
+			reportLibraryResult(completed == 1 ? String(localized: "Moved to Trash.") : String(localized: "Moved \(completed) items to Trash."))
 			return true
 		case .duplicate:
-			message = completed == 1 ? "Duplicated \(sources[0].lastPathComponent)." : "Duplicated \(completed) items."
+			message = completed == 1 ? String(localized: "Duplicated \(sources[0].lastPathComponent).") : String(localized: "Duplicated \(completed) items.")
 		case .paste(let folder), .move(let folder):
 			if !keepFolderVisible { navigate(.folder(folder)) }
 			if case .move = operation {
@@ -192,11 +192,11 @@ extension DocumentStore {
 						message = DocumentPlacement.folder(folder).message(in: self)
 					} else {
 						let name = folderTitle(folder)
-						message = "Moved \(completed) items into \(name)."
+						message = String(localized: "Moved \(completed) items into \(name).")
 					}
 				}
 			} else {
-				message = completed == 1 ? "Pasted item." : "Pasted \(completed) items."
+				message = completed == 1 ? String(localized: "Pasted item.") : String(localized: "Pasted \(completed) items.")
 			}
 			transferCompleted()
 		}

@@ -4,7 +4,7 @@ struct NewFolderView: View {
 	let store: DocumentStore
 	let parent: URL
 	var body: some View {
-		NameSheet(title: "New Folder", label: "Folder Name", action: "Create") {
+		NameSheet(title: String(localized: "New Folder"), label: String(localized: "Folder Name"), action: String(localized: "Create")) {
 			store.create($0, parent: parent, folder: true)
 		}
 	}

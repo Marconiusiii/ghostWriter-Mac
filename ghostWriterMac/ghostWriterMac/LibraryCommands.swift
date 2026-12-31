@@ -123,7 +123,7 @@ struct DocumentMovementActions: View {
 	private func action(_ step: DocumentStep, _ key: KeyEquivalent, end: Bool = false) -> some View {
 		// The list handles single steps directly to avoid speaking a menu
 		// command name before the neighboring document's name.
-		Button(step.rawValue) { store.moveSelection(selection.isEmpty ? [url] : selection, step: step) }
+		Button(NSLocalizedString(step.rawValue, comment: "")) { store.moveSelection(selection.isEmpty ? [url] : selection, step: step) }
 			.keyboardShortcut(shortcuts && end ? KeyboardShortcut(key, modifiers: [.command, .control, .shift]) : nil)
 	}
 }

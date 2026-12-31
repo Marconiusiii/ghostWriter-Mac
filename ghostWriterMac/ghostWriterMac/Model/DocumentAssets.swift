@@ -102,9 +102,9 @@ nonisolated enum DocumentAssets {
 		case syntax, changed, unsafe
 		var errorDescription: String? {
 			switch self {
-			case .syntax: "Could not update an image reference. Check its Markdown or HTML and try again."
-			case .changed: "The document changed. Try again with the current document."
-			case .unsafe: "Could not transfer the images. Check the attachment folder and try again."
+			case .syntax: String(localized: "Could not update an image reference. Check its Markdown or HTML and try again.")
+			case .changed: String(localized: "The document changed. Try again with the current document.")
+			case .unsafe: String(localized: "Could not transfer the images. Check the attachment folder and try again.")
 			}
 		}
 	}

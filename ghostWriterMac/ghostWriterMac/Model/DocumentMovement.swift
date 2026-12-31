@@ -12,17 +12,17 @@ enum DocumentPlacement: Equatable {
 	case above(URL), below(URL), top, bottom, folder(URL)
 
 	func message(in store: DocumentStore) -> String {
-		if case .folder(let folder) = self { return "Moved into \(store.folderTitle(folder))." }
+		if case .folder(let folder) = self { return String(localized: "Moved into \(store.folderTitle(folder)).") }
 		return message(root: store.root, library: store.storage.name)
 	}
 
 	func message(root: URL, library: String) -> String {
 		switch self {
-		case .above(let file): "Moved above \(file.libraryTitle)."
-		case .below(let file): "Moved below \(file.libraryTitle)."
-		case .top: "Moved to Top."
-		case .bottom: "Moved to Bottom."
-		case .folder(let folder): "Moved into \(folder.path == root.path ? library : folder.lastPathComponent)."
+		case .above(let file): String(localized: "Moved above \(file.libraryTitle).")
+		case .below(let file): String(localized: "Moved below \(file.libraryTitle).")
+		case .top: String(localized: "Moved to Top.")
+		case .bottom: String(localized: "Moved to Bottom.")
+		case .folder(let folder): String(localized: "Moved into \(folder.path == root.path ? library : folder.lastPathComponent).")
 		}
 	}
 }
@@ -272,12 +272,12 @@ enum MovementTarget: Equatable {
 	func movementLabel(for url: URL, order: ManualOrder?, in store: DocumentStore) -> String? {
 		guard activeSource != nil else { return nil }
 		if case .folder(let folder) = cursorTarget(url) {
-			return accepts(folder) ? DocumentPlacement.folder(folder).message(in: store) : "Can't move here."
+			return accepts(folder) ? DocumentPlacement.folder(folder).message(in: store) : String(localized: "Can't move here.")
 		}
-		guard let order else { return url == activeSource ? nil : "Can't move here." }
+		guard let order else { return url == activeSource ? nil : String(localized: "Can't move here.") }
 		guard let placement = centeredPlacement(url, in: order) else {
 			// The held document has no direction until the cursor moves.
-			return url == order.source ? nil : "Can't move here."
+			return url == order.source ? nil : String(localized: "Can't move here.")
 		}
 		return placement.message(in: store)
 	}
@@ -311,7 +311,7 @@ enum MovementTarget: Equatable {
 		voiceOverDrag = voiceOver
 		if source != url {
 			prepare(url, in: store)
-			store.announceMovement("Moving \(url.libraryTitle).")
+			store.announceMovement(String(localized: "Moving \(url.libraryTitle)."))
 		}
 		id = token
 		return token
@@ -387,7 +387,7 @@ enum MovementTarget: Equatable {
 			last = nil
 			// Crossing the source or its original gap is not a failed move.
 			let original = target.url == source || target.url.map { initialOrder?.others.contains($0) == true } == true
-			if !original && !rejected && shouldAnnounce { store.announceMovement("Can't move here.") }
+			if !original && !rejected && shouldAnnounce { store.announceMovement(String(localized: "Can't move here.")) }
 			rejected = !original
 			return false
 		}
@@ -426,11 +426,11 @@ enum MovementTarget: Equatable {
 		}
 		guard let order = store.currentOrder(for: source, selection: Set(moving)),
 			order.files == initial?.files, order.group == initial?.group else {
-			store.announceMovement("Move canceled.")
+			store.announceMovement(String(localized: "Move canceled."))
 			return false
 		}
 		guard store.commit(order, placement: placement, announced: announced) else {
-			store.announceMovement("Move canceled.")
+			store.announceMovement(String(localized: "Move canceled."))
 			return false
 		}
 		return true
@@ -439,7 +439,7 @@ enum MovementTarget: Equatable {
 	func cancel() {
 		let moving = source != nil
 		reset()
-		if moving { store?.announceMovement("Move canceled.") }
+		if moving { store?.announceMovement(String(localized: "Move canceled.")) }
 	}
 
 	private func reset() {

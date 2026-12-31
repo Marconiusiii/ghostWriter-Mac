@@ -23,7 +23,7 @@ struct CSSStylesheetList: View {
 			}
 			VStack(spacing: 0) {
 				List(entries, selection: $selection) { entry in
-					let label = settings.defaultStyle.key == entry.id ? "\(entry.name), Default" : entry.name
+					let label = settings.defaultStyle.key == entry.id ? String(localized: "\(entry.name), Default") : entry.name
 					Text(verbatim: label)
 						.ghostRow()
 						.accessibilityActions { CSSStylesheetActions(commands: commands(for: entry.id)) }

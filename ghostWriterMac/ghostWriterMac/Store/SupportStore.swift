@@ -40,19 +40,19 @@ final class SupportStore {
 	static let supportOptions: [SupportOption] = [
 		SupportOption(
 			productID: "com.marconius.ghostwriter.support.littleBoo",
-			fallbackName: "Little Boo"
+			fallbackName: String(localized: "Little Boo")
 		),
 		SupportOption(
 			productID: "com.marconius.ghostwriter.support.bigBoo",
-			fallbackName: "Big Boo"
+			fallbackName: String(localized: "Big Boo")
 		),
 		SupportOption(
 			productID: "com.marconius.ghostwriter.support.spookyWail",
-			fallbackName: "Spooky Wail"
+			fallbackName: String(localized: "Spooky Wail")
 		),
 		SupportOption(
 			productID: "com.marconius.ghostwriter.support.startlingScream",
-			fallbackName: "Startling Scream"
+			fallbackName: String(localized: "Startling Scream")
 		)
 	]
 

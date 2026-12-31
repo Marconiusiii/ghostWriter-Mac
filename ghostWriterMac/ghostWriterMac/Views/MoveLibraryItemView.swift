@@ -41,7 +41,7 @@ struct MoveLibraryItemView: View {
 					Text(order.count == 1 ? "Enter 1." : "Enter a number from 1 to \(order.count).")
 				}
 			}
-			SheetButtons(action: "Move", enabled: destination != nil && valid && changed) {
+			SheetButtons(action: String(localized: "Move"), enabled: destination != nil && valid && changed) {
 				if let destination {
 					if let single {
 						store.moveItem(single, into: destination, position: order == nil ? nil : number)
@@ -51,7 +51,7 @@ struct MoveLibraryItemView: View {
 				}
 			}
 		}
-		.ghostSheet("Move To")
+		.ghostSheet(String(localized: "Move To"))
 		.onAppear { if let single { destination = options.first { $0.path == single.deletingLastPathComponent().path } } }
 		.onChange(of: destination) { _, folder in
 			if let single, let folder, let order = store.order(for: single, destination: folder) {

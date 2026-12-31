@@ -28,8 +28,8 @@ struct InsertionChoice: Identifiable {
 	}
 
 	static let indentation: [InsertionChoice] = [
-		.init("Indent", .edit(.indent), KeyboardShortcut("]")),
-		.init("Outdent", .edit(.outdent), KeyboardShortcut("["))
+		.init(String(localized: "Indent"), .edit(.indent), KeyboardShortcut("]")),
+		.init(String(localized: "Outdent"), .edit(.outdent), KeyboardShortcut("["))
 	]
 }
 
@@ -39,35 +39,35 @@ struct InsertionSection: Identifiable {
 	var id: String { title.isEmpty ? choices.first?.id ?? title : title }
 
 	static let emphasis: [InsertionChoice] = [
-		.init("Bold", .edit(.bold), KeyboardShortcut("b")),
-		.init("Italic", .edit(.italic), KeyboardShortcut("i")),
-		.init("Strikethrough", .edit(.strikethrough))
+		.init(String(localized: "Bold"), .edit(.bold), KeyboardShortcut("b")),
+		.init(String(localized: "Italic"), .edit(.italic), KeyboardShortcut("i")),
+		.init(String(localized: "Strikethrough"), .edit(.strikethrough))
 	]
 	static let sections: [InsertionSection] = [
-		.init(title: "Headings", choices: (1...6).map { level in
-			InsertionChoice("Heading \(level)", .edit(.heading(level: level)),
+		.init(title: String(localized: "Headings"), choices: (1...6).map { level in
+			InsertionChoice(String(localized: "Heading \(level)"), .edit(.heading(level: level)),
 							KeyboardShortcut(KeyEquivalent(Character(String(level))), modifiers: [.command, .option]))
 		}),
 		.init(title: "", choices: [
-			.init("Link...", .sheet(.link), KeyboardShortcut("k"))
+			.init(String(localized: "Link..."), .sheet(.link), KeyboardShortcut("k"))
 		]),
-		.init(title: "Emphasis", choices: emphasis),
-		.init(title: "Code", choices: [
-			.init("Inline Code", .edit(.inlineCode)),
-			.init("Code Block", .edit(.codeBlock))
+		.init(title: String(localized: "Emphasis"), choices: emphasis),
+		.init(title: String(localized: "Code"), choices: [
+			.init(String(localized: "Inline Code"), .edit(.inlineCode)),
+			.init(String(localized: "Code Block"), .edit(.codeBlock))
 		]),
-		.init(title: "Lists", choices: [
-			.init("Bulleted List", .edit(.bulletedList)),
-			.init("Numbered List", .edit(.numberedList)),
-			.init("Task List", .edit(.taskList))
+		.init(title: String(localized: "Lists"), choices: [
+			.init(String(localized: "Bulleted List"), .edit(.bulletedList)),
+			.init(String(localized: "Numbered List"), .edit(.numberedList)),
+			.init(String(localized: "Task List"), .edit(.taskList))
 		]),
-		.init(title: "Blocks", choices: [
-			.init("Block Quote", .edit(.blockQuote)),
-			.init("Horizontal Rule", .edit(.horizontalRule)),
-			.init("Table...", .sheet(.table))
+		.init(title: String(localized: "Blocks"), choices: [
+			.init(String(localized: "Block Quote"), .edit(.blockQuote)),
+			.init(String(localized: "Horizontal Rule"), .edit(.horizontalRule)),
+			.init(String(localized: "Table..."), .sheet(.table))
 		]),
 		.init(title: "", choices: [
-			.init("Footnote...", .sheet(.footnote))
+			.init(String(localized: "Footnote..."), .sheet(.footnote))
 		])
 	]
 }

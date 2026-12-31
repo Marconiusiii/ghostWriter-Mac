@@ -16,10 +16,10 @@ struct TableInsertionView: View {
 				ForEach(2...20, id: \.self) { Text(String($0)).tag($0) }
 			}
 			.tint(GhostPalette.accent)
-			SheetButtons(action: "Insert") {
+			SheetButtons(action: String(localized: "Insert")) {
 				insert(.table(columns: columns, rows: rows))
 			}
 		}
-		.ghostSheet("Insert Table")
+		.ghostSheet(String(localized: "Insert Table"))
 	}
 }

@@ -64,7 +64,7 @@ struct LibraryView: View {
 				// SwiftUI installs the toolbar as the window becomes key.
 				Task { @MainActor [weak window] in
 					await Task.yield()
-					window?.labelNativeToolbar("Library")
+					window?.labelNativeToolbar(String(localized: "Library"))
 				}
 			}
 			store.refreshOpenDocuments()

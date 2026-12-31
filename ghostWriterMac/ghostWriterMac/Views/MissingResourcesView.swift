@@ -27,10 +27,10 @@ import UniformTypeIdentifiers
 							settings: AppSettings) async -> Images? {
 		if !resources.outside.isEmpty {
 			let alert = NSAlert()
-			alert.messageText = "Include images outside the document folder or website for \(source.lastPathComponent)?"
+			alert.messageText = String(localized: "Include images outside the document folder or website for \(source.lastPathComponent)?")
 			alert.informativeText = resources.outside.sorted().joined(separator: "\n")
-			alert.addButton(withTitle: "Include Images")
-			alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+			alert.addButton(withTitle: String(localized: "Include Images"))
+			alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
 			guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return nil }
 		}
 		guard !resources.missing.isEmpty else { return [:] }
@@ -48,8 +48,8 @@ import UniformTypeIdentifiers
 			guard window.isVisible, !Task.isCancelled else { return nil }
 			let items = pending.sorted()
 			let alert = NSAlert()
-			alert.messageText = items.count == 1 ? "Could not load \(items[0])." : "Could not load \(items.count) images."
-			if failed { alert.informativeText = "Choose a readable JPEG, PNG, or SVG image or its containing folder." }
+			alert.messageText = items.count == 1 ? String(localized: "Could not load \(items[0]).") : String(localized: "Could not load \(items.count) images.")
+			if failed { alert.informativeText = String(localized: "Choose a readable JPEG, PNG, or SVG image or its containing folder.") }
 			let selection = Selection(items[0])
 			if items.count > 1 {
 				let picker = MissingResourcesView(items: items, selection: selection).ghostTheme(settings)
@@ -57,11 +57,11 @@ import UniformTypeIdentifiers
 				host.setFrameSize(host.fittingSize)
 				alert.accessoryView = host
 			}
-			alert.addButton(withTitle: "Locate Image...")
-			alert.addButton(withTitle: "Choose Containing Folder...")
-			alert.addButton(withTitle: "Retry")
-			alert.addButton(withTitle: "Continue Without Missing Files")
-			alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+			alert.addButton(withTitle: String(localized: "Locate Image..."))
+			alert.addButton(withTitle: String(localized: "Choose Containing Folder..."))
+			alert.addButton(withTitle: String(localized: "Retry"))
+			alert.addButton(withTitle: String(localized: "Continue Without Missing Files"))
+			alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
 			let response = await alert.beginSheetModal(for: window)
 			let action = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
 			let requested = pending
@@ -70,7 +70,7 @@ import UniformTypeIdentifiers
 			case 0, 1:
 				let source = selection.source
 				let panel = NSOpenPanel()
-				panel.title = action == 0 ? "Locate \(source)" : "Choose Containing Folder"
+				panel.title = action == 0 ? String(localized: "Locate \(source)") : String(localized: "Choose Containing Folder")
 				panel.canChooseFiles = action == 0
 				panel.canChooseDirectories = action == 1
 				panel.allowsMultipleSelection = false
@@ -111,11 +111,11 @@ import UniformTypeIdentifiers
 	static func repair(_ images: Images, text: String, library: URL, store: DocumentStore,
 					window: NSWindow) async throws -> String? {
 		let alert = NSAlert()
-		alert.messageText = "Save the located images in the Library?"
-		alert.informativeText = "Saving updates the image references in \(library.lastPathComponent)."
-		alert.addButton(withTitle: "Save Images")
-		alert.addButton(withTitle: "Use Once")
-		alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+		alert.messageText = String(localized: "Save the located images in the Library?")
+		alert.informativeText = String(localized: "Saving updates the image references in \(library.lastPathComponent).")
+		alert.addButton(withTitle: String(localized: "Save Images"))
+		alert.addButton(withTitle: String(localized: "Use Once"))
+		alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
 		switch await alert.beginSheetModal(for: window) {
 		case .alertFirstButtonReturn:
 			let plan = try await Task.detached(priority: .userInitiated) { try DocumentAssets.Plan(text, images: images) }.value

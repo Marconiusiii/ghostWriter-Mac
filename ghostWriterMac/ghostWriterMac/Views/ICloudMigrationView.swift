@@ -9,11 +9,11 @@ struct DisconnectCloudView: View {
 			Text("Disable iCloud Drive?").ghostHeading()
 			Text("ghostWriter will save and close open iCloud documents. The files will stay in iCloud Drive.")
 				.fixedSize(horizontal: false, vertical: true)
-			SheetButtons(action: "Save and Close") {
+			SheetButtons(action: String(localized: "Save and Close")) {
 				dismiss()
 				Task { await store.disableCloud() }
 			}
 		}
-		.ghostSheet("Disable iCloud Drive")
+		.ghostSheet(String(localized: "Disable iCloud Drive"))
 	}
 }

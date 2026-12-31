@@ -6,18 +6,18 @@ struct AcknowledgmentsView: View {
 			LibraryNotice(
 				name: "ZIPFoundation",
 				version: "0.9.20",
-				purpose: "Reads and writes ZIP archives for document import and export.",
+				purpose: String(localized: "Reads and writes ZIP archives for document import and export."),
 				project: "https://github.com/weichsel/ZIPFoundation",
-				license: "MIT License",
+				license: String(localized: "MIT License"),
 				resource: "ZIPFoundation"
 			)
 			Divider()
 			LibraryNotice(
 				name: "Liblouis",
 				version: "3.40.0",
-				purpose: "Translates text into braille for eBraille and Braille Ready Format exports.",
+				purpose: String(localized: "Translates text into braille for eBraille and Braille Ready Format exports."),
 				project: "https://github.com/liblouis/liblouis",
-				license: "GNU Lesser General Public License, version 2.1 or later",
+				license: String(localized: "GNU Lesser General Public License, version 2.1 or later"),
 				resource: "LICENSE-LGPL-2.1"
 			)
 		}

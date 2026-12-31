@@ -10,11 +10,11 @@ enum MarkdownLinkDestination: String, CaseIterable {
 
 	var field: String {
 		switch self {
-		case .website: "Web Address"
-		case .email: "Email Address"
-		case .phone, .message: "Phone Number"
-		case .anchor: "Anchor"
-		case .relative: "Relative Path"
+		case .website: String(localized: "Web Address")
+		case .email: String(localized: "Email Address")
+		case .phone, .message: String(localized: "Phone Number")
+		case .anchor: String(localized: "Anchor")
+		case .relative: String(localized: "Relative Path")
 		}
 	}
 

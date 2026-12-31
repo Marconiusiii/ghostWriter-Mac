@@ -26,7 +26,7 @@ struct CompilationExportView: View {
 				CompilationExportOptions(store: store, options: $options.current)
 					.disabled(exportTask != nil)
 			} else {
-				Text("Export Compilation").ghostHeading()
+				Text(String(localized: "Export Compilation")).ghostHeading()
 				LabeledContent("Document Name") {
 					TextField("Document Name", text: $name, prompt: Text(""))
 						.labelsHidden().ghostField()
@@ -75,7 +75,7 @@ struct CompilationExportView: View {
 					if editing {
 						HStack(spacing: GhostSpace.small) {
 							ForEach([DocumentStep.top, .up, .down, .bottom], id: \.self) { step in
-								Button(step.rawValue) {
+								Button(NSLocalizedString(step.rawValue, comment: "")) {
 									if let selected { move(selected, step: step) }
 								}
 								.ghostSecondary()
@@ -112,7 +112,7 @@ struct CompilationExportView: View {
 			}
 		}
 		.interactiveDismissDisabled(exportTask != nil)
-		.ghostSheet(showingOptions ? "Export Options" : "Export Compilation")
+		.ghostSheet(showingOptions ? String(localized: "Export Options") : String(localized: "Export Compilation"))
 		.frame(width: GhostSize.compilationWidth)
 		.alert(copyError ?? "", isPresented: Binding(get: { copyError != nil }, set: { if !$0 { copyError = nil } })) {
 			Button("OK") { copyError = nil }

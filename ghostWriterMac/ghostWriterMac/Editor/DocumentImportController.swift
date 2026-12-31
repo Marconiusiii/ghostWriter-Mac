@@ -34,7 +34,7 @@ import SwiftUI
 		guard !sources.isEmpty else { finish(); return }
 		let host = NSHostingController(rootView: DocumentImportView(controller: self).ghostTheme(editors.settings))
 		let sheet = NSWindow(contentViewController: host)
-		sheet.title = "Import"
+		sheet.title = String(localized: "Import")
 		sheet.styleMask = [.titled, .closable]
 		sheet.setContentSize(host.view.fittingSize)
 		sheet.isReleasedWhenClosed = false
@@ -76,7 +76,7 @@ import SwiftUI
 				running = false
 				cancelling = false
 				let alert = NSAlert()
-				alert.messageText = "Could not import documents."
+				alert.messageText = String(localized: "Could not import documents.")
 				alert.informativeText = error.localizedDescription
 				_ = await alert.beginSheetModal(for: window)
 			}
@@ -85,9 +85,9 @@ import SwiftUI
 
 	private func chooseFolder(in window: NSWindow) async throws -> URL? {
 		let panel = NSOpenPanel()
-		panel.title = "Choose Import Folder"
-		panel.message = "Choose a destination folder to add to File Access."
-		panel.prompt = "Allow Read and Write Access"
+		panel.title = String(localized: "Choose Import Folder")
+		panel.message = String(localized: "Choose a destination folder to add to File Access.")
+		panel.prompt = String(localized: "Allow Read and Write Access")
 		panel.canChooseDirectories = true
 		panel.canChooseFiles = false
 		panel.canCreateDirectories = true

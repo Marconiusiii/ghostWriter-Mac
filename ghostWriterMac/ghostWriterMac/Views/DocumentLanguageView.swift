@@ -33,7 +33,7 @@ struct DocumentLanguageView: View {
 						.labelsHidden().autocorrectionDisabled().ghostField()
 				}
 			}
-			SheetButtons(action: "Save") {
+			SheetButtons(action: String(localized: "Save")) {
 				guard let tag = choice == Self.other ? DocumentLanguage.customTag(custom) : choice else {
 					invalid = true
 					return
@@ -42,7 +42,7 @@ struct DocumentLanguageView: View {
 				dismiss()
 			}
 		}
-		.ghostSheet("Document Language", minimumWidth: GhostSize.compactSheet)
+		.ghostSheet(String(localized: "Document Language"), minimumWidth: GhostSize.compactSheet)
 		.fixedSize()
 		.alert("Invalid Language Tag", isPresented: $invalid) {
 			Button("OK") {}

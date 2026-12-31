@@ -1,3 +1,5 @@
+import Foundation
+
 import UniformTypeIdentifiers
 
 nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
@@ -27,7 +29,7 @@ nonisolated enum DocumentExportFormat: String, CaseIterable, Sendable {
 		case .powerPoint: "Microsoft PowerPoint"
 		case .pdf: "PDF"
 		case .epub: "EPUB"
-		case .brf: "Braille Ready Format"
+		case .brf: String(localized: "Braille Ready Format")
 		case .eBraille: "eBraille"
 		}
 	}

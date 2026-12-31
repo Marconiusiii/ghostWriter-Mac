@@ -1442,7 +1442,7 @@ extension PowerPointWriter {
 			plan.items.append(item(heading, frame: frames.heading, color: title ? .title : .heading))
 			if try measuredHeight(heading, width: frames.heading.width, title: sample.heading,
 				measurements: measurements) > frames.heading.height {
-				plan.issues.append("\(sample.rawValue), the title exceeds its available space.")
+				plan.issues.append(String(localized: "\(NSLocalizedString(sample.rawValue, comment: "")), the title exceeds its available space."))
 			}
 			var y = frames.body.y
 			for part in content {
@@ -1474,15 +1474,15 @@ extension PowerPointWriter {
 				}
 			}
 			if y > frames.body.y + frames.body.height {
-				plan.issues.append("\(sample.rawValue), content extends below the slide margin.")
+				plan.issues.append(String(localized: "\(NSLocalizedString(sample.rawValue, comment: "")), content extends below the slide margin."))
 			}
 			if sample == .image {
 				plan.picture = style.layout.picture(in: frames.pictures, index: 0, count: 1, ratio: 1)
 			}
 		} catch PowerPointExportError.slideTooFull {
-			plan.issues.append("\(sample.rawValue), content exceeds the available width.")
+			plan.issues.append(String(localized: "\(NSLocalizedString(sample.rawValue, comment: "")), content exceeds the available width."))
 		} catch {
-			plan.issues.append("\(sample.rawValue), \(error.localizedDescription)")
+			plan.issues.append(String(localized: "\(NSLocalizedString(sample.rawValue, comment: "")), \(error.localizedDescription)"))
 		}
 		return plan
 	}

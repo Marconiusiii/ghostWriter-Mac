@@ -11,10 +11,10 @@ struct FootnoteInsertionView: View {
 				TextField("Footnote", text: $note, prompt: Text(""), axis: .vertical)
 					.labelsHidden().lineLimit(3...8).ghostField()
 			}
-			SheetButtons(action: "Insert", enabled: !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+			SheetButtons(action: String(localized: "Insert"), enabled: !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
 				insert(.footnote(note))
 			}
 		}
-		.ghostSheet("Insert Footnote")
+		.ghostSheet(String(localized: "Insert Footnote"))
 	}
 }

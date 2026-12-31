@@ -14,7 +14,7 @@ struct PresentationStylePreviewWindow: View {
 		}
 		let view = Self(entry: entry, store: store).ghostTheme(settings)
 		let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-		window.title = "\(entry.name) — Style Preview"
+		window.title = String(localized: "\(entry.name) — Style Preview")
 		window.tabbingMode = .disallowed
 		window.isReleasedWhenClosed = false
 		window.setContentSize(NSSize(width: GhostSize.libraryWidth, height: GhostSize.defaultHeight))

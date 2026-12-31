@@ -12,8 +12,8 @@ struct MarkdownTextView: NSViewRepresentable {
 
 	func makeNSView(context: Context) -> NSScrollView {
 		guard let text = scroll.documentView as? NSTextView else { return scroll }
-		scroll.setAccessibilityLabel("Document Content")
-		text.setAccessibilityLabel("Markdown Editor")
+		scroll.setAccessibilityLabel(String(localized: "Document Content"))
+		text.setAccessibilityLabel(String(localized: "Markdown Editor"))
 		text.isRichText = false
 		text.usesFontPanel = false
 		text.importsGraphics = false

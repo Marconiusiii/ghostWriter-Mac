@@ -46,7 +46,7 @@ struct WordExportOptions: View {
 
 		Button("Show Stylesheets in Finder") {
 			if let root, !NSWorkspace.shared.open(WordStylesheetLoader.directory(in: root)) {
-				failure = "Could not open Word Stylesheets. Check your Library folder in Finder."
+				failure = String(localized: "Could not open Word Stylesheets. Check your Library folder in Finder.")
 			}
 		}
 		.ghostControl()

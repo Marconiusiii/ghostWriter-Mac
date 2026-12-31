@@ -71,7 +71,7 @@ struct CompilationRows: View {
 		if editing, let index = selection.items.firstIndex(where: { $0.id == url }) {
 			ForEach(DocumentStep.allCases, id: \.self) { step in
 				if selection.placement(at: index, for: step) != nil {
-					Button(step.rawValue) {
+					Button(NSLocalizedString(step.rawValue, comment: "")) {
 						if let target = selection.move(url, step: step) { announce(target) }
 					}
 				}

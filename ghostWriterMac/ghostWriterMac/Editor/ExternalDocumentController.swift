@@ -12,8 +12,8 @@ import UniformTypeIdentifiers
 
 	static func chooseImports() -> [URL] {
 		let panel = NSOpenPanel()
-		panel.title = "Import"
-		panel.prompt = "Choose"
+		panel.title = String(localized: "Import")
+		panel.prompt = String(localized: "Choose")
 		panel.allowedContentTypes = DocumentImportFormat.contentTypes
 		panel.allowsMultipleSelection = true
 		panel.canChooseDirectories = false
@@ -23,7 +23,7 @@ import UniformTypeIdentifiers
 	static func report(_ failures: [String]) {
 		guard !failures.isEmpty else { return }
 		let alert = NSAlert()
-		alert.messageText = failures.count == 1 ? "Could not open document" : "Could not open documents"
+		alert.messageText = failures.count == 1 ? String(localized: "Could not open document") : String(localized: "Could not open documents")
 		alert.informativeText = failures.joined(separator: "\n")
 		alert.runModal()
 	}
@@ -36,11 +36,11 @@ import UniformTypeIdentifiers
 		window.tabGroup?.selectedWindow = window
 		window.makeKeyAndOrderFront(nil)
 		let alert = NSAlert()
-		alert.messageText = "Save changes to \"\(session.url?.lastPathComponent ?? session.title)\"?"
-		alert.informativeText = "If you don't save, your changes will be lost."
-		alert.addButton(withTitle: "Save")
-		alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
-		let discard = alert.addButton(withTitle: "Don't Save")
+		alert.messageText = String(localized: "Save changes to \"\(session.url?.lastPathComponent ?? session.title)\"?")
+		alert.informativeText = String(localized: "If you don't save, your changes will be lost.")
+		alert.addButton(withTitle: String(localized: "Save"))
+		alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+		let discard = alert.addButton(withTitle: String(localized: "Don't Save"))
 		discard.hasDestructiveAction = true
 		discard.keyEquivalent = "d"
 		discard.keyEquivalentModifierMask = .command

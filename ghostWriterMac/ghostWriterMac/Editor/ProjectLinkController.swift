@@ -5,20 +5,21 @@ import AppKit
 						window: NSWindow, image: Bool) async -> RenderSession.AccessChoice {
 		guard window.attachedSheet == nil, window.isKeyWindow else { return .cancel }
 		let alert = NSAlert()
-		alert.messageText = "File Access"
+		alert.messageText = String(localized: "File Access")
 		let target = ProjectResourceResolver.Reference(reference)
 		let absolute = target?.fileURL == true
+		let filename = target?.filename ?? String(localized: "the referenced file")
 		alert.informativeText = absolute
-			? "Choose the folder containing \(target?.filename ?? "the referenced file")."
-			: "Choose the folder containing this document and its referenced files."
+			? String(localized: "Choose the folder containing \(filename).")
+			: String(localized: "Choose the folder containing this document and its referenced files.")
 		let file = absolute ? URL(fileURLWithPath: target?.path ?? "", isDirectory: false) : document
 		let suggested = ProjectFolderStore.suggestedParent(for: file)
 		if let suggested {
-			alert.addButton(withTitle: "Allow Access to \(suggested.lastPathComponent)...")
+			alert.addButton(withTitle: String(localized: "Allow Access to \(suggested.lastPathComponent)..."))
 		}
-		alert.addButton(withTitle: suggested == nil ? "Choose Folder..." : "Choose Another Folder...")
-		if image { alert.addButton(withTitle: "Continue Without Local Files") }
-		alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+		alert.addButton(withTitle: suggested == nil ? String(localized: "Choose Folder...") : String(localized: "Choose Another Folder..."))
+		if image { alert.addButton(withTitle: String(localized: "Continue Without Local Files")) }
+		alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
 		let response = await alert.beginSheetModal(for: window)
 		let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
 		let choose = suggested == nil ? 0 : 1
@@ -60,8 +61,8 @@ import AppKit
 					continue
 				}
 				let alert = NSAlert()
-				alert.messageText = "Could not open \(ref.filename)."
-				alert.informativeText = "Check the link and the file's location."
+				alert.messageText = String(localized: "Could not open \(ref.filename).")
+				alert.informativeText = String(localized: "Check the link and the file's location.")
 				_ = await alert.beginSheetModal(for: window)
 				return
 			}
@@ -72,13 +73,13 @@ import AppKit
 	static func authorizeSave(_ session: EditorSession) -> Bool {
 		guard let file = session.externalDocument, file.fromProject, session.buffer.dirty else { return true }
 		let panel = NSOpenPanel()
-		panel.title = "Choose \(file.url.lastPathComponent) to Save Changes"
-		panel.prompt = "Allow Saving"
+		panel.title = String(localized: "Choose \(file.url.lastPathComponent) to Save Changes")
+		panel.prompt = String(localized: "Allow Saving")
 		panel.directoryURL = file.url.deletingLastPathComponent()
 		panel.allowedContentTypes = [ExternalMarkdownDocument.type]
 		guard panel.runModal() == .OK, let selected = panel.url else { return false }
 		guard let document = try? ExternalMarkdownDocument(selected), document.url == file.url else {
-			session.failure = "Choose \(file.url.lastPathComponent) in its original folder to save your edits."
+			session.failure = String(localized: "Choose \(file.url.lastPathComponent) in its original folder to save your edits.")
 			return false
 		}
 		session.externalDocument = document

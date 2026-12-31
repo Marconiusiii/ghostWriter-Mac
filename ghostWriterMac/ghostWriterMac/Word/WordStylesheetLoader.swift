@@ -32,7 +32,7 @@ nonisolated enum WordStylesheetLoader {
 		let files = FileManager.default
 		if files.fileExists(atPath: folder.path) {
 			guard managed(folder) else {
-				throw WordThemeError.invalid("Word Stylesheets is already in use. Rename that item in the Library or choose Standard Word output.")
+				throw WordThemeError.invalid(String(localized: "Word Stylesheets is already in use. Rename that item in the Library or choose Standard Word output."))
 			}
 		} else {
 			try files.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -100,7 +100,7 @@ nonisolated enum WordStylesheetLoader {
 				let number = attributes[.systemFileNumber] as? NSNumber,
 				let modified = attributes[.modificationDate] as? Date,
 				let size = attributes[.size] as? NSNumber else {
-				throw WordThemeError.invalid("Choose a regular Word stylesheet file.")
+				throw WordThemeError.invalid(String(localized: "Choose a regular Word stylesheet file."))
 			}
 			self.number = number.uint64Value
 			self.modified = modified
@@ -115,7 +115,7 @@ nonisolated enum WordStylesheetLoader {
 		guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":"),
 			name.rangeOfCharacter(from: .controlCharacters) == nil, name.utf8.count <= 250,
 			name.localizedCaseInsensitiveCompare("Standard Word output") != .orderedSame else {
-			throw WordThemeError.invalid("Enter a different stylesheet name without slashes, colons or a leading period.")
+			throw WordThemeError.invalid(String(localized: "Enter a different stylesheet name without slashes, colons or a leading period."))
 		}
 		return name + ".json"
 	}
@@ -128,7 +128,7 @@ nonisolated enum WordStylesheetLoader {
 			$0.caseInsensitiveCompare(filename) == .orderedSame ||
 			$0.caseInsensitiveCompare(".\(filename).icloud") == .orderedSame
 		}) else {
-			throw WordThemeError.invalid("A stylesheet named “\(filename.dropLast(5))” already exists. Choose a different name.")
+			throw WordThemeError.invalid(String(localized: "A stylesheet named “\(filename.dropLast(5))” already exists. Choose a different name."))
 		}
 		return folder.appendingPathComponent(filename)
 	}
@@ -136,7 +136,7 @@ nonisolated enum WordStylesheetLoader {
 	private static func check(_ entry: Choice, at url: URL) throws {
 		try DocumentAvailability.requireLocal(url)
 		guard let version = entry.version, try Version(url) == version else {
-			throw WordThemeError.invalid("The stylesheet changed. Select it again and retry.")
+			throw WordThemeError.invalid(String(localized: "The stylesheet changed. Select it again and retry."))
 		}
 	}
 
@@ -144,7 +144,7 @@ nonisolated enum WordStylesheetLoader {
 		let folder = directory(in: root)
 		guard !entry.filename.hasPrefix("."), !entry.filename.contains("/"),
 			entry.filename.lowercased().hasSuffix(".json"), managed(folder) else {
-			throw WordThemeError.invalid("Choose a file in Word Stylesheets.")
+			throw WordThemeError.invalid(String(localized: "Choose a file in Word Stylesheets."))
 		}
 		let url = folder.appendingPathComponent(entry.filename)
 		try check(entry, at: url)
@@ -156,7 +156,7 @@ nonisolated enum WordStylesheetLoader {
 		let access = source.startAccessingSecurityScopedResource()
 		defer { if access { source.stopAccessingSecurityScopedResource() } }
 		guard source.pathExtension.lowercased() == "json" else {
-			throw WordThemeError.invalid("Choose a Word stylesheet with a .json extension.")
+			throw WordThemeError.invalid(String(localized: "Choose a Word stylesheet with a .json extension."))
 		}
 		var error: NSError?
 		var result: Result<Data, Error>?

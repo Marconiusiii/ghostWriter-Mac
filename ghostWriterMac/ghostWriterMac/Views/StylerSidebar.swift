@@ -11,7 +11,7 @@ struct StylerSidebar: View {
 
 	var body: some View {
 		List(Category.allCases, selection: $selection) { category in
-			Text(category.rawValue).ghostRow()
+			Text(NSLocalizedString(category.rawValue, comment: "")).ghostRow()
 		}
 		.listStyle(.sidebar)
 		.ghostList("Categories")

@@ -72,7 +72,7 @@ extension DocumentStore {
 		manager.registerUndo(withTarget: self) { store in
 			store.replay(change)
 		}
-		manager.setActionName(change.action.rawValue)
+		manager.setActionName(NSLocalizedString(change.action.rawValue, comment: ""))
 		if group { manager.endUndoGrouping() }
 	}
 
@@ -124,7 +124,7 @@ extension DocumentStore {
 	private func replay(_ change: LibraryUndo) {
 		guard let manager = libraryUndoManager else { return }
 		let undoing = manager.isUndoing
-		let verb = undoing ? "undo" : "redo"
+		let verb = undoing ? String(localized: "undo") : String(localized: "redo")
 		var inverse = LibraryUndo(action: change.action, order: change.order.map { .init($0.folder, in: self) },
 			reordered: change.reordered)
 		do {
@@ -143,11 +143,11 @@ extension DocumentStore {
 			}
 			if !inverse.steps.isEmpty { try? reload() }
 			if !reversed {
-				failure = "Could not \(verb) all items. Check the Library and Deleted for the affected files."
+				failure = String(localized: "Could not \(verb) all items. Check the Library and Deleted for the affected files.")
 			} else if case LibraryError.exists = error {
-				failure = "Could not \(verb) \(change.action.rawValue). Move or rename the item blocking the original location."
+				failure = String(localized: "Could not \(verb) \(NSLocalizedString(change.action.rawValue, comment: "")). Move or rename the item blocking the original location.")
 			} else {
-				failure = "Could not \(verb) \(change.action.rawValue). Check that the items and folders are available."
+				failure = String(localized: "Could not \(verb) \(NSLocalizedString(change.action.rawValue, comment: "")). Check that the items and folders are available.")
 			}
 			return
 		}
@@ -163,6 +163,6 @@ extension DocumentStore {
 		} else if location == .deleted {
 			trashSelection = results.first
 		}
-		reportLibraryResult("\(change.action.rawValue) \(undoing ? "undone" : "redone").")
+		reportLibraryResult(undoing ? String(localized: "\(NSLocalizedString(change.action.rawValue, comment: "")) undone.") : String(localized: "\(NSLocalizedString(change.action.rawValue, comment: "")) redone."))
 	}
 }

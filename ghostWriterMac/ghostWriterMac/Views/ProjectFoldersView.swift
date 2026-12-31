@@ -10,8 +10,8 @@ struct ProjectFoldersView: View {
 			Text("File Access").ghostHeading()
 			List(store.folders, selection: $selection) { folder in
 				let path = (folder.path as NSString).abbreviatingWithTildeInPath
-				let access = folder.allowsWriting ? "Read and Write" : "Read Only"
-				let status = store.unavailable.contains(folder.id) ? "Unavailable" : access
+				let access = folder.allowsWriting ? String(localized: "Read and Write") : String(localized: "Read Only")
+				let status = store.unavailable.contains(folder.id) ? String(localized: "Unavailable") : access
 				Text(verbatim: "\(path), \(status)")
 					.lineLimit(2)
 					.truncationMode(.middle)
@@ -34,7 +34,7 @@ struct ProjectFoldersView: View {
 					.ghostPrimary()
 			}
 		}
-		.ghostSheet("File Access")
+		.ghostSheet(String(localized: "File Access"))
 		.task { await store.refresh() }
 	}
 }
@@ -43,8 +43,8 @@ extension ProjectFolderStore {
 	// The save panel grants the HTML file alone. Keep this extra grant only for this export.
 	func chooseExportDestination(for target: URL, in window: NSWindow) async throws -> URL? {
 		let directory = target.deletingLastPathComponent()
-		let panel = folderPanel(title: "Choose \(directory.lastPathComponent) to Save Accompanying Files",
-								prompt: "Allow Access", directory: directory)
+		let panel = folderPanel(title: String(localized: "Choose \(directory.lastPathComponent) to Save Accompanying Files"),
+								prompt: String(localized: "Allow Access"), directory: directory)
 		guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return nil }
 		guard folder.resolvingSymlinksInPath().standardizedFileURL.path == directory.resolvingSymlinksInPath().standardizedFileURL.path else {
 			folder.stopAccessingSecurityScopedResource()
@@ -59,7 +59,7 @@ extension ProjectFolderStore {
 	}
 
 	func pickFolder(containing document: URL?, in window: NSWindow, startingAt folderURL: URL? = nil) async -> Bool {
-		let panel = folderPanel(title: "File Access", prompt: "Allow Read and Write Access",
+		let panel = folderPanel(title: String(localized: "File Access"), prompt: String(localized: "Allow Read and Write Access"),
 								directory: folderURL ?? document?.deletingLastPathComponent())
 		guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return false }
 		defer { folder.stopAccessingSecurityScopedResource() }
@@ -78,7 +78,7 @@ extension ProjectFolderStore {
 extension WebsiteRootStore {
 	func chooseRoot(for document: URL) {
 		guard let window = NSApp.keyWindow, window.attachedSheet == nil else { return }
-		let panel = folderPanel(title: "Set Website Root", prompt: "Set Website Root",
+		let panel = folderPanel(title: String(localized: "Set Website Root"), prompt: String(localized: "Set Website Root"),
 								directory: root(for: document) ?? document.deletingLastPathComponent())
 		panel.beginSheetModal(for: window) { response in
 			guard response == .OK, let folder = panel.url else { return }
@@ -87,8 +87,8 @@ extension WebsiteRootStore {
 				try self.set(folder, for: document)
 			} catch {
 				let alert = NSAlert()
-				alert.messageText = "Could not set the website root."
-				alert.informativeText = "Choose the folder containing this document or one of its parent folders."
+				alert.messageText = String(localized: "Could not set the website root.")
+				alert.informativeText = String(localized: "Choose the folder containing this document or one of its parent folders.")
 				alert.beginSheetModal(for: window)
 			}
 		}

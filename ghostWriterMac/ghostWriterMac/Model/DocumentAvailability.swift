@@ -6,11 +6,11 @@ nonisolated enum DocumentAvailability: LocalizedError {
 	var errorDescription: String? {
 		switch self {
 		case .unavailable: "Could not open the ghostWriter iCloud folder. Check iCloud Drive access for ghostWriter."
-		case .downloading(let name): "\(name) is downloading from iCloud. Open it again when the download finishes."
-		case .conflict(let name): "\(name) has conflicting iCloud versions. Resolve the conflict before editing."
-		case .signedOut: "Sign in to iCloud and enable iCloud Drive in System Settings."
-		case .saveFailed: "Resolve the save error in the open document and switch again."
-		case .busy: "Finish the open document dialogs before switching libraries."
+		case .downloading(let name): String(localized: "\(name) is downloading from iCloud. Open it again when the download finishes.")
+		case .conflict(let name): String(localized: "\(name) has conflicting iCloud versions. Resolve the conflict before editing.")
+		case .signedOut: String(localized: "Sign in to iCloud and enable iCloud Drive in System Settings.")
+		case .saveFailed: String(localized: "Resolve the save error in the open document and switch again.")
+		case .busy: String(localized: "Finish the open document dialogs before switching libraries.")
 		}
 	}
 

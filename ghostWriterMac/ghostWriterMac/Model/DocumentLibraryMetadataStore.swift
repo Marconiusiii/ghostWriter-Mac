@@ -10,8 +10,8 @@ struct DocumentDetails: Codable, Equatable {
 	var lastOpened: Date?
 	var style: DocumentStyle?
 
-	var pinAction: String { pinned ? "Unpin" : "Pin" }
-	var compilationAction: String { included ? "Exclude from Compilations" : "Include in Compilations" }
+	var pinAction: String { pinned ? String(localized: "Unpin") : String(localized: "Pin") }
+	var compilationAction: String { included ? String(localized: "Exclude from Compilations") : String(localized: "Include in Compilations") }
 }
 
 @Observable final class DocumentLibraryMetadataStore {

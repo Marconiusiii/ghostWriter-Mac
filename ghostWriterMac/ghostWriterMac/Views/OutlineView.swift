@@ -40,7 +40,7 @@ struct OutlineView: View {
 				}
 			}
 		}
-		.ghostSheet("Document Outline")
+		.ghostSheet(String(localized: "Document Outline"))
 	}
 }
 
@@ -50,7 +50,7 @@ private struct OutlineRow: View {
 
 	var body: some View {
 		HStack(spacing: GhostSpace.row) {
-			Text(entry.title.isEmpty ? "Empty heading" : entry.title)
+			Text(entry.title.isEmpty ? String(localized: "Empty heading") : entry.title)
 				.font(GhostType.documentTitle)
 			Spacer(minLength: 0)
 			Text("Level \(entry.level)").font(GhostType.detail)

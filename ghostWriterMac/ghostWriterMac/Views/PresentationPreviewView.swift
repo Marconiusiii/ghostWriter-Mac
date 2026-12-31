@@ -18,7 +18,7 @@ struct PresentationPreviewView: View {
 					.resizable()
 					.scaledToFit()
 					.overlay(Rectangle().strokeBorder(GhostPalette.border, lineWidth: GhostSize.fieldBorder))
-					.accessibilityLabel(Text("\(sample.rawValue) Preview"))
+					.accessibilityLabel(Text("\(NSLocalizedString(sample.rawValue, comment: "")) Preview"))
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 			}
 		}

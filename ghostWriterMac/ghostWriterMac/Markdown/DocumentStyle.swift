@@ -102,7 +102,7 @@ extension DocumentStyle {
 
 extension DocumentStyle {
 	@concurrent func sampleDocument() async throws -> String {
-		let sample = """
+		let sample = String(localized: """
 		# The Midnight Library
 
 		At **midnight**, a light appears in the *west wing*. See the [reading list](#books).
@@ -120,10 +120,10 @@ extension DocumentStyle {
 		| --- | --- |
 		| The Silent Bell | 13 |
 		| A Haunted Atlas | 27 |
-		"""
+		""")
 		var style = self
 		let resolved = try style.resolve()
-		return HTMLTemplate.document(title: "The Midnight Library", language: "en",
+		return HTMLTemplate.document(title: String(localized: "The Midnight Library"), language: Bundle.main.preferredLocalizations.first ?? "en",
 			body: MarkdownRenderer.html(from: sample), baseFontPointSize: 16, baseStyle: resolved)
 	}
 }

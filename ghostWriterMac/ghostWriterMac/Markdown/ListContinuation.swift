@@ -154,7 +154,7 @@ enum ListContinuation {
 		guard let marker = ListMarker(line: source.substring(with: range)),
 				caret - start >= marker.currentPrefix.utf16.count else { return nil }
 		if marker.content.trimmingCharacters(in: .whitespaces).isEmpty {
-			return (range, "", "List ended")
+			return (range, "", String(localized: "List ended"))
 		}
 		let lineBreak = end > contentsEnd
 			? source.substring(with: NSRange(location: contentsEnd, length: end - contentsEnd))
@@ -162,10 +162,10 @@ enum ListContinuation {
 		let depth = Indentation.level(of: marker.indent, unit: unit)
 		let base: String
 		switch marker.style {
-		case .unordered: base = marker.taskBox == nil ? "Bullet added" : "Task added"
-		case .ordered(let number): base = "Item \(number + 1) added"
+		case .unordered: base = marker.taskBox == nil ? String(localized: "Bullet added") : String(localized: "Task added")
+		case .ordered(let number): base = String(localized: "Item \(number + 1) added")
 		}
-		let message = depth > 0 ? "\(base), level \(depth + 1)" : base
+		let message = depth > 0 ? String(localized: "\(base), level \(depth + 1)") : base
 		return (selection, lineBreak + marker.nextItemPrefix, message)
 	}
 

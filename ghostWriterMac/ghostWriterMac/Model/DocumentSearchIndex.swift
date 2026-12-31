@@ -55,16 +55,16 @@ struct DocumentCount: Equatable {
 
 	var summary: String {
 		if folders > 0 {
-			if filtering { return "Showing \(shown) of \(total) " + (total == 1 ? "item" : "items") }
+			if filtering { return total == 1 ? String(localized: "Showing \(shown) of \(total) item") : String(localized: "Showing \(shown) of \(total) items") }
 			let documents = total - folders
-			let folderCount = folders == 1 ? "1 folder" : "\(folders) folders"
-			return folderCount + (documents == 1 ? ", 1 document" : ", \(documents) documents")
+			let folderCount = folders == 1 ? String(localized: "1 folder") : String(localized: "\(folders) folders")
+			return folderCount + (documents == 1 ? String(localized: ", 1 document") : String(localized: ", \(documents) documents"))
 		}
-		if filtering { return "Showing \(shown) of \(total) " + (total == 1 ? "document" : "documents") }
-		return total == 1 ? "1 document" : "\(total) documents"
+		if filtering { return total == 1 ? String(localized: "Showing \(shown) of \(total) document") : String(localized: "Showing \(shown) of \(total) documents") }
+		return total == 1 ? String(localized: "1 document") : String(localized: "\(total) documents")
 	}
 
 	var announcement: String {
-		shown == 1 ? "Showing 1 item." : "Showing \(shown) items."
+		shown == 1 ? String(localized: "Showing 1 item.") : String(localized: "Showing \(shown) items.")
 	}
 }

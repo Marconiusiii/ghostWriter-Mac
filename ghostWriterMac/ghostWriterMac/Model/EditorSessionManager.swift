@@ -67,11 +67,11 @@ enum EditorDocumentLocation: Equatable {
 
 	func untitled(text: String = "") throws -> EditorSession {
 		let names = Set(all.map(\.title))
-		var name = "Untitled"
+		var name = String(localized: "Untitled")
 		var number = 1
 		while names.contains(name) {
 			number += 1
-			name = "Untitled \(number)"
+			name = String(localized: "Untitled \(number)")
 		}
 		let session = try EditorSession(location: .untitled, externalLanguages: externalLanguages, text: text, draftTitle: name)
 		all.append(session)

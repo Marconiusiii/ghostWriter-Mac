@@ -59,7 +59,7 @@ struct DocumentRowPresentation {
 	init(document: Document, details: DocumentDetails, folder: String?, fields: Set<FileListField>) {
 		title = document.title
 		pinned = fields.contains(.pinned) && details.pinned
-		var spoken = pinned ? ["Pinned", title] : [title]
+		var spoken = pinned ? [String(localized: "Pinned"), title] : [title]
 		var visible: [String] = []
 
 		func append(_ text: String, spoken description: String? = nil) {
@@ -68,13 +68,13 @@ struct DocumentRowPresentation {
 		}
 
 		if fields.contains(.modified), let date = document.modified {
-			append("Modified \(DateFormatting.short(date))", spoken: "modified \(DateFormatting.spoken(date))")
+			append(String(localized: "Modified \(DateFormatting.short(date))"), spoken: String(localized: "modified \(DateFormatting.spoken(date))"))
 		}
 		if fields.contains(.creation), let date = document.created {
-			append("Created \(DateFormatting.short(date))", spoken: "created \(DateFormatting.spoken(date))")
+			append(String(localized: "Created \(DateFormatting.short(date))"), spoken: String(localized: "created \(DateFormatting.spoken(date))"))
 		}
 		if fields.contains(.compilation) {
-			append(details.included ? "Included in Compilations" : "Excluded from Compilations")
+			append(details.included ? String(localized: "Included in Compilations") : String(localized: "Excluded from Compilations"))
 		}
 		if fields.contains(.size), let bytes = document.byteCount {
 			append(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
@@ -83,7 +83,7 @@ struct DocumentRowPresentation {
 			append(DocumentLanguage.localizedName(for: details.language))
 		}
 		if fields.contains(.opened), let date = details.lastOpened {
-			append("Last opened \(DateFormatting.short(date))", spoken: "last opened \(DateFormatting.spoken(date))")
+			append(String(localized: "Last opened \(DateFormatting.short(date))"), spoken: String(localized: "last opened \(DateFormatting.spoken(date))"))
 		}
 		if fields.contains(.folder), let folder { append(folder) }
 		if fields.contains(.cloud), let status = document.sync.statusDescription { append(status) }

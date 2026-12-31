@@ -19,18 +19,18 @@ nonisolated struct PresentationStyleEvaluator {
 			case .notes: minimum = 12
 			default: minimum = 18
 			}
-			let name = role.rawValue
-			let size = "\(type.size) pt"
+			let name = NSLocalizedString(role.rawValue, comment: "")
+			let size = String(localized: "\(type.size) pt")
 			let message: String
 			if type.needsFallback(for: role) {
-				message = "\(name), \(type.family) is unavailable in this style. Using \(style.resolvedFonts()[role].family)."
+				message = String(localized: "\(name), \(type.family) is unavailable in this style. Using \(style.resolvedFonts()[role].family).")
 				issues.append(message)
 			} else if type.size < minimum {
-				message = "\(name), \(size). Below recommended size. Use at least \(minimum) pt."
+				message = String(localized: "\(name), \(size). Below recommended size. Use at least \(minimum) pt.")
 				issues.append(message)
 			} else {
-				let grade = type.size >= minimum * 3 / 2 ? "Excellent" : type.size >= minimum * 6 / 5 ? "Good" : "Fair"
-				message = "\(name), \(size). \(grade)."
+				let grade = type.size >= minimum * 3 / 2 ? String(localized: "Excellent") : type.size >= minimum * 6 / 5 ? String(localized: "Good") : String(localized: "Fair")
+				message = String(localized: "\(name), \(size). \(grade).")
 			}
 			if role == selected { summary = message }
 		}
@@ -38,9 +38,9 @@ nonisolated struct PresentationStyleEvaluator {
 	}
 
 	static func rating(_ ratio: Double, minimum: Double) -> String {
-		if ratio < minimum { return "Below standards" }
-		if ratio >= 7 { return "Excellent" }
-		return ratio >= (minimum == 3 ? 4.5 : 5.5) ? "Good" : "Fair"
+		if ratio < minimum { return String(localized: "Below standards") }
+		if ratio >= 7 { return String(localized: "Excellent") }
+		return ratio >= (minimum == 3 ? 4.5 : 5.5) ? String(localized: "Good") : String(localized: "Fair")
 	}
 
 	func contrast(_ selected: PresentationColor) -> Status {
@@ -68,11 +68,11 @@ nonisolated struct PresentationStyleEvaluator {
 			// A value just below the minimum must never round up to a passing value.
 			let value = (floor(ratio * 100) / 100).formatted(.number.precision(.fractionLength(0...2)))
 			let grade = Self.rating(ratio, minimum: pair.minimum)
-			let element = pair.foreground == .body && pair.minimum > body ? "Table text (Body Text color)" : pair.foreground.rawValue
-			var text = "\(element) on \(pair.background.rawValue), \(value) to 1. \(grade)."
+			let element = pair.foreground == .body && pair.minimum > body ? String(localized: "Table text (Body Text color)") : NSLocalizedString(pair.foreground.rawValue, comment: "")
+			var text = String(localized: "\(element) on \(NSLocalizedString(pair.background.rawValue, comment: "")), \(value) to 1. \(grade).")
 			let failed = ratio < pair.minimum
 			if failed {
-				text += " Minimum \(pair.minimum.formatted()) to 1."
+				text += String(localized: " Minimum \(pair.minimum.formatted()) to 1.")
 				issues.append(text)
 			}
 			if pair.foreground == selected || pair.background == selected {
@@ -81,13 +81,13 @@ nonisolated struct PresentationStyleEvaluator {
 		}
 		let failures = relevant.filter(\.failed)
 		let worst = (failures.isEmpty ? relevant : failures).min { $0.ratio < $1.ratio }
-		let prefix = failures.count > 1 ? "\(failures.count) contrast issues. " : ""
+		let prefix = failures.count > 1 ? String(localized: "\(failures.count) contrast issues. ") : ""
 		return Status(message: prefix + (worst?.text ?? ""), issues: issues)
 	}
 
 	func layout() -> Status {
 		let style = style.resolvedFonts()
 		let issues = PresentationSample.allCases.flatMap { PowerPointWriter.sample($0, style: style).issues }
-		return Status(message: issues.first ?? "All sample slides fit within their margins.", issues: issues)
+		return Status(message: issues.first ?? String(localized: "All sample slides fit within their margins."), issues: issues)
 	}
 }

@@ -64,8 +64,8 @@ struct DocumentWindowTitles {
 
 	init(_ name: String, location: [String] = []) {
 		let prefix = location.isEmpty ? name : ([name] + location).joined(separator: ", ") + ","
-		editor = prefix + " Editor"
-		render = prefix + " Render View"
+		editor = String(localized: "\(prefix) Editor")
+		render = String(localized: "\(prefix) Render View")
 	}
 }
 

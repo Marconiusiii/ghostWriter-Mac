@@ -478,7 +478,7 @@ enum LibrarySheet: Identifiable {
 		do { try action() }
 		catch {
 			let message = error is LibraryError ? error.localizedDescription :
-				"The Library operation failed. \(error.localizedDescription) Check the file and its permissions."
+				String(localized: "The Library operation failed. \(error.localizedDescription) Check the file and its permissions.")
 			if let owner { owner.failure = message } else { failure = message }
 		}
 	}
@@ -516,7 +516,7 @@ enum LibrarySheet: Identifiable {
 			observeLibrarySaves(session)
 			return session
 		} catch {
-			let message = error is DocumentAvailability ? error.localizedDescription : "Could not open \(url.libraryTitle). \(error.localizedDescription) Check the file's permissions and UTF-8 encoding."
+			let message = error is DocumentAvailability ? error.localizedDescription : String(localized: "Could not open \(url.libraryTitle). \(error.localizedDescription) Check the file's permissions and UTF-8 encoding.")
 			if let owner { owner.failure = message } else { failure = message }
 			return nil
 		}
@@ -577,7 +577,7 @@ enum LibrarySheet: Identifiable {
 			let copy = try destination.destination(session.title + " copy", in: destination.root,
 													folder: false, unique: true, preserving: source)
 			let incomplete = try session.recoverCopy(to: copy)
-			let warning = "Some images could not be copied to \(copy.lastPathComponent). Check the image links in the copy."
+			let warning = String(localized: "Some images could not be copied to \(copy.lastPathComponent). Check the image links in the copy.")
 			if session.cloudDisconnected {
 				metadata.setLanguage(session.details.language, for: copy)
 				metadata.setStyle(session.details.style, for: copy)
@@ -749,7 +749,7 @@ enum LibrarySheet: Identifiable {
 				reveal(folder)
 				if let first = report.imported.first { select(first) }
 			} catch {
-				failure = "The Library could not refresh after import. Reopen the Library to see the imported files."
+				failure = String(localized: "The Library could not refresh after import. Reopen the Library to see the imported files.")
 			}
 		}
 		return report
@@ -788,7 +788,7 @@ enum LibrarySheet: Identifiable {
 		session.render.sourceChanged(session)
 		updateTitle?(session)
 		do { try reload() }
-		catch { failure = "Saved \(target.lastPathComponent), but the Library could not refresh. Reopen the Library." }
+		catch { failure = String(localized: "Saved \(target.lastPathComponent), but the Library could not refresh. Reopen the Library.") }
 	}
 
 	func repairImages(_ plan: DocumentAssets.Plan, in file: URL) throws {
@@ -811,7 +811,7 @@ enum LibrarySheet: Identifiable {
 			owner.render.sourceChanged(owner)
 		}
 		do { try reload() }
-		catch { failure = "Images saved. Reopen the Library to refresh the document list." }
+		catch { failure = String(localized: "Images saved. Reopen the Library to refresh the document list.") }
 	}
 
 	func create(_ name: String, parent: URL, folder: Bool, from owner: EditorSession? = nil) {
@@ -854,7 +854,7 @@ enum LibrarySheet: Identifiable {
 			if let owner { open(target, from: owner) } else {
 				reveal(target)
 				registerLibraryUndo(LibraryUndo(action: .duplicate, steps: [.init(target)]))
-				reportLibraryResult("Duplicated \(url.lastPathComponent).")
+				reportLibraryResult(String(localized: "Duplicated \(url.lastPathComponent)."))
 			}
 		}
 	}
@@ -916,7 +916,7 @@ enum LibrarySheet: Identifiable {
 			if recordChange && owner == nil {
 				let rename = url.deletingLastPathComponent() == parent
 				registerLibraryUndo(LibraryUndo(action: rename ? .rename : .move, steps: [.init(target, to: url)]))
-				if rename { reportLibraryResult("Renamed to \(target.lastPathComponent).", afterSheet: fromSheet) }
+				if rename { reportLibraryResult(String(localized: "Renamed to \(target.lastPathComponent)."), afterSheet: fromSheet) }
 			}
 			moved = target
 		}
@@ -962,7 +962,7 @@ enum LibrarySheet: Identifiable {
 			try reload()
 			reveal(target)
 			registerLibraryUndo(LibraryUndo(action: .restore, steps: [.init(target, to: url, original: original)]))
-			reportLibraryResult("Restored \(target.lastPathComponent).")
+			reportLibraryResult(String(localized: "Restored \(target.lastPathComponent)."))
 		}
 	}
 
@@ -999,7 +999,7 @@ extension DocumentStore {
 		working = true
 		defer { working = false }
 		guard !sessions.contains(where: { $0.cloudDisconnected }) else {
-			storageStatus = "Close the disconnected iCloud documents before reconnecting. Use Save a Copy for unsaved edits."
+			storageStatus = String(localized: "Close the disconnected iCloud documents before reconnecting. Use Save a Copy for unsaved edits.")
 			return
 		}
 		do {
@@ -1007,7 +1007,7 @@ extension DocumentStore {
 			try await connectCloud(DocumentStorage(root: url, cloud: true), startup: startup)
 			if cloudStorage != nil { startMonitor() }
 		} catch {
-			storageStatus = "Could not open iCloud Drive. \(error.localizedDescription)"
+			storageStatus = String(localized: "Could not open iCloud Drive. \(error.localizedDescription)")
 		}
 	}
 
@@ -1090,7 +1090,7 @@ extension DocumentStore {
 
 	private func cloudUnavailable() {
 		detachCloud()
-		failure = "iCloud Drive is unavailable. Check your Apple Account and enable iCloud Drive in Library Settings."
+		failure = String(localized: "iCloud Drive is unavailable. Check your Apple Account and enable iCloud Drive in Library Settings.")
 	}
 
 	func detachCloud() {
@@ -1121,7 +1121,7 @@ extension DocumentStore {
 		if copy && disconnected { throw DocumentAvailability.signedOut }
 		if copy && !remoteOnly.isEmpty {
 			for file in remoteOnly { try FileManager.default.startDownloadingUbiquitousItem(at: file) }
-			throw DocumentAvailability.downloading("The Library")
+			throw DocumentAvailability.downloading(String(localized: "The Library"))
 		}
 		guard !presentationStyles.writing, !presentationStyles.loading else { throw DocumentAvailability.busy }
 		if let review = presentationStyles.beforeSwitch, !(await review()) { throw CancellationError() }
@@ -1169,8 +1169,8 @@ extension DocumentStore {
 		if let transfer {
 			metadata.copyDetails(from: oldMetadata, paths: transfer.paths, into: transfer.folder)
 			positions.copyPositions(from: oldPositions, paths: transfer.paths, into: transfer.folder)
-			storageStatus = transfer.paths.isEmpty ? "Copied PowerPoint styles." :
-				"Copied \(transfer.paths.count) documents to \(transfer.folder.lastPathComponent)."
+			storageStatus = transfer.paths.isEmpty ? String(localized: "Copied PowerPoint styles.") :
+				String(localized: "Copied \(transfer.paths.count) documents to \(transfer.folder.lastPathComponent).")
 		}
 		if let last = metadata.lastDocument, let url = documents.first(where: { $0.path == last.path }) {
 			select(url)

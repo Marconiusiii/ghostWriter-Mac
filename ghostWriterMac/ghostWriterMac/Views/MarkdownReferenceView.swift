@@ -6,7 +6,7 @@ struct MarkdownReferenceView: View {
 	var body: some View {
 		HSplitView {
 			List(MarkdownReference.allCases, selection: $selection) { topic in
-				Text(topic.rawValue).ghostRow()
+				Text(NSLocalizedString(topic.rawValue, comment: "")).ghostRow()
 			}
 			.listStyle(.sidebar)
 			.ghostList("Topics")
@@ -15,7 +15,7 @@ struct MarkdownReferenceView: View {
 
 			let topic = selection ?? .paragraphs
 			VStack(alignment: .leading, spacing: GhostSpace.section) {
-				Text(topic.rawValue).ghostHeading()
+				Text(NSLocalizedString(topic.rawValue, comment: "")).ghostHeading()
 				let pages = topic.pages
 				if pages.count == 1, let page = pages.first {
 					content(page)

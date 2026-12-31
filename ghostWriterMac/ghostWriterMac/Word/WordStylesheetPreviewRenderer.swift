@@ -21,7 +21,7 @@ nonisolated enum WordStylesheetPreviewRenderer {
 		}
 	}
 
-	private static let sample = """
+	private static let sample = String(localized: """
 	# After Midnight
 	## A field guide to ghosts
 	The old house is **quiet** until the clock strikes *twelve*.
@@ -40,7 +40,7 @@ nonisolated enum WordStylesheetPreviewRenderer {
 	~~~swift
 	let hour = 12
 	~~~
-	"""
+	""")
 
 	@concurrent static func document(for selection: Selection) async throws -> Data {
 		try Task.checkCancellation()
@@ -50,7 +50,7 @@ nonisolated enum WordStylesheetPreviewRenderer {
 			guard try WordStylesheetLoader.Version(file) == version else { throw LibraryError.changed }
 		}
 		try Task.checkCancellation()
-		return try MarkdownToWordConverter.convert(title: "After Midnight", markdown: sample, theme: theme)
+		return try MarkdownToWordConverter.convert(title: String(localized: "After Midnight"), markdown: sample, theme: theme)
 	}
 
 	@concurrent static func render(_ selection: Selection) async throws -> CGImage {

@@ -28,7 +28,7 @@ nonisolated enum PowerPointImportError: LocalizedError, Equatable {
 		case .encrypted:
 			return String(localized: "Save a copy without password protection in PowerPoint and import that copy.")
 		case .limitExceeded(let limit):
-			return limit.description + " Split the presentation into smaller files and import them separately."
+			return limit.description + String(localized: " Split the presentation into smaller files and import them separately.")
 		case .invalidXML:
 			return String(localized: "The presentation contains unreadable content. Save a new .pptx copy and import it again.")
 		case .noSlides:

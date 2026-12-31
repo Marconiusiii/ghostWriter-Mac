@@ -39,7 +39,7 @@ import Observation
 			let session = try store.editorSessions.untitled()
 			show(session, mode: parent == nil ? nil : .tabs, parent: parent)
 		} catch {
-			ExternalDocumentController.report(["Could not create a document. Close unused windows and try again."])
+			ExternalDocumentController.report([String(localized: "Could not create a document. Close unused windows and try again.")])
 		}
 	}
 
@@ -49,7 +49,7 @@ import Observation
 			return
 		}
 		guard !store.working, !store.disconnected else {
-			session.failure = "The Library is unavailable. Check the Library in Settings or choose Ask Where to Save in General."
+			session.failure = String(localized: "The Library is unavailable. Check the Library in Settings or choose Ask Where to Save in General.")
 			completion?(false)
 			return
 		}
@@ -87,7 +87,7 @@ import Observation
 		do {
 			let document = try ExternalMarkdownDocument(target, creating: true)
 			guard !store.containsLibraryFile(document.url) else {
-				session.failure = "Use Save to Library to save in this folder."
+				session.failure = String(localized: "Use Save to Library to save in this folder.")
 				completion?(false)
 				return
 			}
@@ -97,7 +97,7 @@ import Observation
 			completion?(true)
 		} catch {
 			session.failure = error is LibraryError || error is DocumentAvailability ? error.localizedDescription :
-				"Could not save \(target.lastPathComponent). Check permissions or choose another location."
+				String(localized: "Could not save \(target.lastPathComponent). Check permissions or choose another location.")
 			completion?(false)
 		}
 	}
@@ -113,12 +113,12 @@ import Observation
 				let document = try ExternalMarkdownDocument(url, fromProject: fromProject)
 				if store.containsLibraryFile(document.url) {
 					guard !store.working, !store.disconnected, store.documents.contains(where: { $0.path == document.url.path }) else {
-						failures.append("Open \(url.lastPathComponent) from the Library.")
+						failures.append(String(localized: "Open \(url.lastPathComponent) from the Library."))
 						continue
 					}
 					let priorFailure = store.failure
 					if store.open(document.url) == nil {
-						failures.append(store.failure ?? "Open \(url.lastPathComponent) from the Library.")
+						failures.append(store.failure ?? String(localized: "Open \(url.lastPathComponent) from the Library."))
 						store.failure = priorFailure
 					}
 				} else {
@@ -130,15 +130,15 @@ import Observation
 				let reason: String
 				switch error {
 				case CocoaError.fileReadInapplicableStringEncoding:
-					reason = "Save the file as UTF-8 and open it again."
+					reason = String(localized: "Save the file as UTF-8 and open it again.")
 				case CocoaError.fileReadUnsupportedScheme, CocoaError.fileReadInvalidFileName:
-					reason = "Choose a .md or .markdown file."
+					reason = String(localized: "Choose a .md or .markdown file.")
 				case is DocumentAvailability:
 					reason = error.localizedDescription
 				default:
-					reason = "Check the file's location and permissions."
+					reason = String(localized: "Check the file's location and permissions.")
 				}
-				failures.append("\(url.lastPathComponent). \(reason)")
+				failures.append(String(localized: "\(url.lastPathComponent). \(reason)"))
 			}
 		}
 		ExternalDocumentController.report(failures)

@@ -9,20 +9,20 @@ nonisolated enum PresentationSample: String, CaseIterable, Sendable {
 
 	var heading: String {
 		switch self {
-		case .title: "A Night at the Observatory"
-		case .text: "Tonight’s sky"
-		case .image: "The Moon"
-		case .table: "Observation times"
-		case .code: "Plot a star"
+		case .title: String(localized: "A Night at the Observatory")
+		case .text: String(localized: "Tonight’s sky")
+		case .image: String(localized: "The Moon")
+		case .table: String(localized: "Observation times")
+		case .code: String(localized: "Plot a star")
 		}
 	}
 
 	var markdown: String {
 		switch self {
-		case .title: "An introduction to stargazing"
-		case .text: "### Objects to look for\n\n- The Moon\n- Saturn and its rings\n- The Milky Way\n\n[View the sky map](https://example.org)"
-		case .image: "Look along the edge of the shadow to see craters and mountain ranges."
-		case .table: "| Object | Direction | Time |\n| --- | --- | --- |\n| Venus | West | 8 pm |\n| Saturn | East | 10 pm |"
+		case .title: String(localized: "An introduction to stargazing")
+		case .text: String(localized: "### Objects to look for\n\n- The Moon\n- Saturn and its rings\n- The Milky Way\n\n[View the sky map](https://example.org)")
+		case .image: String(localized: "Look along the edge of the shadow to see craters and mountain ranges.")
+		case .table: String(localized: "| Object | Direction | Time |\n| --- | --- | --- |\n| Venus | West | 8 pm |\n| Saturn | East | 10 pm |")
 		case .code: "~~~\nlet star = Point(x: 24, y: 42)\nchart.plot(star)\n~~~"
 		}
 	}

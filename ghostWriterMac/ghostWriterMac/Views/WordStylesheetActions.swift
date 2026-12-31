@@ -60,10 +60,10 @@ struct WordStylesheetSheet: View {
 	init(request: Request, submit: @escaping (String) async throws -> Void) {
 		self.request = request
 		self.submit = submit
-		_name = State(initialValue: request.action == .duplicate ? "\(request.entry.name) Copy" : request.entry.name)
+		_name = State(initialValue: request.action == .duplicate ? String(localized: "\(request.entry.name) Copy") : request.entry.name)
 	}
 
-	private var title: String { "\(request.action.rawValue) Word Stylesheet" }
+	private var title: String { String(localized: "\(NSLocalizedString(request.action.rawValue, comment: "")) Word Stylesheet") }
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
@@ -89,7 +89,7 @@ struct WordStylesheetSheet: View {
 					Button("Delete Stylesheet", role: .destructive, action: save).buttonStyle(.bordered)
 				} else {
 					Button("Cancel") { dismiss() }.ghostSecondary().keyboardShortcut(.cancelAction)
-					Button(request.action.rawValue, action: save).ghostPrimary().keyboardShortcut(.defaultAction)
+					Button(NSLocalizedString(request.action.rawValue, comment: ""), action: save).ghostPrimary().keyboardShortcut(.defaultAction)
 				}
 			}
 		}

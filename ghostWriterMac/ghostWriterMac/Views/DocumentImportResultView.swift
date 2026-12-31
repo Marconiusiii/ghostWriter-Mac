@@ -34,7 +34,7 @@ struct DocumentImportResultView: View {
 			}
 		}
 		.frame(width: GhostSize.settings)
-		.ghostSheet("Import")
+		.ghostSheet(String(localized: "Import"))
 	}
 
 	private func rows(_ items: [DocumentImporter.Report.Problem]) -> some View {

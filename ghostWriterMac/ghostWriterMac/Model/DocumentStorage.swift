@@ -46,10 +46,10 @@ enum LibraryError: LocalizedError {
 
 	var errorDescription: String? {
 		switch self {
-		case .invalidName: "Choose a name without slashes, colons, or a leading period."
-		case .exists: "That name is in use. Choose a different name."
-		case .invalidLocation: "Choose another folder in the Library."
-		case .changed: "The file changed on disk. Choose Save a Copy to keep your edits in another document."
+		case .invalidName: String(localized: "Choose a name without slashes, colons, or a leading period.")
+		case .exists: String(localized: "That name is in use. Choose a different name.")
+		case .invalidLocation: String(localized: "Choose another folder in the Library.")
+		case .changed: String(localized: "The file changed on disk. Choose Save a Copy to keep your edits in another document.")
 		}
 	}
 }
@@ -57,7 +57,7 @@ enum LibraryError: LocalizedError {
 struct DocumentStorage {
 	let root: URL
 	let cloud: Bool
-	var name: String { cloud ? "iCloud Drive" : "On My Mac" }
+	var name: String { cloud ? String(localized: "iCloud Drive") : String(localized: "On My Mac") }
 
 	nonisolated static let containerID = "iCloud.com.marconius.ghostwritermarkdown"
 
@@ -122,7 +122,7 @@ struct DocumentStorage {
 			.trimmingCharacters(in: .whitespacesAndNewlines)
 			.trimmingCharacters(in: CharacterSet(charactersIn: "."))
 			.replacingOccurrences(of: ":", with: "-")
-		if stem.isEmpty { stem = "Untitled" }
+		if stem.isEmpty { stem = String(localized: "Untitled") }
 		while stem.utf8.count > 240 { stem.removeLast() }
 		var number = 1
 		while true {

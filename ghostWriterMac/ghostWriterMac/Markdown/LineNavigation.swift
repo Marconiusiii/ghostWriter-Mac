@@ -49,10 +49,10 @@ nonisolated enum LineNavigationError: LocalizedError {
 	var errorDescription: String? {
 		switch self {
 		case .invalidEntry(let count):
-			return "Enter a whole number from 1 through \(count)."
+			return String(localized: "Enter a whole number from 1 through \(count).")
 		case .missingLine(let number, let count):
-			return count == 1 ? "Line \(number) does not exist. This document has 1 line."
-				: "Line \(number) does not exist. This document has \(count) lines."
+			return count == 1 ? String(localized: "Line \(number) does not exist. This document has 1 line.")
+				: String(localized: "Line \(number) does not exist. This document has \(count) lines.")
 		}
 	}
 }

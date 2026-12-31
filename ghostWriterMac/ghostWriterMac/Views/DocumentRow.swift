@@ -25,7 +25,7 @@ struct DocumentRow: View {
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.ghostRow()
-				.accessibilityLabel(Text(verbatim: movement ?? "\(url.libraryTitle), Folder"))
+				.accessibilityLabel(Text(verbatim: movement ?? String(localized: "\(url.libraryTitle), Folder")))
 				.folderDisclosureValue(expanded, dragging: movement != nil)
 				.accessibilityAction { store.activateItem(url) }
 				.accessibilityActions {
@@ -111,7 +111,7 @@ struct DocumentRow: View {
 	}
 
 	private func label(for row: DocumentRowPresentation) -> AttributedString {
-		var label = AttributedString(row.pinned ? "\(row.title), Pinned" : row.title)
+		var label = AttributedString(row.pinned ? String(localized: "\(row.title), Pinned") : row.title)
 		label.font = GhostType.documentTitle
 		if !row.detail.isEmpty {
 			var detail = AttributedString("\n" + row.detail)

@@ -39,8 +39,8 @@ enum MarkdownInsertionCommand: Equatable {
 		case .footnote: return String(localized: "Footnote inserted.")
 		case .link:
 			return String(localized: "Link created.")
-		case .indent: return "Indented to level \(level)."
-		case .outdent: return "Outdented to level \(level)."
+		case .indent: return String(localized: "Indented to level \(level).")
+		case .outdent: return String(localized: "Outdented to level \(level).")
 		case .bold:
 			return String(localized: "Bold applied.")
 		case .italic:
@@ -524,7 +524,7 @@ private struct InlineDecoration {
 		let content = source.substring(with: selected)
 		func result(_ range: NSRange, _ replacement: String, _ offset: Int, _ length: Int, _ state: String) -> MarkdownEdit {
 			MarkdownEdit(range: range, replacement: replacement,
-				selection: NSRange(location: offset, length: length), confirmation: "\(name) \(state)")
+				selection: NSRange(location: offset, length: length), confirmation: NSLocalizedString("\(name) \(state)", comment: "Inline formatting result"))
 		}
 		func escaped(_ offset: Int) -> Bool {
 			var index = offset

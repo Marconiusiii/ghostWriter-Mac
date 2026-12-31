@@ -6,7 +6,7 @@ struct FolderCountView: View {
 	@Environment(\.dismiss) private var dismiss
 	@State private var result: FolderStatistics?
 	@State private var failure: String?
-	@State private var status = "Preparing count…"
+	@State private var status = String(localized: "Preparing count…")
 	@State private var completed = 0
 	@State private var total = 0
 
@@ -44,7 +44,7 @@ struct FolderCountView: View {
 				}
 			}
 		}
-		.ghostSheet("Total Word Count")
+		.ghostSheet(String(localized: "Total Word Count"))
 		.frame(width: GhostSize.compilationWidth)
 		.task {
 			do {

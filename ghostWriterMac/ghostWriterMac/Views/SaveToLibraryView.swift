@@ -32,7 +32,7 @@ struct SaveToLibraryView: View {
 			Toggle("Include Local Images", isOn: $includeImages)
 				.toggleStyle(.checkbox)
 				.ghostControl()
-			SheetButtons(action: "Save", enabled: !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+			SheetButtons(action: String(localized: "Save"), enabled: !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
 				guard !saving, let window = NSApp.keyWindow else { return }
 				saving = true
 				Task {
@@ -44,7 +44,7 @@ struct SaveToLibraryView: View {
 		}
 		.disabled(saving)
 		.interactiveDismissDisabled(saving)
-		.ghostSheet("Save to Library")
+		.ghostSheet(String(localized: "Save to Library"))
 	}
 
 	private func save(in window: NSWindow) async throws {
@@ -61,10 +61,10 @@ struct SaveToLibraryView: View {
 			}.value
 			if !result.outside.isEmpty {
 				let alert = NSAlert()
-				alert.messageText = "Include images outside the document folder or website?"
+				alert.messageText = String(localized: "Include images outside the document folder or website?")
 				alert.informativeText = result.outside.sorted().joined(separator: "\n")
-				alert.addButton(withTitle: "Include Images")
-				alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+				alert.addButton(withTitle: String(localized: "Include Images"))
+				alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
 				guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
 			}
 			images = result.images

@@ -27,9 +27,9 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 
 		var errorDescription: String? {
 			switch self {
-			case .empty: "Enter a stylesheet name."
-			case .duplicate: "This stylesheet name is in use. Choose another name."
-			case .missing: "This stylesheet is no longer in Styler. Choose another stylesheet."
+			case .empty: String(localized: "Enter a stylesheet name.")
+			case .duplicate: String(localized: "This stylesheet name is in use. Choose another name.")
+			case .missing: String(localized: "This stylesheet is no longer in Styler. Choose another stylesheet.")
 			}
 		}
 	}
@@ -39,11 +39,11 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 		var errorDescription: String? {
 			switch self {
 			case .unavailable(let name):
-				"Could not open \(name). Choose the stylesheet again or select another document style."
+				String(localized: "Could not open \(name). Choose the stylesheet again or select another document style.")
 			case .unreadable(let name):
-				"Could not read \(name). Choose a UTF-8 CSS file."
+				String(localized: "Could not read \(name). Choose a UTF-8 CSS file.")
 			case .linked(let name):
-				"\(name) references other files. Choose a self-contained CSS file."
+				String(localized: "\(name) references other files. Choose a self-contained CSS file.")
 			}
 		}
 	}

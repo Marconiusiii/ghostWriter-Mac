@@ -28,7 +28,7 @@ struct NewPresentationStyleView: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
-			Text(request.mode.rawValue).ghostHeading()
+			Text(NSLocalizedString(request.mode.rawValue, comment: "")).ghostHeading()
 			LabeledContent("Style Name") {
 				TextField("Style Name", text: $name).labelsHidden().ghostField()
 			}
@@ -49,21 +49,21 @@ struct NewPresentationStyleView: View {
 		}
 		.disabled(saving)
 		.interactiveDismissDisabled(saving)
-		.ghostSheet(request.mode.rawValue)
+		.ghostSheet(NSLocalizedString(request.mode.rawValue, comment: ""))
 	}
 
 	private func submit() {
 		let previous = request.mode == .rename ? request.source : nil
 		guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-			error = "Enter a style name."
+			error = String(localized: "Enter a style name.")
 			return
 		}
 		guard store.validName(name, renaming: previous?.id) else {
-			error = "This style name is in use. Choose another name."
+			error = String(localized: "This style name is in use. Choose another name.")
 			return
 		}
 		guard request.root == store.root, let source = store.entries.first(where: { $0.id == base }) else {
-			error = "The style is unavailable. Reopen Styler and choose another style."
+			error = String(localized: "The style is unavailable. Reopen Styler and choose another style.")
 			return
 		}
 		if request.mode == .create {

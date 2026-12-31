@@ -40,6 +40,6 @@ struct DeletePresentationStyleView: View {
 		.disabled(deleting)
 		.interactiveDismissDisabled(deleting)
 		.onExitCommand { if !deleting { dismiss() } }
-		.ghostSheet("Delete Style")
+		.ghostSheet(String(localized: "Delete Style"))
 	}
 }

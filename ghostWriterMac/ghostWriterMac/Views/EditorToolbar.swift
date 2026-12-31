@@ -52,7 +52,7 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 				willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
 		if id == insert {
 			let item = NSMenuToolbarItem(itemIdentifier: id)
-			item.ghostLabel("Insert", symbol: .insert)
+			item.ghostLabel(String(localized: "Insert"), symbol: .insert)
 			item.autovalidates = false
 			item.isEnabled = insertion.editorFocused
 			item.menu = insertion.menu()
@@ -62,12 +62,12 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 		item.target = self
 		switch id {
 		case newDocument:
-			item.ghostAction("New Document", symbol: .newDocument, action: #selector(create))
+			item.ghostAction(String(localized: "New Document"), symbol: .newDocument, action: #selector(create))
 		case save:
-			item.ghostAction("Save", symbol: .save, action: #selector(saveDocument))
+			item.ghostAction(String(localized: "Save"), symbol: .save, action: #selector(saveDocument))
 		case outline:
 			item.target = insertion
-			item.ghostAction("Outline", symbol: .outline, action: #selector(EditorInsertionController.showOutline))
+			item.ghostAction(String(localized: "Outline"), symbol: .outline, action: #selector(EditorInsertionController.showOutline))
 		case language:
 			let title = String(localized: "Document Language")
 			item.ghostAction(title, symbol: .language, action: #selector(chooseLanguage))
@@ -79,9 +79,9 @@ final class EditorToolbar: NSObject, NSToolbarDelegate {
 			item.view = button
 			updateLanguage(button)
 		case render:
-			item.ghostAction("Render", symbol: .render, action: #selector(renderDocument))
+			item.ghostAction(String(localized: "Render"), symbol: .render, action: #selector(renderDocument))
 		case export:
-			item.ghostAction("Export", symbol: .export, action: #selector(exportDocument))
+			item.ghostAction(String(localized: "Export"), symbol: .export, action: #selector(exportDocument))
 		default: return nil
 		}
 		return item

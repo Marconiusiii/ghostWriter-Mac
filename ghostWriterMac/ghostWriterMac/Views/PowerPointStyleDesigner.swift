@@ -27,14 +27,14 @@ struct PowerPointStyleDesigner: View {
 		VStack(spacing: 0) {
 			HSplitView {
 				List(PresentationStyleSession.Category.allCases, selection: $session.category) { item in
-					Text(item.rawValue).ghostRow()
+					Text(NSLocalizedString(item.rawValue, comment: "")).ghostRow()
 				}
 				.listStyle(.sidebar)
 				.ghostList("Categories")
 				.frame(minWidth: GhostSize.stylerSidebar, idealWidth: GhostSize.referenceTopicMinimum, maxWidth: GhostSize.list)
 
 				VStack(alignment: .leading, spacing: GhostSpace.section) {
-					Text(category.rawValue).ghostHeading()
+					Text(NSLocalizedString(category.rawValue, comment: "")).ghostHeading()
 					switch category {
 					case .typography:
 						PresentationTypographyView(role: $session.role, type: $session.draft[session.role])

@@ -31,7 +31,7 @@ struct CSSStylesheetDetailsSheet: View {
 	@State private var failure: String?
 
 	var body: some View {
-		let title = draft.importing ? "Import Stylesheet" : "Edit Details"
+		let title = draft.importing ? String(localized: "Import Stylesheet") : String(localized: "Edit Details")
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
 			Text(title).ghostHeading()
 			LabeledContent("Name") {
@@ -87,6 +87,6 @@ struct RemoveCSSStylesheetSheet: View {
 		.frame(width: GhostSize.settings, alignment: .leading)
 		.fixedSize(horizontal: false, vertical: true)
 		.onExitCommand { dismiss() }
-		.ghostSheet("Remove from Styler")
+		.ghostSheet(String(localized: "Remove from Styler"))
 	}
 }

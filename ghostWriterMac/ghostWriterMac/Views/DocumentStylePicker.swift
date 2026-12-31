@@ -43,7 +43,7 @@ struct DocumentStylePicker: View {
 	private func chooseFile() {
 		guard let window = NSApp.keyWindow else { return }
 		let panel = NSOpenPanel()
-		panel.title = "Choose Stylesheet"
+		panel.title = String(localized: "Choose Stylesheet")
 		panel.allowedContentTypes = [UTType(filenameExtension: "css") ?? .plainText]
 		panel.canChooseDirectories = false
 		panel.allowsMultipleSelection = false

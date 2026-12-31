@@ -49,8 +49,8 @@ nonisolated struct HeadingIndex: Sendable {
 
 	func message(for index: Int?, moving direction: HeadingNavigationDirection) -> String {
 		if let index { return entries[index].spokenLabel }
-		if entries.isEmpty { return "No headings." }
-		return direction == .next ? "No next heading." : "No previous heading."
+		if entries.isEmpty { return String(localized: "No headings.") }
+		return direction == .next ? String(localized: "No next heading.") : String(localized: "No previous heading.")
 	}
 }
 

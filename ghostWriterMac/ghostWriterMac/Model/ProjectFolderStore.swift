@@ -13,9 +13,9 @@ nonisolated struct ProjectFolder: Codable, Identifiable, Equatable, Sendable {
 		case unrelated, unavailable, noFolder
 		var errorDescription: String? {
 			switch self {
-			case .unrelated: "Choose the folder containing this document or one of its parent folders."
-			case .unavailable: "Could not access the folder. Choose the folder again."
-			case .noFolder: "Choose a folder for this document."
+			case .unrelated: String(localized: "Choose the folder containing this document or one of its parent folders.")
+			case .unavailable: String(localized: "Could not access the folder. Choose the folder again.")
+			case .noFolder: String(localized: "Choose a folder for this document.")
 			}
 		}
 	}

@@ -17,18 +17,18 @@ struct MarkdownInsertionView: View {
 			}
 			Picker("Link Type", selection: $type) {
 				ForEach(MarkdownLinkDestination.allCases, id: \.self) { kind in
-					Text(kind.rawValue).tag(kind)
+					Text(NSLocalizedString(kind.rawValue, comment: "")).tag(kind)
 				}
 			}
 			.tint(GhostPalette.accent)
 			LabeledContent(type.field) {
 				TextField(type.field, text: $address, prompt: Text("")).labelsHidden().ghostField()
 			}
-			SheetButtons(action: "Insert", enabled: !text.isEmpty && destination != nil) {
+			SheetButtons(action: String(localized: "Insert"), enabled: !text.isEmpty && destination != nil) {
 				guard let destination, !text.isEmpty else { return }
 				insert(.link(label: text, address: destination))
 			}
 		}
-		.ghostSheet("Insert Link")
+		.ghostSheet(String(localized: "Insert Link"))
 	}
 }
