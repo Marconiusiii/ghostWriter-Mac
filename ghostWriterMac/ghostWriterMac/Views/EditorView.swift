@@ -38,7 +38,6 @@ extension View {
 		)) { Button("OK") {} }
 		.sheet(item: sheet, onDismiss: {
 			session.headings.finishNavigationSheet()
-			session.finishInsertionSheet()
 			store.sheetDismissed(from: session)
 			let completion = session.librarySaveCompletion
 			session.librarySaveCompletion = nil
@@ -67,12 +66,6 @@ extension View {
 						session.headings.chooseLine(at: offset)
 						session.sheet = nil
 					}
-				case .link:
-					MarkdownInsertionView(label: session.linkText, insert: session.insert)
-				case .table:
-					TableInsertionView(insert: session.insert)
-				case .footnote:
-					FootnoteInsertionView(insert: session.insert)
 				case .language:
 					DocumentLanguageView(language: session.details.language, save: session.setLanguage)
 				case .wordCount:

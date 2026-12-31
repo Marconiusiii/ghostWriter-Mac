@@ -2,7 +2,7 @@ import SwiftUI
 
 struct FootnoteInsertionView: View {
 	@State private var note = ""
-	let insert: (MarkdownInsertionCommand) -> Void
+	let actions: InsertionWindowController.Actions
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
@@ -11,10 +11,9 @@ struct FootnoteInsertionView: View {
 				TextField("Footnote", text: $note, prompt: Text(""), axis: .vertical)
 					.labelsHidden().lineLimit(3...8).ghostField()
 			}
-			SheetButtons(action: String(localized: "Insert"), enabled: !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-				insert(.footnote(note))
+			InsertionButtons(actions: actions, enabled: !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+				actions.insert(.footnote(note))
 			}
 		}
-		.ghostSheet(String(localized: "Insert Footnote"))
 	}
 }

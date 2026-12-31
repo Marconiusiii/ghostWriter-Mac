@@ -4,7 +4,7 @@ import SwiftUI
 struct InsertionChoice: Identifiable {
 	enum Action {
 		case edit(MarkdownInsertionCommand)
-		case sheet(EditorSheet)
+		case window(InsertionWindowController.Kind)
 	}
 	let title: String
 	let action: Action
@@ -17,7 +17,7 @@ struct InsertionChoice: Identifiable {
 		self.shortcut = shortcut
 	}
 
-	// Match the same shortcuts shown in the menus. Sheet commands still use the menu.
+	// Match the same shortcuts shown in the menus. Window commands still use the menu.
 	static func directEdit(character: Character, modifiers: NSEvent.ModifierFlags) -> InsertionChoice? {
 		guard modifiers == .command || modifiers == [.command, .option] else { return nil }
 		let flags: EventModifiers = modifiers == .command ? .command : [.command, .option]
@@ -49,7 +49,7 @@ struct InsertionSection: Identifiable {
 							KeyboardShortcut(KeyEquivalent(Character(String(level))), modifiers: [.command, .option]))
 		}),
 		.init(title: "", choices: [
-			.init(String(localized: "Link..."), .sheet(.link), KeyboardShortcut("k"))
+			.init(String(localized: "Link..."), .window(.link), KeyboardShortcut("k"))
 		]),
 		.init(title: String(localized: "Emphasis"), choices: emphasis),
 		.init(title: String(localized: "Code"), choices: [
@@ -61,13 +61,11 @@ struct InsertionSection: Identifiable {
 			.init(String(localized: "Numbered List"), .edit(.numberedList)),
 			.init(String(localized: "Task List"), .edit(.taskList))
 		]),
-		.init(title: String(localized: "Blocks"), choices: [
+		.init(title: "", choices: [
+			.init(String(localized: "Table..."), .window(.table)),
 			.init(String(localized: "Block Quote"), .edit(.blockQuote)),
 			.init(String(localized: "Horizontal Rule"), .edit(.horizontalRule)),
-			.init(String(localized: "Table..."), .sheet(.table))
-		]),
-		.init(title: "", choices: [
-			.init(String(localized: "Footnote..."), .sheet(.footnote))
+			.init(String(localized: "Footnote..."), .window(.footnote))
 		])
 	]
 }

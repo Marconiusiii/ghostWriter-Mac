@@ -4,7 +4,7 @@ struct MarkdownInsertionView: View {
 	@State var label: String
 	@State private var address = ""
 	@State private var type = MarkdownLinkDestination.website
-	let insert: (MarkdownInsertionCommand) -> Void
+	let actions: InsertionWindowController.Actions
 
 	private var text: String { label.trimmingCharacters(in: .whitespacesAndNewlines) }
 	private var destination: String? { type.destination(address) }
@@ -24,11 +24,10 @@ struct MarkdownInsertionView: View {
 			LabeledContent(type.field) {
 				TextField(type.field, text: $address, prompt: Text("")).labelsHidden().ghostField()
 			}
-			SheetButtons(action: String(localized: "Insert"), enabled: !text.isEmpty && destination != nil) {
+			InsertionButtons(actions: actions, enabled: !text.isEmpty && destination != nil) {
 				guard let destination, !text.isEmpty else { return }
-				insert(.link(label: text, address: destination))
+				actions.insert(.link(label: text, address: destination))
 			}
 		}
-		.ghostSheet(String(localized: "Insert Link"))
 	}
 }

@@ -5,6 +5,7 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation, NSToolbar
 	private let session: EditorSession
 	private let settings: AppSettings
 
+	private var windows: [InsertionWindowController.Kind: InsertionWindowController] = [:]
 	private var applying = false
 	private var didApply = false
 	private var pendingInput: (end: Int, value: String)?
@@ -74,28 +75,54 @@ final class EditorInsertionController: NSObject, NSMenuItemValidation, NSToolbar
 		switch choice.action {
 		case .edit(let command):
 			apply(command, selection: selection)
-		case .sheet(let sheet):
-			session.linkText = sheet == .link ? (text.string as NSString).substring(with: selection) : ""
-			session.finishInsertion = { [weak self] command in
-				self?.apply(command, selection: selection, fromSheet: true)
+		case .window(let kind):
+			if let existing = windows[kind] {
+				existing.showWindow(nil)
+				return
 			}
-			session.present(sheet, inRender: false)
+			let label = kind == .link ? (text.string as NSString).substring(with: selection) : ""
+			let controller = InsertionWindowController(kind: kind, label: label, settings: settings,
+				session: session, insert: { [weak self] command in
+					self?.insertFromWindow(command) == true
+				}, didClose: { [weak self] in
+					self?.windows[kind] = nil
+				})
+			windows[kind] = controller
+			controller.showWindow(nil)
 		}
 	}
 
-	private func apply(_ command: MarkdownInsertionCommand, selection: NSRange, fromSheet: Bool = false) {
+	func closeWindows() {
+		for controller in Array(windows.values) { controller.close() }
+	}
+
+	private func insertFromWindow(_ command: MarkdownInsertionCommand) -> Bool {
+		guard let text, let editor = text.window?.windowController as? EditorWindowController,
+			!session.closed, !session.cloudDisconnected, session.sheet == nil,
+			text.window?.attachedSheet == nil, text.isEditable, !text.hasMarkedText(),
+			text.selectedRanges.count == 1 else { return false }
+		// Use this editor's native selection, even if another tab became active.
+		// A range captured when opening the window can go stale after an edit.
+		editor.showEditor()
+		guard available else { return false }
+		return apply(command, selection: text.selectedRange(), fromWindow: true)
+	}
+
+	@discardableResult
+	private func apply(_ command: MarkdownInsertionCommand, selection: NSRange, fromWindow: Bool = false) -> Bool {
 		guard let text, text.isEditable, !text.hasMarkedText(), !session.closed, !session.cloudDisconnected,
 				let source = text.textStorage?.mutableString,
 				let edit = MarkdownEdit(command, in: source, selected: selection,
-										unit: settings.indentUnit) else { return }
+										unit: settings.indentUnit) else { return false }
 		text.breakUndoCoalescing()
 		if edit.range.length != 0 || !edit.replacement.isEmpty {
-			guard replace(in: text, range: edit.range, with: edit.replacement) else { return }
+			guard replace(in: text, range: edit.range, with: edit.replacement) else { return false }
 		}
 		text.setSelectedRange(edit.selection)
 		text.scrollRangeToVisible(edit.selection)
-		announcements.confirm(edit.confirmation, end: NSMaxRange(edit.selection), fromSheet: fromSheet)
+		announcements.confirm(edit.confirmation, end: NSMaxRange(edit.selection), fromSheet: fromWindow)
 		text.breakUndoCoalescing()
+		return true
 	}
 
 	func continueList() -> Bool {

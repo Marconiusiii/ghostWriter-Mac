@@ -3,7 +3,7 @@ import SwiftUI
 struct TableInsertionView: View {
 	@State private var columns = 2
 	@State private var rows = 3
-	let insert: (MarkdownInsertionCommand) -> Void
+	let actions: InsertionWindowController.Actions
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
@@ -16,10 +16,9 @@ struct TableInsertionView: View {
 				ForEach(2...20, id: \.self) { Text(String($0)).tag($0) }
 			}
 			.tint(GhostPalette.accent)
-			SheetButtons(action: String(localized: "Insert")) {
-				insert(.table(columns: columns, rows: rows))
+			InsertionButtons(actions: actions) {
+				actions.insert(.table(columns: columns, rows: rows))
 			}
 		}
-		.ghostSheet(String(localized: "Insert Table"))
 	}
 }

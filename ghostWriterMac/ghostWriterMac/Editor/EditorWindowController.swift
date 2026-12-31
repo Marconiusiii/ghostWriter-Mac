@@ -233,6 +233,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 	}
 
 	func windowWillClose(_ notification: Notification) {
+		insertion.closeWindows()
 		session.render.presentWindow = nil
 		manager?.closed(self)
 	}
