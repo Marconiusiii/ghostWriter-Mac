@@ -700,14 +700,26 @@ nonisolated enum PowerPointWriter {
 		let hasText = !paragraphs.isEmpty || tableContent != nil
 		let hasImages = !images.isEmpty
 		let layout = context.measurements.style.layout
-		let frames = context.measurements.style.frames(title: isTitleSlide, images: hasImages, text: hasText, table: tableContent != nil)
-		let titlePosition = frames.heading
+		let positions = context.measurements.style.frames(title: isTitleSlide, images: hasImages, text: hasText, table: tableContent != nil)
+		let pictures = positions.pictures
+		let pictureGap = layout.gap * 2 * 12_700
+		let heading = titleParagraph(slide.title, isTitleSlide, context.measurements.style)
+		let required: Int
+		do {
+			required = try measuredHeight(heading, width: positions.heading.width,
+				title: slide.title.plainText, measurements: context.measurements)
+		} catch PowerPointExportError.slideTooFull {
+			throw PowerPointExportError.titleTooLong(slide.title.plainText)
+		}
+		let frames = try layout.fitTitle(required, named: slide.title.plainText, heading: positions.heading,
+			body: positions.body, pictures: pictures, hasText: hasText, imageCount: images.count, pictureGap: pictureGap)
 		let bodyPosition = frames.body
-
-		var shapes = try titleShapeXML(
-			content: slide.title,
-			position: titlePosition,
-			isTitleSlide: isTitleSlide,
+		var shapes = textShapeXML(
+			paragraphs: [heading],
+			position: frames.heading,
+			placeholderType: isTitleSlide ? "ctrTitle" : "title",
+			placeholderIndex: 0,
+			name: isTitleSlide ? "Title" : "Slide title",
 			language: language,
 			context: &context
 		)
@@ -759,29 +771,6 @@ nonisolated enum PowerPointWriter {
 	private static func titleParagraph(_ content: [ExportInline], _ title: Bool, _ style: PresentationStyle) -> Paragraph {
 		Paragraph(runs: textRuns(content), color: title ? "accent3" : "accent4", spacingAfter: 0)
 			.styled(style, as: title ? .title : .heading)
-	}
-
-	private static func titleShapeXML(
-		content: [ExportInline],
-		position: (x: Int, y: Int, width: Int, height: Int),
-		isTitleSlide: Bool,
-		language: String,
-		context: inout SlideContext
-	) throws -> String {
-		let paragraph = titleParagraph(content, isTitleSlide, context.measurements.style)
-		guard try measuredHeight(paragraph, width: position.width,
-			title: content.plainText, measurements: context.measurements) <= position.height else {
-			throw PowerPointExportError.slideTooFull(content.plainText)
-		}
-		return textShapeXML(
-			paragraphs: [paragraph],
-			position: position,
-			placeholderType: isTitleSlide ? "ctrTitle" : "title",
-			placeholderIndex: 0,
-			name: isTitleSlide ? "Title" : "Slide title",
-			language: language,
-			context: &context
-		)
 	}
 
 	private static func textShapeXML(
@@ -1400,6 +1389,7 @@ nonisolated enum PowerPointWriter {
 nonisolated enum PowerPointExportError: LocalizedError, Equatable, Sendable {
 	case couldNotCreateDocument
 	case fontUnavailable(String)
+	case titleTooLong(String)
 	case slideTooFull(String)
 	case tooManyImages(String)
 
@@ -1409,6 +1399,8 @@ nonisolated enum PowerPointExportError: LocalizedError, Equatable, Sendable {
 			return String(localized: "The font “\(family)” is unavailable on this device. Choose another font family.")
 		case .couldNotCreateDocument:
 			return String(localized: "Could not create the presentation. Check the document and export again.")
+		case .titleTooLong(let title):
+			return String(localized: "The title “\(title)” doesn’t fit on the slide. Shorten the title.")
 		case .slideTooFull(let title):
 			return String(localized: "The slide “\(title)” contains too much content. Add another level 2 heading.")
 		case .tooManyImages(let title):

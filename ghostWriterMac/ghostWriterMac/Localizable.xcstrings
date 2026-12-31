@@ -27992,6 +27992,34 @@
         }
       }
     },
+		"The title “%@” doesn’t fit on the slide. Shorten the title." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Der Titel „%@“ passt nicht auf die Folie. Kürze den Titel."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Der Titel «%@» passt nicht auf die Folie. Kürze den Titel."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "El título «%@» no cabe en la diapositiva. Acorta el título."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "De titel ‘%@’ past niet op de dia. Maak de titel korter."
+					}
+				}
+			}
+		},
     "The slide “%@” contains too much content. Add another level 2 heading." : {
       "localizations" : {
         "de" : {

@@ -43,6 +43,25 @@ nonisolated struct PresentationLayout: Equatable, Codable, Sendable {
 			(left ? inset : width - inset - imageWidth, y, imageWidth, room))
 	}
 
+	// Keep the original spacing and bottom edges when a title wraps.
+	func fitTitle(_ required: Int, named name: String, heading: Frame, body: Frame,
+		pictures: Frame, hasText: Bool, imageCount: Int, pictureGap: Int
+	) throws -> (heading: Frame, body: Frame, pictures: Frame) {
+		let growth = max(0, required - heading.height)
+		guard growth > 0 else { return (heading, body, pictures) }
+		guard required <= height - inset - heading.y else {
+			throw PowerPointExportError.titleTooLong(name)
+		}
+		guard !hasText || body.height > growth,
+			imageCount == 0 || pictures.height - growth > (imageCount > 2 ? pictureGap + 1 : 0) else {
+			throw PowerPointExportError.slideTooFull(name)
+		}
+		func shifted(_ frame: Frame) -> Frame {
+			(frame.x, frame.y + growth, frame.width, max(0, frame.height - growth))
+		}
+		return ((heading.x, heading.y, heading.width, required), shifted(body), shifted(pictures))
+	}
+
 	func picture(in area: Frame, index: Int, count: Int, ratio: Double) -> Frame {
 		let columns = count == 1 ? 1 : 2
 		let rows = (count + columns - 1) / columns

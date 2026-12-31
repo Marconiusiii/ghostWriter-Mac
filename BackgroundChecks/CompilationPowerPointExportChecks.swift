@@ -7,7 +7,7 @@ enum CompilationPowerPointExportChecks {
 			let name = index == 0 ? "First" : "Second"
 			let link = index == 0 ? "[Next](../Second/Chapter.md#heading-2)" : "[Back](../First/Chapter.md)"
 			let markdown = """
-			# \(name)
+			# \(name) chapter about accessible publishing
 
 			---
 

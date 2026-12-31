@@ -84,6 +84,31 @@ enum PowerPointExportChecks {
 		let withoutNotes = try await request.preparePresentation(source: source, to: target, language: "en",
 			snapshot: Data("# Title\n\n## Slide\n\nBody".utf8), title: "Title", project: project)
 		try checkNotesMaster(WordPackage.entries(from: withoutNotes.data, withPrefix: "ppt/"), expected: false)
+		let heading = "An introduction to the history of accessible publishing"
+		let sourceText = "# \(heading)\n\nBy Alex\n\n## \(heading)\n\nBody\n\n## Next\n\nLast"
+		let wrapped = try request.prepare(source: source, to: target, language: "en", snapshot: Data(sourceText.utf8))
+		let wrappedParts = try WordPackage.entries(from: wrapped.data, withPrefix: "ppt/slides/")
+		for index in 1...2 {
+			let xml = String(decoding: wrappedParts["ppt/slides/slide\(index).xml"] ?? Data(), as: UTF8.self)
+			let shapes = xml.components(separatedBy: "<p:sp>")
+			guard shapes.count == 3,
+				let titleY = shapes[1].firstMatch(of: #/<a:off x="\d+" y="(\d+)"/#).flatMap({ Int($0.1) }),
+				let titleHeight = shapes[1].firstMatch(of: #/<a:ext cx="\d+" cy="(\d+)"/#).flatMap({ Int($0.1) }),
+				let bodyY = shapes[2].firstMatch(of: #/<a:off x="\d+" y="(\d+)"/#).flatMap({ Int($0.1) }) else {
+				throw CocoaError(.fileReadCorruptFile)
+			}
+			try verify(titleHeight > (index == 1 ? 1_400_000 : 822_960))
+			try verify(titleY + titleHeight < bodyY)
+			try verify(shapes[1].contains(heading) && shapes[2].contains(index == 1 ? "By Alex" : "Body"))
+		}
+		try verify(wrappedParts["ppt/slides/slide3.xml"] != nil && wrappedParts["ppt/slides/slide4.xml"] == nil)
+		let tooLong = String(repeating: "Wide title ", count: 80).trimmingCharacters(in: .whitespaces)
+		do {
+			_ = try request.prepare(source: source, to: target, language: "en", snapshot: Data("# \(tooLong)".utf8))
+			throw CheckFailure()
+		} catch PowerPointExportError.titleTooLong(let title) {
+			try verify(title == tooLong)
+		}
 		var custom = PresentationStyle()
 		custom.layout.size = .standard
 		custom[.heading].family = "GhostWriter Missing Heading Font"
