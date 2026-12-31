@@ -1,0 +1,103 @@
+{
+	"version": 1,
+	"id": "21D1A0ED-D31A-5DF5-B8EC-C0931BD536A5",
+	"name": "Midnight Library",
+	"style": {
+		"theme": "midnight",
+		"layout": {
+			"size": "Widescreen (16:9)",
+			"spacing": "Standard",
+			"margin": "Standard",
+			"imageAlignment": "Center",
+			"imageSize": "Large"
+		},
+		"colors": [
+			"Slide Background",
+			"10192C",
+			"Presentation Title",
+			"ECC887",
+			"Slide Titles",
+			"ECC887",
+			"Body Text",
+			"F5ECDB",
+			"Secondary Text",
+			"F5ECDB",
+			"Accent",
+			"ECC887",
+			"Hyperlinks",
+			"BACFFF",
+			"Code Text",
+			"F5ECDB",
+			"Code Background",
+			"222E45",
+			"Table Header Text",
+			"ECC887",
+			"Table Header Background",
+			"222E45",
+			"Table Borders",
+			"B7A483"
+		],
+		"fonts": [
+			"Presentation Title",
+			{
+				"family": "Baskerville",
+				"fallback": "Georgia",
+				"size": 50,
+				"bold": true,
+				"italic": false,
+				"alignment": "Center",
+				"linePercent": 100
+			},
+			"Slide Titles",
+			{
+				"family": "Baskerville",
+				"fallback": "Georgia",
+				"size": 32,
+				"bold": true,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 100
+			},
+			"Body Text",
+			{
+				"family": "Georgia",
+				"fallback": "Georgia",
+				"size": 26,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Code",
+			{
+				"family": "Menlo",
+				"fallback": "Courier New",
+				"size": 22,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Tables",
+			{
+				"family": "Georgia",
+				"fallback": "Georgia",
+				"size": 23,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Speaker Notes",
+			{
+				"family": "Georgia",
+				"fallback": "Georgia",
+				"size": 14,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			}
+		]
+	}
+}

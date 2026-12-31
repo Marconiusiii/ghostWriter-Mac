@@ -1,0 +1,103 @@
+{
+	"version": 1,
+	"id": "AB388744-FC53-5D6C-A818-1D3B5F534064",
+	"name": "ghostWriter",
+	"style": {
+		"theme": "warmPaper",
+		"layout": {
+			"size": "Widescreen (16:9)",
+			"spacing": "Standard",
+			"margin": "Standard",
+			"imageAlignment": "Center",
+			"imageSize": "Large"
+		},
+		"colors": [
+			"Slide Background",
+			"F5F0E8",
+			"Presentation Title",
+			"23433A",
+			"Slide Titles",
+			"23433A",
+			"Body Text",
+			"1F1B18",
+			"Secondary Text",
+			"534A42",
+			"Accent",
+			"23433A",
+			"Hyperlinks",
+			"0D4F8F",
+			"Code Text",
+			"1F1B18",
+			"Code Background",
+			"ECE4D6",
+			"Table Header Text",
+			"23433A",
+			"Table Header Background",
+			"D7E4DD",
+			"Table Borders",
+			"827666"
+		],
+		"fonts": [
+			"Presentation Title",
+			{
+				"family": "Helvetica Neue",
+				"fallback": "Arial",
+				"size": 50,
+				"bold": true,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 100
+			},
+			"Slide Titles",
+			{
+				"family": "Helvetica Neue",
+				"fallback": "Arial",
+				"size": 36,
+				"bold": true,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 100
+			},
+			"Body Text",
+			{
+				"family": "Helvetica Neue",
+				"fallback": "Arial",
+				"size": 26,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Code",
+			{
+				"family": "Menlo",
+				"fallback": "Courier New",
+				"size": 22,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Tables",
+			{
+				"family": "Helvetica Neue",
+				"fallback": "Arial",
+				"size": 23,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Speaker Notes",
+			{
+				"family": "Helvetica Neue",
+				"fallback": "Arial",
+				"size": 14,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			}
+		]
+	}
+}

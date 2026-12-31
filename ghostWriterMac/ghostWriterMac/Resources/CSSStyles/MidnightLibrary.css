@@ -1,0 +1,344 @@
+:root {
+	color-scheme: light dark;
+	--page-background: #faf3e3;
+	--code-background: #ede2cc;
+	--table-header-background: #ede2cc;
+	--text-color: #312621;
+	--secondary-text-color: #312621;
+	--heading-color: #732439;
+	--link-color: #58407a;
+	--border-color: #83634b;
+	--focus-color: #804104;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--page-background: #10192c;
+		--code-background: #222e45;
+		--table-header-background: #222e45;
+		--text-color: #f5ecdb;
+		--secondary-text-color: #f5ecdb;
+		--heading-color: #ecc887;
+		--link-color: #bacfff;
+		--border-color: #b7a483;
+		--focus-color: #ffd285;
+	}
+}
+
+@media (forced-colors: active) {
+	:root {
+		--page-background: Canvas;
+		--text-color: CanvasText;
+		--heading-color: CanvasText;
+		--secondary-text-color: CanvasText;
+		--link-color: LinkText;
+		--code-background: Canvas;
+		--table-header-background: Canvas;
+		--border-color: CanvasText;
+		--focus-color: Highlight;
+	}
+}
+
+@media print {
+	:root {
+		color-scheme: light;
+		--page-background: #ffffff;
+		--text-color: #000000;
+		--heading-color: #000000;
+		--secondary-text-color: #000000;
+		--link-color: #000000;
+		--code-background: #ffffff;
+		--table-header-background: #ffffff;
+		--border-color: #000000;
+		--focus-color: #000000;
+	}
+}
+
+/* Document */
+* {
+	box-sizing: border-box;
+}
+
+html {
+	font-size: 100%;
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	padding: 1rem;
+	font-family: -apple-system, system-ui, Georgia, serif;
+	line-height: 1.6;
+	color: var(--text-color);
+	background: var(--page-background);
+	overflow-wrap: anywhere;
+}
+
+main {
+	max-width: 42rem;
+	margin: 0 auto;
+}
+
+h1, h2, h3, h4, h5, h6 {
+	color: var(--heading-color);
+	line-height: 1.25;
+	margin: 1.5em 0 0.5em;
+}
+
+h1 {
+	font-size: 1.8rem;
+}
+
+h2 {
+	font-size: 1.5rem;
+}
+
+h3 {
+	font-size: 1.3rem;
+}
+
+h4 {
+	font-size: 1.15rem;
+}
+
+h5, h6 {
+	font-size: 1rem;
+}
+
+:first-child {
+	margin-top: 0;
+}
+
+p, li {
+	margin: 0 0 0.85em;
+}
+
+a {
+	color: var(--link-color);
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+code {
+	font-family: ui-monospace, "SF Mono", Menlo, monospace;
+	font-size: 0.92em;
+	padding: 0.1em 0.3em;
+	border-radius: 0.25em;
+	background: var(--code-background);
+}
+
+pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	padding: 0.9em 1em;
+	border-radius: 0.6em;
+	background: var(--code-background);
+	overflow-x: auto;
+}
+
+pre code {
+	padding: 0;
+	background: none;
+}
+
+blockquote {
+	margin: 0 0 1em;
+	padding-inline-start: 1em;
+	border-inline-start: 0.25em solid var(--border-color);
+	color: var(--secondary-text-color);
+}
+
+hr {
+	border: 0;
+	border-top: 1px solid var(--border-color);
+	margin: 1.5em 0;
+}
+
+img {
+	max-width: 100%;
+	height: auto;
+}
+
+figure.tactile-graphic {
+	margin: 1.5em 0;
+}
+
+figure.tactile-graphic figcaption {
+	margin-top: 0.4em;
+	color: var(--secondary-text-color);
+	font-style: italic;
+}
+
+.table-scroll {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+table {
+	overflow-wrap: anywhere;
+	width: 100%;
+	border-collapse: collapse;
+	margin: 0 0 1em;
+}
+
+th, td {
+	padding: 0.5em 0.7em;
+	border: 1px solid var(--border-color);
+	text-align: start;
+}
+
+th {
+	background: var(--table-header-background);
+}
+
+.align-leading {
+	text-align: start;
+}
+
+.align-center {
+	text-align: center;
+}
+
+.align-trailing {
+	text-align: end;
+}
+
+.image-fallback {
+	font-style: italic;
+}
+
+.task-indicator {
+	box-sizing: border-box;
+	display: inline-block;
+	position: relative;
+	width: 1em;
+	height: 1em;
+	margin-right: 0.4em;
+	border: 2px solid currentColor;
+	border-radius: 0.15em;
+	vertical-align: -0.1em;
+}
+
+.task-indicator.completed::after {
+	content: "";
+	position: absolute;
+	left: 0.23em;
+	top: 0.01em;
+	width: 0.25em;
+	height: 0.55em;
+	border: solid currentColor;
+	border-width: 0 0.14em 0.14em 0;
+	transform: rotate(45deg);
+}
+
+.task-status {
+	font-weight: 600;
+}
+
+.empty-state {
+	color: var(--secondary-text-color);
+	font-style: italic;
+}
+
+a:focus-visible, :focus-visible {
+	outline: 3px solid var(--focus-color);
+	outline-offset: 2px;
+}
+
+section + section {
+	margin-block-start: 2rem;
+}
+
+summary {
+	cursor: pointer;
+	padding-block: 0.5em;
+}
+
+summary h2 {
+	display: inline;
+	margin: 0;
+}
+
+details {
+	margin-block: 1.5em;
+}
+
+details > ul {
+	margin-block-start: 1em;
+}
+
+details a {
+	display: inline-block;
+	padding-block: 0.2em;
+}
+
+@media print {
+	body {
+		padding: 0;
+	}
+	main {
+		max-width: none;
+	}
+}
+
+body { font-family: Georgia, "Palatino Linotype", Palatino, serif; line-height: 1.75; }
+main { max-width: 36rem; }
+h1 { text-align: center; margin-block-end: 1em; }
+h2 { font-size: 1.4rem; }
+h3 { font-style: italic; }
+blockquote {
+	margin: 1.5em 5%;
+	padding: 0.9em 0;
+	border: none;
+	border-block: 1px solid var(--border-color);
+	font-style: italic;
+}
+blockquote > :last-child { margin-bottom: 0; }
+hr { width: 24%; margin: 2em auto; }
+h6 { font-style: italic; }
+@media print {
+	h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+	tr, figure { break-inside: avoid; }
+	p { orphans: 3; widows: 3; }
+	.table-scroll, pre { overflow: visible; }
+}
+ul.contains-task-list > li.task-list-item::marker { color: transparent; }
+pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Keep the focus ring around the visible part of a wide table. */
+@supports selector(:has(> table:focus-visible)) {
+	.table-scroll:has(> table:focus-visible) { outline: 3px solid currentColor; outline-offset: 1px; }
+	.table-scroll > table:focus-visible { outline: none; }
+}
+
+@media screen and (forced-colors: none) and (prefers-contrast: more) {
+	:root {
+		--page-bg: #fff; --page-background: #fff;
+		--text: #000; --text-color: #000;
+		--accent: #000; --heading-color: #000;
+		--muted: #000; --secondary-text-color: #000;
+		--border: #000; --border-color: #000;
+		--link: #00336b; --link-color: #00336b;
+	}
+	a { text-decoration: underline; }
+}
+@media screen and (forced-colors: none) and (prefers-contrast: more) and (prefers-color-scheme: dark) {
+	:root {
+		--page-bg: #000; --page-background: #000;
+		--text: #fff; --text-color: #fff;
+		--accent: #fff; --heading-color: #fff;
+		--muted: #fff; --secondary-text-color: #fff;
+		--border: #fff; --border-color: #fff;
+		--link: #bde1ff; --link-color: #bde1ff;
+	}
+}
+.note-link-prefix {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.note-return::before {
+	content: "↩ " / "";
+}

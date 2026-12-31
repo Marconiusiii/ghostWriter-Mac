@@ -1,0 +1,163 @@
+{
+	"version": 1,
+	"page": {
+		"width": 612,
+		"height": 792,
+		"top": 72,
+		"right": 81,
+		"bottom": 72,
+		"left": 81
+	},
+	"body": {
+		"font": "Avenir Next",
+		"size": 12.5,
+		"color": "27333B",
+		"spaceBefore": 0,
+		"spaceAfter": 8,
+		"lineSpacing": 1.5,
+		"alignment": "left",
+		"widowControl": true
+	},
+	"title": {
+		"font": "Avenir Next",
+		"size": 24,
+		"color": "164E50",
+		"bold": true,
+		"spaceBefore": 0,
+		"spaceAfter": 6,
+		"lineSpacing": 1.2,
+		"alignment": "left",
+		"keepWithNext": true,
+		"keepLinesTogether": true
+	},
+	"subtitle": {
+		"font": "Avenir Next",
+		"size": 16,
+		"color": "374454",
+		"bold": false,
+		"spaceBefore": 0,
+		"spaceAfter": 16,
+		"lineSpacing": 1.2,
+		"alignment": "left",
+		"keepWithNext": true,
+		"keepLinesTogether": true
+	},
+	"headings": {
+		"1": {
+			"font": "Avenir Next",
+			"size": 20,
+			"color": "164E50",
+			"bold": true,
+			"spaceBefore": 18,
+			"spaceAfter": 8,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"2": {
+			"font": "Avenir Next",
+			"size": 17,
+			"color": "275768",
+			"bold": true,
+			"spaceBefore": 16,
+			"spaceAfter": 7,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"3": {
+			"font": "Avenir Next",
+			"size": 15,
+			"color": "164E50",
+			"bold": true,
+			"spaceBefore": 14,
+			"spaceAfter": 6,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"4": {
+			"font": "Avenir Next",
+			"size": 14,
+			"color": "27333B",
+			"bold": true,
+			"spaceBefore": 12,
+			"spaceAfter": 5,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"5": {
+			"font": "Avenir Next",
+			"size": 13,
+			"color": "275768",
+			"bold": true,
+			"spaceBefore": 10,
+			"spaceAfter": 4,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"6": {
+			"font": "Avenir Next",
+			"size": 12.5,
+			"color": "27333B",
+			"bold": true,
+			"spaceBefore": 8,
+			"spaceAfter": 4,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		}
+	},
+	"list": {
+		"font": "Avenir Next",
+		"size": 12.5,
+		"color": "27333B",
+		"spaceBefore": 0,
+		"spaceAfter": 4,
+		"lineSpacing": 1.5,
+		"alignment": "left",
+		"widowControl": true,
+		"keepLinesTogether": true
+	},
+	"quote": {
+		"font": "Avenir Next",
+		"size": 12.5,
+		"color": "374454",
+		"spaceBefore": 6,
+		"spaceAfter": 10,
+		"lineSpacing": 1.5,
+		"alignment": "left",
+		"widowControl": true,
+		"italic": false
+	},
+	"code": {
+		"font": "Menlo",
+		"size": 12,
+		"color": "27333B",
+		"spaceBefore": 0,
+		"spaceAfter": 8,
+		"lineSpacing": 1.2,
+		"alignment": "left",
+		"widowControl": true
+	},
+	"table": {
+		"font": "Avenir Next",
+		"size": 12,
+		"color": "27333B",
+		"spaceBefore": 3,
+		"spaceAfter": 3,
+		"lineSpacing": 1.2
+	},
+	"footer": {
+		"pageNumber": true,
+		"alignment": "right"
+	}
+}

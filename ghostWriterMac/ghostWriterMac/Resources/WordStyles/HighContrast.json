@@ -1,0 +1,163 @@
+{
+	"version": 1,
+	"page": {
+		"width": 612,
+		"height": 792,
+		"top": 72,
+		"right": 81,
+		"bottom": 72,
+		"left": 81
+	},
+	"body": {
+		"font": "Verdana",
+		"size": 13,
+		"color": "000000",
+		"spaceBefore": 0,
+		"spaceAfter": 12,
+		"lineSpacing": 1.75,
+		"alignment": "left",
+		"widowControl": true
+	},
+	"title": {
+		"font": "Verdana",
+		"size": 24,
+		"color": "000000",
+		"bold": true,
+		"spaceBefore": 0,
+		"spaceAfter": 6,
+		"lineSpacing": 1.2,
+		"alignment": "left",
+		"keepWithNext": true,
+		"keepLinesTogether": true
+	},
+	"subtitle": {
+		"font": "Verdana",
+		"size": 16,
+		"color": "002783",
+		"bold": false,
+		"spaceBefore": 0,
+		"spaceAfter": 16,
+		"lineSpacing": 1.2,
+		"alignment": "left",
+		"keepWithNext": true,
+		"keepLinesTogether": true
+	},
+	"headings": {
+		"1": {
+			"font": "Verdana",
+			"size": 21,
+			"color": "000000",
+			"bold": true,
+			"spaceBefore": 18,
+			"spaceAfter": 8,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"2": {
+			"font": "Verdana",
+			"size": 18,
+			"color": "002783",
+			"bold": true,
+			"spaceBefore": 16,
+			"spaceAfter": 7,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"3": {
+			"font": "Verdana",
+			"size": 16,
+			"color": "000000",
+			"bold": true,
+			"spaceBefore": 14,
+			"spaceAfter": 6,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"4": {
+			"font": "Verdana",
+			"size": 15,
+			"color": "002783",
+			"bold": true,
+			"spaceBefore": 12,
+			"spaceAfter": 5,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"5": {
+			"font": "Verdana",
+			"size": 14,
+			"color": "000000",
+			"bold": true,
+			"spaceBefore": 10,
+			"spaceAfter": 4,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		},
+		"6": {
+			"font": "Verdana",
+			"size": 13,
+			"color": "000000",
+			"bold": true,
+			"spaceBefore": 8,
+			"spaceAfter": 4,
+			"lineSpacing": 1.2,
+			"alignment": "left",
+			"keepWithNext": true,
+			"keepLinesTogether": true
+		}
+	},
+	"list": {
+		"font": "Verdana",
+		"size": 13,
+		"color": "000000",
+		"spaceBefore": 0,
+		"spaceAfter": 4,
+		"lineSpacing": 1.75,
+		"alignment": "left",
+		"widowControl": true,
+		"keepLinesTogether": true
+	},
+	"quote": {
+		"font": "Verdana",
+		"size": 13,
+		"color": "000000",
+		"spaceBefore": 6,
+		"spaceAfter": 10,
+		"lineSpacing": 1.75,
+		"alignment": "left",
+		"widowControl": true,
+		"italic": false
+	},
+	"code": {
+		"font": "Menlo",
+		"size": 13,
+		"color": "000000",
+		"spaceBefore": 0,
+		"spaceAfter": 8,
+		"lineSpacing": 1.2,
+		"alignment": "left",
+		"widowControl": true
+	},
+	"table": {
+		"font": "Verdana",
+		"size": 13,
+		"color": "000000",
+		"spaceBefore": 3,
+		"spaceAfter": 3,
+		"lineSpacing": 1.2
+	},
+	"footer": {
+		"pageNumber": true,
+		"alignment": "right"
+	}
+}

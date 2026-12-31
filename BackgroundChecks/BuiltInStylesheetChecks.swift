@@ -1,6 +1,35 @@
 import Foundation
 
 enum BuiltInStylesheetChecks {
+	static func checkCollectionCSS(_ css: String, stem: String) throws {
+		let originals: [String: HTMLExportStyle] = ["ghostWriter": .ghostWriter, "Evergreen": .theme(.evergreen),
+			"MidnightLibrary": .theme(.midnightLibrary), "Blueprint": .theme(.blueprint), "HighContrast": .theme(.highContrast)]
+		if let original = originals[stem] {
+			try verify(css == HTMLTemplate.exportStylesheet(for: original) + "\n", stem)
+		}
+		for token in ["prefers-color-scheme: dark", "forced-colors: active", "prefers-contrast: more", "@media print"] {
+			try verify(css.contains(token), stem + " missing " + token)
+		}
+		let palettes = css.components(separatedBy: ":root {").dropFirst().prefix(2)
+		try verify(palettes.count == 2)
+		for palette in palettes {
+			func value(_ key: String) throws -> String {
+				guard let range = palette.prefix(while: { $0 != "}" }).range(of: "--" + key + ": #") else { throw CheckFailure() }
+				let hex = String(palette[range.upperBound...].prefix(6))
+				guard hex.count == 6 && Int(hex, radix: 16) != nil else { throw CheckFailure() }
+				return hex
+			}
+			for surface in ["page-background", "code-background", "table-header-background"] {
+				let background = try value(surface)
+				for key in ["text-color", "heading-color", "link-color", "secondary-text-color", "border-color", "focus-color"] {
+					let ratio = try contrast(value(key), background)
+					let minimum = key == "border-color" || key == "focus-color" ? 3.0 : 4.5
+					try verify(ratio >= minimum, "\(stem) \(key) on \(surface) \(ratio)")
+				}
+			}
+		}
+	}
+
 	static func checkCSS(_ output: String, theme: BuiltInStylesheet) throws {
 		for token in ["--page-background: #\(theme.light.page)", "--page-background: #\(theme.dark.page)",
 			"prefers-color-scheme: dark", "prefers-contrast: more", "forced-colors: active", "@media print",
@@ -11,6 +40,7 @@ enum BuiltInStylesheetChecks {
 	}
 
 	static func run() async throws {
+		try await ThemeCollectionChecks.run()
 		let suite = UUID().uuidString
 		let defaults = UserDefaults(suiteName: suite)!
 		defer { defaults.removePersistentDomain(forName: suite) }

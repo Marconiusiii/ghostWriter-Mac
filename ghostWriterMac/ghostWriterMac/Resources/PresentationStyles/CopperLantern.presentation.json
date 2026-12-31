@@ -1,0 +1,103 @@
+{
+	"version": 1,
+	"id": "755852F7-8DB0-57B0-A9A9-8A18624D9819",
+	"name": "Copper Lantern",
+	"style": {
+		"theme": "warmPaper",
+		"layout": {
+			"size": "Widescreen (16:9)",
+			"spacing": "Standard",
+			"margin": "Standard",
+			"imageAlignment": "Center",
+			"imageSize": "Large"
+		},
+		"colors": [
+			"Slide Background",
+			"FFFAF2",
+			"Presentation Title",
+			"853E20",
+			"Slide Titles",
+			"853E20",
+			"Body Text",
+			"302823",
+			"Secondary Text",
+			"302823",
+			"Accent",
+			"853E20",
+			"Hyperlinks",
+			"694C13",
+			"Code Text",
+			"302823",
+			"Code Background",
+			"F5E8D7",
+			"Table Header Text",
+			"853E20",
+			"Table Header Background",
+			"F5E8D7",
+			"Table Borders",
+			"855C43"
+		],
+		"fonts": [
+			"Presentation Title",
+			{
+				"family": "Optima",
+				"fallback": "Arial",
+				"size": 50,
+				"bold": true,
+				"italic": false,
+				"alignment": "Center",
+				"linePercent": 100
+			},
+			"Slide Titles",
+			{
+				"family": "Optima",
+				"fallback": "Arial",
+				"size": 32,
+				"bold": true,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 100
+			},
+			"Body Text",
+			{
+				"family": "Palatino",
+				"fallback": "Georgia",
+				"size": 26,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Code",
+			{
+				"family": "Menlo",
+				"fallback": "Courier New",
+				"size": 22,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Tables",
+			{
+				"family": "Palatino",
+				"fallback": "Georgia",
+				"size": 23,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Speaker Notes",
+			{
+				"family": "Palatino",
+				"fallback": "Georgia",
+				"size": 14,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			}
+		]
+	}
+}

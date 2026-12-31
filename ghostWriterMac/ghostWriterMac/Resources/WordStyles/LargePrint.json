@@ -1,0 +1,35 @@
+{
+	"version": 1,
+	"body": {
+		"font": "Arial",
+		"size": 18,
+		"lineSpacing": 1.5,
+		"spaceAfter": 12
+	},
+	"headings": {
+		"1": {
+			"size": 28,
+			"keepWithNext": true
+		},
+		"2": {
+			"size": 24,
+			"keepWithNext": true
+		},
+		"3": {
+			"size": 22,
+			"keepWithNext": true
+		},
+		"4": {
+			"size": 20,
+			"keepWithNext": true
+		},
+		"5": {
+			"size": 18,
+			"keepWithNext": true
+		},
+		"6": {
+			"size": 18,
+			"keepWithNext": true
+		}
+	}
+}

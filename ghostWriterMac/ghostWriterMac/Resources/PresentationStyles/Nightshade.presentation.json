@@ -1,0 +1,103 @@
+{
+	"version": 1,
+	"id": "FDCFFBF8-2C0A-5398-A394-9DA747A3F898",
+	"name": "Nightshade",
+	"style": {
+		"theme": "midnight",
+		"layout": {
+			"size": "Widescreen (16:9)",
+			"spacing": "Standard",
+			"margin": "Standard",
+			"imageAlignment": "Center",
+			"imageSize": "Large"
+		},
+		"colors": [
+			"Slide Background",
+			"21182E",
+			"Presentation Title",
+			"DDC1FF",
+			"Slide Titles",
+			"DDC1FF",
+			"Body Text",
+			"F6EEF9",
+			"Secondary Text",
+			"F6EEF9",
+			"Accent",
+			"DDC1FF",
+			"Hyperlinks",
+			"FFAACB",
+			"Code Text",
+			"F6EEF9",
+			"Code Background",
+			"362944",
+			"Table Header Text",
+			"DDC1FF",
+			"Table Header Background",
+			"362944",
+			"Table Borders",
+			"C4A2DB"
+		],
+		"fonts": [
+			"Presentation Title",
+			{
+				"family": "Baskerville",
+				"fallback": "Georgia",
+				"size": 50,
+				"bold": true,
+				"italic": false,
+				"alignment": "Center",
+				"linePercent": 100
+			},
+			"Slide Titles",
+			{
+				"family": "Baskerville",
+				"fallback": "Georgia",
+				"size": 32,
+				"bold": true,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 100
+			},
+			"Body Text",
+			{
+				"family": "Avenir Next",
+				"fallback": "Arial",
+				"size": 26,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Code",
+			{
+				"family": "Menlo",
+				"fallback": "Courier New",
+				"size": 22,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Tables",
+			{
+				"family": "Avenir Next",
+				"fallback": "Arial",
+				"size": 23,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			},
+			"Speaker Notes",
+			{
+				"family": "Avenir Next",
+				"fallback": "Arial",
+				"size": 14,
+				"bold": false,
+				"italic": false,
+				"alignment": "Left",
+				"linePercent": 115
+			}
+		]
+	}
+}

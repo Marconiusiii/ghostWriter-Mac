@@ -1,6 +1,20 @@
 import Foundation
 
 enum WordStylesheetChecks {
+	static func checkCollectionStyle(_ url: URL) throws -> WordExportTheme {
+		let theme = try WordExportTheme.load(from: url)
+		try verify(theme.headings?.count == 6 && (theme.body?.size ?? 0) >= 12, url.lastPathComponent)
+		if url.lastPathComponent == "LargePrint.json" {
+			try verify(theme == WordExportTheme.decode(Data(WordStylesheetLoader.largePrint.utf8)))
+		}
+		for style in [theme.body, theme.quote, theme.list, theme.table, theme.title, theme.subtitle, theme.code] + (1...6).map({ theme.headings?[String($0)] }) {
+			if let ink = style?.color {
+				try verify(PowerPointTheme.contrastRatio(foreground: ink, background: "FFFFFF") >= 4.5, url.lastPathComponent)
+			}
+		}
+		return theme
+	}
+
 	static func run(root: URL, defaults: UserDefaults) async throws {
 		let storage = DocumentStorage(root: root)
 		try storage.prepare()

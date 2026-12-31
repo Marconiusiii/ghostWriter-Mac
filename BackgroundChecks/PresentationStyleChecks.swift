@@ -1,6 +1,15 @@
 import Foundation
 
 enum PresentationStyleChecks {
+	static func checkCollectionStyle(_ url: URL) throws -> PresentationStyleFile {
+		let file = try JSONDecoder().decode(PresentationStyleFile.self, from: Data(contentsOf: url)).validated()
+		let evaluator = PresentationStyleEvaluator(style: file.style)
+		let issues = evaluator.contrast(.body).issues + evaluator.typography(.body).issues + evaluator.layout().issues
+		try verify(issues.isEmpty, file.name + " " + issues.joined(separator: ", "))
+		try verify(file.style.fontSubstitutions.isEmpty, file.name + " " + file.style.fontSubstitutions.joined())
+		return file
+	}
+
 	static func run(root: URL, defaults: UserDefaults) async throws {
 		try DocumentStorage(root: root).prepare()
 		defaults.set(PowerPointTheme.midnight.rawValue, forKey: "presentationTheme")
