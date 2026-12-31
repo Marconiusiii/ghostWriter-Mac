@@ -4,11 +4,15 @@ import Observation
 @MainActor @Observable final class PresentationStyleStore {
 	typealias Entry = PresentationStyleFile
 	private let defaults: UserDefaults
+	private static let collection = BuiltInExportTheme.allCases.compactMap { theme -> Entry? in
+		guard let style = try? theme.presentation() else { return nil }
+		return Entry(id: theme.id, name: theme.name, style: style)
+	}
 	static let builtIns = PowerPointTheme.allCases.map { theme in
 		var style = PresentationStyle()
 		style.theme = theme
 		return Entry(id: theme.rawValue, name: theme.label, style: style)
-	}
+	} + collection
 	private(set) var custom = [Entry]()
 	private(set) var root: URL?
 	private(set) var loading = false
@@ -91,7 +95,8 @@ import Observation
 	func validName(_ name: String, renaming id: String? = nil) -> Bool {
 		let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
 		return !trimmed.isEmpty && !entries.contains {
-			$0.id != id && $0.name.localizedCaseInsensitiveCompare(trimmed) == .orderedSame
+			$0.id != id && $0.name.localizedCaseInsensitiveCompare(trimmed) == .orderedSame &&
+				!(id != nil && $0.builtIn && custom.contains { $0.id == id && $0.name == trimmed })
 		}
 	}
 

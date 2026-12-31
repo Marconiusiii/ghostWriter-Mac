@@ -1,6 +1,874 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+		"Dark green headings and warm black text on cream." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Dunkelgrüne Überschriften und Text in warmem Schwarz auf Cremeweiß."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Dunkelgrüne Überschriften und Text in warmem Schwarz auf Cremeweiss."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados verde oscuro y texto en negro cálido sobre fondo crema."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Donkergroene koppen en tekst in warm zwart op crème."
+					}
+				}
+			}
+		},
+		"Mint headings and cream text on dark brown." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Mintgrüne Überschriften und cremefarbener Text auf Dunkelbraun."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Mintgrüne Überschriften und cremefarbener Text auf Dunkelbraun."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados verde menta y texto de color crema sobre marrón oscuro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Mintgroene koppen en crèmekleurige tekst op donkerbruin."
+					}
+				}
+			}
+		},
+		"Navy headings and black text on white." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Marineblaue Überschriften und schwarzer Text auf Weiß."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Marineblaue Überschriften und schwarzer Text auf Weiss."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados azul marino y texto negro sobre blanco."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Marineblauwe koppen en zwarte tekst op wit."
+					}
+				}
+			}
+		},
+		"Yellow headings and white text on black." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Gelbe Überschriften und weißer Text auf Schwarz."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Gelbe Überschriften und weisser Text auf Schwarz."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados amarillos y texto blanco sobre negro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Gele koppen en witte tekst op zwart."
+					}
+				}
+			}
+		},
+		"Word’s standard fonts, headings and paragraph spacing." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Standardschriftarten, Überschriften und Absatzabstände von Word."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Standardschriftarten, Überschriften und Absatzabstände von Word."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Fuentes, encabezados y espaciado entre párrafos predeterminados de Word."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Standaardlettertypen, koppen en alinea-afstand van Word."
+					}
+				}
+			}
+		},
+		"Copper Lantern" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Kupferlaterne"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Kupferlaterne"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Farol de cobre"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Koperen lantaarn"
+					}
+				}
+			}
+		},
+		"Nightshade" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Nachtschatten"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Nachtschatten"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Belladona"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Nachtschade"
+					}
+				}
+			}
+		},
+		"Coastal Fog" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Küstennebel"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Küstennebel"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Niebla costera"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Kustmist"
+					}
+				}
+			}
+		},
+		"%@ (Custom)" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "%@ (Eigener Stil)"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "%@ (Eigener Stil)"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "%@ (Personalizado)"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "%@ (Aangepast)"
+					}
+				}
+			}
+		},
+		"Palatino text with copper Optima headings on ivory. Dark Mode uses peach headings on dark brown." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino mit kupferfarbenen Überschriften in Optima auf Elfenbein. Im Dunkelmodus sind die Überschriften pfirsichfarben auf Dunkelbraun."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino mit kupferfarbenen Überschriften in Optima auf Elfenbein. Im Dunkelmodus sind die Überschriften pfirsichfarben auf Dunkelbraun."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Texto en Palatino con encabezados en Optima de color cobre sobre fondo marfil. En modo oscuro, encabezados de color melocotón sobre marrón oscuro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino met koperkleurige koppen in Optima op ivoorwit. In de donkere modus zijn de koppen perzikkleurig op donkerbruin."
+					}
+				}
+			}
+		},
+		"Avenir Next with purple Baskerville headings and raspberry links. Dark Mode uses lavender on deep purple." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit violetten Überschriften in Baskerville und himbeerroten Links. Im Dunkelmodus Lavendel auf Dunkelviolett."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit violetten Überschriften in Baskerville und himbeerroten Links. Im Dunkelmodus Lavendel auf Dunkelviolett."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next con encabezados morados en Baskerville y enlaces de color frambuesa. En modo oscuro, lavanda sobre morado intenso."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next met paarse koppen in Baskerville en framboosrode links. In de donkere modus lavendel op donkerpaars."
+					}
+				}
+			}
+		},
+		"Helvetica Neue with teal headings and airy spacing. Dark Mode uses mint on dark blue-green." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue mit petrolfarbenen Überschriften und viel Abstand. Im Dunkelmodus Mintgrün auf dunklem Blaugrün."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue mit petrolfarbenen Überschriften und viel Abstand. Im Dunkelmodus Mintgrün auf dunklem Blaugrün."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue con encabezados en verde azulado y espaciado amplio. En modo oscuro, verde menta sobre azul verdoso oscuro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue met blauwgroene koppen en ruime witruimte. In de donkere modus mintgroen op donkerblauwgroen."
+					}
+				}
+			}
+		},
+		"Large Arial text with bold underlines and navy headings. Dark Mode uses pale blue headings on charcoal." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Große Arial-Schrift mit kräftigen Unterstreichungen und marineblauen Überschriften. Im Dunkelmodus hellblaue Überschriften auf Anthrazit."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Grosse Arial-Schrift mit kräftigen Unterstreichungen und marineblauen Überschriften. Im Dunkelmodus hellblaue Überschriften auf Anthrazit."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial de gran tamaño con subrayados gruesos y encabezados azul marino. En modo oscuro, encabezados en azul claro sobre gris oscuro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Grote Arial-letters met dikke onderstrepingen en marineblauwe koppen. In de donkere modus lichtblauwe koppen op antraciet."
+					}
+				}
+			}
+		},
+		"Helvetica Neue with dark green headings and warm black text." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue mit dunkelgrünen Überschriften und Text in warmem Schwarz."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue mit dunkelgrünen Überschriften und Text in warmem Schwarz."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue con encabezados verde oscuro y texto en negro cálido."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue met donkergroene koppen en tekst in warm zwart."
+					}
+				}
+			}
+		},
+		"Avenir Next with forest green and deep teal headings." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit waldgrünen und dunkelpetrolfarbenen Überschriften."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit waldgrünen und dunkelpetrolfarbenen Überschriften."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next con encabezados en verde bosque y verde azulado oscuro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next met bosgroene en donkerblauwgroene koppen."
+					}
+				}
+			}
+		},
+		"Georgia with burgundy Baskerville headings and italic quotations." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Georgia mit bordeauxroten Überschriften in Baskerville und kursiven Zitaten."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Georgia mit bordeauxroten Überschriften in Baskerville und kursiven Zitaten."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Georgia con encabezados en Baskerville de color burdeos y citas en cursiva."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Georgia met bordeauxrode koppen in Baskerville en cursieve citaten."
+					}
+				}
+			}
+		},
+		"Helvetica Neue with navy and blue headings and wide text columns." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue mit marineblauen und blauen Überschriften und breiten Textspalten."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue mit marineblauen und blauen Überschriften und breiten Textspalten."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue con encabezados en azul marino y azul y columnas de texto anchas."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue met marineblauwe en blauwe koppen en brede tekstkolommen."
+					}
+				}
+			}
+		},
+		"Palatino with copper and ochre Optima headings." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino mit kupferfarbenen und ockerfarbenen Überschriften in Optima."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino mit kupferfarbenen und ockerfarbenen Überschriften in Optima."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino con encabezados en Optima de color cobre y ocre."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Palatino met koperkleurige en okergele koppen in Optima."
+					}
+				}
+			}
+		},
+		"Avenir Next with aubergine and raspberry Baskerville headings." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit auberginefarbenen und himbeerroten Überschriften in Baskerville."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit auberginefarbenen und himbeerroten Überschriften in Baskerville."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next con encabezados en Baskerville de color berenjena y frambuesa."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next met auberginekleurige en framboosrode koppen in Baskerville."
+					}
+				}
+			}
+		},
+		"Blue-gray Helvetica Neue with teal Avenir Next headings and extra paragraph spacing." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Blaugraue Helvetica Neue mit petrolfarbenen Überschriften in Avenir Next und zusätzlichem Absatzabstand."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Blaugraue Helvetica Neue mit petrolfarbenen Überschriften in Avenir Next und zusätzlichem Absatzabstand."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Helvetica Neue en gris azulado con encabezados en Avenir Next de color verde azulado y mayor espacio entre párrafos."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Blauwgrijze Helvetica Neue met blauwgroene koppen in Avenir Next en extra ruimte tussen alinea’s."
+					}
+				}
+			}
+		},
+		"Black Verdana on white with generous line spacing." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Schwarze Verdana auf Weiß mit großzügigem Zeilenabstand."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Schwarze Verdana auf Weiss mit grosszügigem Zeilenabstand."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Verdana en negro sobre blanco con interlineado amplio."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Zwarte Verdana op wit met ruime regelafstand."
+					}
+				}
+			}
+		},
+		"18-point Arial with extra spacing and headings up to 28 points." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial in 18 Punkt mit mehr Abstand und Überschriften bis 28 Punkt."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial in 18 Punkt mit mehr Abstand und Überschriften bis 28 Punkt."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial de 18 puntos con espaciado amplio y encabezados de hasta 28 puntos."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial van 18 punten met extra ruimte en koppen tot 28 punten."
+					}
+				}
+			}
+		},
+		"Dark green headings and blue links on cream. Helvetica Neue throughout." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Dunkelgrüne Überschriften und blaue Links auf Cremeweiß. Durchgehend Helvetica Neue."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Dunkelgrüne Überschriften und blaue Links auf Cremeweiss. Durchgehend Helvetica Neue."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados verde oscuro y enlaces azules sobre fondo crema. Todo el texto en Helvetica Neue."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Donkergroene koppen en blauwe links op crème. Alle tekst in Helvetica Neue."
+					}
+				}
+			}
+		},
+		"Avenir Next with forest green headings and teal links on warm white." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit waldgrünen Überschriften und petrolfarbenen Links auf warmem Weiß."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next mit waldgrünen Überschriften und petrolfarbenen Links auf warmem Weiss."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next con encabezados verde bosque y enlaces en verde azulado sobre blanco cálido."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Avenir Next met bosgroene koppen en blauwgroene links op warm wit."
+					}
+				}
+			}
+		},
+		"Gold Baskerville headings and cream Georgia text on deep navy." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Goldene Überschriften in Baskerville und cremefarbener Text in Georgia auf dunklem Marineblau."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Goldene Überschriften in Baskerville und cremefarbener Text in Georgia auf dunklem Marineblau."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados dorados en Baskerville y texto de color crema en Georgia sobre azul marino intenso."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Goudkleurige koppen in Baskerville en crèmekleurige tekst in Georgia op diep marineblauw."
+					}
+				}
+			}
+		},
+		"Navy Helvetica Neue headings and blue links on cool white." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Marineblaue Überschriften in Helvetica Neue und blaue Links auf kühlem Weiß."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Marineblaue Überschriften in Helvetica Neue und blaue Links auf kühlem Weiss."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados azul marino en Helvetica Neue y enlaces azules sobre blanco frío."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Marineblauwe koppen in Helvetica Neue en blauwe links op koel wit."
+					}
+				}
+			}
+		},
+		"Copper Optima headings and dark brown Palatino text on ivory." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Kupferfarbene Überschriften in Optima und dunkelbrauner Text in Palatino auf Elfenbein."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Kupferfarbene Überschriften in Optima und dunkelbrauner Text in Palatino auf Elfenbein."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados de color cobre en Optima y texto marrón oscuro en Palatino sobre fondo marfil."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Koperkleurige koppen in Optima en donkerbruine tekst in Palatino op ivoorwit."
+					}
+				}
+			}
+		},
+		"Lavender Baskerville headings and pale Avenir Next text on dark purple." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Lavendelfarbene Überschriften in Baskerville und heller Text in Avenir Next auf Dunkelviolett."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Lavendelfarbene Überschriften in Baskerville und heller Text in Avenir Next auf Dunkelviolett."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados de color lavanda en Baskerville y texto claro en Avenir Next sobre morado oscuro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Lavendelkleurige koppen in Baskerville en lichte tekst in Avenir Next op donkerpaars."
+					}
+				}
+			}
+		},
+		"Teal Avenir Next headings and blue-gray Helvetica Neue text on pale blue." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Petrolfarbene Überschriften in Avenir Next und blaugrauer Text in Helvetica Neue auf Hellblau."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Petrolfarbene Überschriften in Avenir Next und blaugrauer Text in Helvetica Neue auf Hellblau."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Encabezados en verde azulado en Avenir Next y texto gris azulado en Helvetica Neue sobre azul claro."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Blauwgroene koppen in Avenir Next en blauwgrijze tekst in Helvetica Neue op lichtblauw."
+					}
+				}
+			}
+		},
+		"Black Verdana on white with blue links and bold table borders." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Schwarze Verdana auf Weiß mit blauen Links und kräftigen Tabellenrahmen."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Schwarze Verdana auf Weiss mit blauen Links und kräftigen Tabellenrahmen."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Verdana en negro sobre blanco con enlaces azules y bordes de tabla gruesos."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Zwarte Verdana op wit met blauwe links en dikke tabelranden."
+					}
+				}
+			}
+		},
+		"30-point Arial text with 40-point navy headings on white." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial in 30 Punkt mit marineblauen Überschriften in 40 Punkt auf Weiß."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial in 30 Punkt mit marineblauen Überschriften in 40 Punkt auf Weiss."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Texto en Arial de 30 puntos con encabezados azul marino de 40 puntos sobre blanco."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Arial van 30 punten met marineblauwe koppen van 40 punten op wit."
+					}
+				}
+			}
+		},
     "" : {
 
     },

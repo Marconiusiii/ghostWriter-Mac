@@ -97,7 +97,7 @@ struct ExportSheet: View {
 				defer { exporting = false }
 				do {
 					if request.format == .word && !stylesheet.isEmpty {
-						guard !store.disconnected else { throw DocumentAvailability.unavailable }
+						guard !store.disconnected || BuiltInExportTheme.find(stylesheet) != nil else { throw DocumentAvailability.unavailable }
 						request.wordTheme = try await WordStylesheetLoader.loadSelection(stylesheet, in: store.root)
 					}
 					guard try await save(request, source: source, target: target, language: language,

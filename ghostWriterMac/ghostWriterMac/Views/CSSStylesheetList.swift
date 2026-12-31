@@ -13,6 +13,14 @@ struct CSSStylesheetList: View {
 
 	private var idle: Bool { !busy && !importing && draft == nil && removing == nil && failure == nil }
 
+	private func row(_ entry: DocumentStyle.Entry) -> some View {
+		let label = settings.defaultStyle.key == entry.id ? String(localized: "\(entry.name), Default") : entry.name
+		return Text(verbatim: label)
+			.ghostRow()
+			.tag(entry.id)
+			.accessibilityActions { CSSStylesheetActions(commands: commands(for: entry.id)) }
+	}
+
 	var body: some View {
 		let actions = commands(for: selection)
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
@@ -22,11 +30,16 @@ struct CSSStylesheetList: View {
 				Button("Import Stylesheet…", action: actions.startImport).ghostPrimary()
 			}
 			VStack(spacing: 0) {
-				List(entries, selection: $selection) { entry in
-					let label = settings.defaultStyle.key == entry.id ? String(localized: "\(entry.name), Default") : entry.name
-					Text(verbatim: label)
-						.ghostRow()
-						.accessibilityActions { CSSStylesheetActions(commands: commands(for: entry.id)) }
+				let personal = entries.filter { $0.style.choice == .custom }
+				List(selection: $selection) {
+					Section {
+						ForEach(entries.filter { $0.style.choice != .custom }) { entry in row(entry) }
+					} header: { Text("Built-in Styles").ghostHeading() }
+					if !personal.isEmpty {
+						Section {
+							ForEach(personal) { entry in row(entry) }
+						} header: { Text("Custom Styles").ghostHeading() }
+					}
 				}
 				.ghostList("CSS Stylesheets")
 				.onDeleteCommand(perform: idle ? actions.remove : nil)
@@ -61,13 +74,7 @@ struct CSSStylesheetList: View {
 				}
 				if let description = entries.first(where: { $0.id == selection })?.style.styleDescription {
 					Divider()
-					VStack(alignment: .leading, spacing: GhostSpace.row) {
-						Text("Description").ghostHeading()
-						Text(verbatim: description)
-							.fixedSize(horizontal: false, vertical: true)
-					}
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(GhostSpace.row)
+					ThemeDescription(text: description)
 				}
 			}
 			.background(GhostPalette.panel)

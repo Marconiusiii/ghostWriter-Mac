@@ -3,6 +3,8 @@ import Foundation
 enum BuiltInStylesheetChecks {
 	static func checkCollectionCSS(_ css: String, stem: String) throws {
 		let originals: [String: HTMLExportStyle] = ["ghostWriter": .ghostWriter, "Evergreen": .theme(.evergreen),
+			"CopperLantern": .theme(.copperLantern), "CoastalFog": .theme(.coastalFog),
+			"Nightshade": .theme(.nightshade), "LargePrint": .theme(.largePrint),
 			"MidnightLibrary": .theme(.midnightLibrary), "Blueprint": .theme(.blueprint), "HighContrast": .theme(.highContrast)]
 		if let original = originals[stem] {
 			try verify(css == HTMLTemplate.exportStylesheet(for: original) + "\n", stem)
@@ -46,7 +48,7 @@ enum BuiltInStylesheetChecks {
 		defer { defaults.removePersistentDomain(forName: suite) }
 		let settings = AppSettings(defaults: defaults)
 		let entries = DocumentStyle.entries([])
-		try verify(entries.map(\.name) == ["ghostWriter", "Standard", "Evergreen", "Midnight Library", "Blueprint", "High Contrast", "None"])
+		try verify(entries.map(\.name) == ["ghostWriter", "Standard", "Evergreen", "Midnight Library", "Blueprint", "Copper Lantern", "Nightshade", "Coastal Fog", "High Contrast", "Large Print", "None"])
 		var minimumText = Double.infinity
 		var minimumBoundary = Double.infinity
 		for theme in BuiltInStylesheet.allCases {
@@ -58,6 +60,11 @@ enum BuiltInStylesheetChecks {
 			try verify(resolved == .theme(theme))
 			let sample = try await restored.sampleDocument()
 			try checkCSS(sample, theme: theme)
+			if theme == .largePrint {
+				let preview = HTMLTemplate.document(title: theme.name, body: "<p>Hello</p>", baseFontPointSize: 22, baseStyle: resolved)
+				try verify(preview.contains("--reader-font-size: 22.0px") && preview.contains("calc(var(--reader-font-size) * 1.5)"))
+				try verify(!HTMLTemplate.exportStylesheet(for: resolved).contains("--reader-font-size"))
+			}
 			try verify(sample.contains("<table tabindex=\"0\">") && sample.contains("<ul>"))
 			let css = HTMLTemplate.exportStylesheet(for: resolved)
 			try verify(!css.contains("@import") && !css.contains("url("))

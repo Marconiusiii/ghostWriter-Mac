@@ -5,7 +5,10 @@ nonisolated struct PresentationStyleFile: Codable, Sendable, Equatable, Identifi
 	let id: String
 	var name: String
 	var style: PresentationStyle
-	var builtIn: Bool { PowerPointTheme(rawValue: id) != nil }
+	var builtIn: Bool { PowerPointTheme(rawValue: id) != nil || BuiltInExportTheme.find(id) != nil }
+	var displayName: String {
+		builtIn ? name : BuiltInExportTheme.personalName(name, alongside: PowerPointTheme.allCases.map(\.label))
+	}
 
 	init(id: String = UUID().uuidString, name: String, style: PresentationStyle) {
 		version = 1

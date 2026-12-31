@@ -10,7 +10,7 @@ nonisolated enum WordStylesheetPreviewRenderer {
 		init?(root: URL, filename: String?, entries: [WordStylesheetLoader.Choice]) {
 			guard let filename else { return nil }
 			let choice = entries.first { $0.filename == filename }
-			guard filename.isEmpty || (choice?.version != nil && choice?.error == nil) else { return nil }
+			guard filename.isEmpty || BuiltInExportTheme.find(filename) != nil || (choice?.version != nil && choice?.error == nil) else { return nil }
 			self.root = root
 			self.filename = filename
 			version = choice?.version

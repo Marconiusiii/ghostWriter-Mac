@@ -42,7 +42,7 @@ struct StylerLibraryView: View {
 				CSSStylesheetPreview(entry: entries.first { $0.id == cssSelection })
 			} else if category == .word {
 				WordStylesheetList(library: library, entries: $wordEntries, selection: $wordSelection)
-				WordStylesheetPreview(selection: library.disconnected ? nil : .init(
+				WordStylesheetPreview(selection: .init(
 					root: library.root, filename: wordSelection, entries: wordEntries))
 			} else {
 				VStack(alignment: .leading, spacing: GhostSpace.section) {
@@ -138,5 +138,18 @@ struct StylerLibraryView: View {
 				request = .init(mode: .rename, source: current, root: store.root)
 			}
 		}
+	}
+}
+
+struct ThemeDescription: View {
+	let text: String
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: GhostSpace.row) {
+			Text("Description").ghostHeading()
+			Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.padding(GhostSpace.row)
 	}
 }

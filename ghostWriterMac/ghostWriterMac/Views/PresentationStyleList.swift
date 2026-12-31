@@ -24,11 +24,22 @@ struct PresentationStyleList: View {
 	}
 
 	private func row(_ entry: Entry) -> some View {
-		Text(verbatim: entry.name)
+		Text(verbatim: entry.displayName)
 			.ghostRow()
 			.tag(entry.id)
 			.accessibilityAction(.default) { open(entry) }
 			.accessibilityActions { actions(entry) }
+	}
+
+	private var description: String? {
+		if let theme = BuiltInExportTheme.find(selection) { return theme.slideDescription }
+		guard let selection, let preset = PowerPointTheme(rawValue: selection) else { return nil }
+		switch preset {
+		case .warmPaper: return String(localized: "Dark green headings and warm black text on cream.")
+		case .midnight: return String(localized: "Mint headings and cream text on dark brown.")
+		case .highContrastLight: return String(localized: "Navy headings and black text on white.")
+		case .highContrastDark: return String(localized: "Yellow headings and white text on black.")
+		}
 	}
 
 	var body: some View {
@@ -62,6 +73,10 @@ struct PresentationStyleList: View {
 				Text("\(store.entries.count) styles").font(GhostType.detail)
 			}
 			.padding(GhostSpace.row)
+			if let description {
+				Divider()
+				ThemeDescription(text: description)
+			}
 		}
 		.background(GhostPalette.panel)
 	}

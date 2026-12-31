@@ -64,6 +64,10 @@ nonisolated enum HTMLTemplate {
 		case .ghostWriter: return "<style>" + stylesheet(baseFontPointSize: size) + builtInAccessibility + "\n" + noteLinkStyles + "</style>"
 		case .standard, .theme:
 			let base = String(format: "%.1f", max(12, size))
+			if style == .theme(.largePrint) {
+				let sizing = "html { --reader-font-size: \(base)px; font-size: calc(var(--reader-font-size) * 1.5); }"
+				return "<style>" + exportStylesheet(for: style) + "\n" + sizing + "</style>"
+			}
 			return "<style>" + exportStylesheet(for: style) + "\nhtml { font-size: \(base)px; }</style>"
 		case .custom: return "<style>" + exportStylesheet(for: style) + "</style>"
 		}

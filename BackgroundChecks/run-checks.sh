@@ -23,6 +23,14 @@ if [[ ! -L build/Checks/tables ]]; then
 	ln -s "../Build/Products/Debug/ghostWriter Markdown.app/Contents/Resources/tables" build/Checks/tables
 fi
 [[ build/Checks/tables -ef "$resources/tables" ]]
+for source in "$sourceRoot"/Resources/{PresentationStyles,WordStyles,CSSStyles}/*; do
+	name=$(basename "$source")
+	cmp "$source" "$resources/$name"
+	if [[ ! -L "build/Checks/$name" ]]; then
+		ln -s "$resources/$name" "build/Checks/$name"
+	fi
+	[[ "build/Checks/$name" -ef "$resources/$name" ]]
+done
 xcrun swiftc -parse-as-library -enable-bare-slash-regex -default-isolation MainActor -module-cache-path "$PWD/build/Checks/Modules" \
 	-I "$louis/module" "$louis/liblouis.a" "$sourceRoot"/Braille/*.swift \
 	-I "$products" "$products/ZIPFoundation.o" "$sourceRoot"/PowerPoint/*.swift "$sourceRoot"/Word/*.swift "$sourceRoot"/Markdown/*.swift "$sourceRoot"/Export/*.swift \

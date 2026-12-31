@@ -32,10 +32,12 @@ struct WordStylesheetActions: View {
 				Button("Duplicate…") { commands.perform(.duplicate) }
 					.keyboardShortcut(shortcuts ? KeyboardShortcut("d") : nil)
 			}
-			Button("Rename…") { commands.perform(.rename) }
-			Button("Show in Finder") { commands.perform(.reveal) }
-			Button("Delete…", role: .destructive) { commands.perform(.delete) }
-				.keyboardShortcut(shortcuts ? KeyboardShortcut(.delete, modifiers: .command) : nil)
+			if entry.builtIn == nil {
+				Button("Rename…") { commands.perform(.rename) }
+				Button("Show in Finder") { commands.perform(.reveal) }
+				Button("Delete…", role: .destructive) { commands.perform(.delete) }
+					.keyboardShortcut(shortcuts ? KeyboardShortcut(.delete, modifiers: .command) : nil)
+			}
 		}
 	}
 }
@@ -60,7 +62,7 @@ struct WordStylesheetSheet: View {
 	init(request: Request, submit: @escaping (String) async throws -> Void) {
 		self.request = request
 		self.submit = submit
-		_name = State(initialValue: request.action == .duplicate ? String(localized: "\(request.entry.name) Copy") : request.entry.name)
+		_name = State(initialValue: request.action == .duplicate ? String(localized: "\(request.entry.name) Copy") : request.entry.baseName)
 	}
 
 	private var title: String { String(localized: "\(NSLocalizedString(request.action.rawValue, comment: "")) Word Stylesheet") }

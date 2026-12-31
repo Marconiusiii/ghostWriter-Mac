@@ -22,7 +22,7 @@ struct PresentationStylePicker: View {
 	var body: some View {
 		Picker("Presentation Style", selection: Binding(get: { store.selectedID }, set: store.select)) {
 			ForEach(store.entries) { entry in
-				Text(verbatim: entry.name).tag(entry.id)
+				Text(verbatim: entry.displayName).tag(entry.id)
 			}
 		}
 		.pickerStyle(.menu)

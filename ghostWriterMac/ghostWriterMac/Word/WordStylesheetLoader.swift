@@ -40,6 +40,8 @@ nonisolated enum WordStylesheetLoader {
 
 	static func loadSelection(_ filename: String, in root: URL) async throws -> WordExportTheme? {
 		guard !filename.isEmpty else { return nil }
+		try Task.checkCancellation()
+		if let theme = BuiltInExportTheme.find(filename) { return try theme.wordStyle() }
 		do {
 			guard let theme = try await load(in: root, filename: filename) else {
 				throw WordThemeError.invalid(String(localized: "The file is no longer available. Choose another stylesheet or Standard Word output."))
@@ -49,20 +51,53 @@ nonisolated enum WordStylesheetLoader {
 		catch { throw WordThemeError.invalid(String(localized: "\(filename): \(error.localizedDescription)")) }
 	}
 
+	static let bundled = BuiltInExportTheme.allCases.map { Choice(filename: $0.id) }
+
+	// An unchanged legacy example uses the bundled row. Never merge a modified file by name.
+	static func combined(_ files: [Choice]) -> [Choice] {
+		bundled + files.filter { !$0.originalSample }
+	}
+
+	static func selectionID(_ filename: String, in files: [Choice]) -> String {
+		if filename == "Large Print.json", files.contains(where: { $0.originalSample }) {
+			return BuiltInExportTheme.largePrint.id
+		}
+		return filename
+	}
+
 	struct Choice: Identifiable, Equatable, Sendable {
 		var filename: String
 		var error: String?
 		var version: Version?
 		var id: String { filename }
-		var name: String { filename == "Large Print.json" ? String(localized: "Large Print") : String(filename.dropLast(5)) }
+		var originalSample = false
+		var builtIn: BuiltInExportTheme? { BuiltInExportTheme.find(filename) }
+		var baseName: String { builtIn?.name ?? String(filename.dropLast(5)) }
+		var name: String {
+			if let builtIn { return builtIn.name }
+			return BuiltInExportTheme.personalName(baseName)
+		}
 	}
 
-	static func choices(in root: URL) async throws -> [Choice] {
+	// Only a request to manage personal styles should create a Library folder.
+	static func personalFolder(in root: URL) throws -> URL {
+		let folder = try prepare(in: root)
+		let marker = folder.appendingPathComponent(markerName)
+		if !FileManager.default.fileExists(atPath: marker.path),
+			!FileManager.default.fileExists(atPath: folder.appendingPathComponent(pendingMarker).path) {
+			try Data().write(to: marker, options: .withoutOverwriting)
+		}
+		return folder
+	}
+
+	static func choices(in root: URL, installExample: Bool = true) async throws -> [Choice] {
+		try Task.checkCancellation()
+		if !installExample && !FileManager.default.fileExists(atPath: directory(in: root).path) { return [] }
 		let folder = try prepare(in: root)
 		let sample = folder.appendingPathComponent("Large Print.json")
 		// Install the optional example once per library; respect subsequent deletion.
 		let marker = folder.appendingPathComponent(markerName)
-		if !FileManager.default.fileExists(atPath: marker.path),
+		if installExample, !FileManager.default.fileExists(atPath: marker.path),
 			!FileManager.default.fileExists(atPath: folder.appendingPathComponent(pendingMarker).path) {
 			if !FileManager.default.fileExists(atPath: sample.path),
 				!FileManager.default.fileExists(atPath: folder.appendingPathComponent(".Large Print.json.icloud").path) {
@@ -77,10 +112,11 @@ nonisolated enum WordStylesheetLoader {
 		for url in urls {
 			try Task.checkCancellation()
 			do {
-				guard try await load(in: root, filename: url.lastPathComponent, checkedFolder: true) != nil else {
+				guard let style = try await load(in: root, filename: url.lastPathComponent, checkedFolder: true) else {
 					throw WordThemeError.invalid(String(localized: "The stylesheet is no longer available."))
 				}
-				result.append(Choice(filename: url.lastPathComponent, version: try Version(url)))
+				let original = url.lastPathComponent == sample.lastPathComponent && style == (try? BuiltInExportTheme.largePrint.wordStyle())
+				result.append(Choice(filename: url.lastPathComponent, version: try Version(url), originalSample: original))
 			} catch is CancellationError { throw CancellationError() }
 			catch { result.append(Choice(filename: url.lastPathComponent, error: error.localizedDescription, version: try? Version(url))) }
 		}
@@ -122,7 +158,7 @@ nonisolated enum WordStylesheetLoader {
 
 	private static func destination(_ name: String, in root: URL) throws -> URL {
 		let filename = try filename(for: name)
-		let folder = try prepare(in: root)
+		let folder = try personalFolder(in: root)
 		let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
 		guard !names.contains(where: {
 			$0.caseInsensitiveCompare(filename) == .orderedSame ||

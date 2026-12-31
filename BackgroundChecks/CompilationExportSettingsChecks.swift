@@ -32,6 +32,25 @@ enum CompilationExportSettingsChecks {
 		settings.eBrailleCopyrightDate = "2025"
 		_ = try await WordStylesheetLoader.choices(in: storage.root)
 		settings.wordStylesheet = "Large Print.json"
+		for theme in BuiltInExportTheme.allCases {
+			let before = settings.wordStylesheet
+			settings.wordStylesheet = theme.id
+			var group = CompilationExportSettings()
+			for format in [DocumentExportFormat.word, .powerPoint] {
+				group.format = format
+				group.prepare(settings: settings, language: "en")
+				let presentation = try theme.presentation()
+				let request = group.request(settings: settings, presentation: presentation)
+				let target = root.appendingPathComponent(format.filename(for: theme.stem))
+				try await request.write(title: "Volume", sources: sources, root: storage.root, to: target, canWriteCompanion: false)
+				let part = format == .word ? "word/styles.xml" : "ppt/theme/theme1.xml"
+				let xml = try WordPackage.entries(from: Data(contentsOf: target), paths: [part])
+				let styles = String(decoding: xml[part] ?? Data(), as: UTF8.self)
+				try verify(styles.contains(presentation[.body].family), theme.name)
+				if format == .powerPoint { try verify(styles.contains(presentation[color: .heading]), theme.name) }
+			}
+			settings.wordStylesheet = before
+		}
 		var presentation = PresentationStyle()
 		presentation[color: .header] = "232456"
 		var session = CompilationExportSettings()

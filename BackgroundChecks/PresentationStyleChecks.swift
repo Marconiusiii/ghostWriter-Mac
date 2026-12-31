@@ -16,6 +16,15 @@ enum PresentationStyleChecks {
 		let store = PresentationStyleStore(defaults: defaults)
 		await store.connect(to: root)
 		try verify(store.selected.style.theme == .midnight)
+		try verify(store.entries.count == PowerPointTheme.allCases.count + BuiltInExportTheme.allCases.count)
+		for theme in BuiltInExportTheme.allCases {
+			store.select(theme.id)
+			let restored = PresentationStyleStore(defaults: defaults).selected
+			try verify(restored.builtIn && restored.id == theme.id && restored.name == theme.name)
+			try verify(try restored.style == theme.presentation())
+			try verify(!store.validName(theme.name))
+		}
+		store.select(PowerPointTheme.midnight.rawValue)
 		try await checkDesigner(store: store, root: root)
 		var style = store.selected.style
 		style[.body].family = "Georgia"

@@ -22,13 +22,18 @@ struct WordExportOptions: View {
 	@State private var ready = false
 	@State private var revision = UUID()
 
+	private var selection: String {
+		WordStylesheetLoader.selectionID(settings.wordStylesheet, in: choices)
+	}
+
 	var body: some View {
-		Picker("Word Stylesheet", selection: $settings.wordStylesheet) {
+		let available = WordStylesheetLoader.combined(choices)
+		Picker("Word Stylesheet", selection: Binding(get: { selection }, set: { settings.wordStylesheet = $0 })) {
 			Text("Standard Word output").tag("")
-			ForEach(choices) { choice in
+			ForEach(available) { choice in
 				Text(verbatim: choice.name).tag(choice.filename)
 			}
-			if !settings.wordStylesheet.isEmpty && !choices.contains(where: { $0.id == settings.wordStylesheet }) {
+			if !selection.isEmpty && !available.contains(where: { $0.id == selection }) {
 				Text(verbatim: settings.wordStylesheet).tag(settings.wordStylesheet)
 			}
 		}
@@ -45,9 +50,12 @@ struct WordExportOptions: View {
 		}
 
 		Button("Show Stylesheets in Finder") {
-			if let root, !NSWorkspace.shared.open(WordStylesheetLoader.directory(in: root)) {
+			guard let root else { return }
+			do {
+				let folder = try WordStylesheetLoader.personalFolder(in: root)
+				if NSWorkspace.shared.open(folder) { return }
 				failure = String(localized: "Could not open Word Stylesheets. Check your Library folder in Finder.")
-			}
+			} catch { failure = error.localizedDescription }
 		}
 		.ghostControl()
 		.disabled(!ready)
@@ -69,7 +77,7 @@ struct WordExportOptions: View {
 		failure = nil
 		guard let root else { return }
 		do {
-			let updated = try await WordStylesheetLoader.choices(in: root)
+			let updated = try await WordStylesheetLoader.choices(in: root, installExample: false)
 			try Task.checkCancellation()
 			choices = updated
 			ready = true

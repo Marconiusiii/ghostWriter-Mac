@@ -34,7 +34,7 @@ struct NewPresentationStyleView: View {
 			}
 			if request.mode != .rename {
 				Picker("Based On", selection: $base) {
-					ForEach(store.entries) { entry in Text(verbatim: entry.name).tag(entry.id) }
+					ForEach(store.entries) { entry in Text(verbatim: entry.displayName).tag(entry.id) }
 				}
 				.pickerStyle(.menu)
 				.ghostControl()

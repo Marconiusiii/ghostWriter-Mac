@@ -16,7 +16,9 @@ struct WordStylesheetList: View {
 	@State private var operationError: String?
 	@State private var revision = UUID()
 
-	private var selected: Loader.Choice? { entries.first { $0.id == selection } }
+	private var defaultID: String { Loader.selectionID(settings.wordStylesheet, in: entries) }
+	private var styles: [Loader.Choice] { Loader.combined(entries) }
+	private var selected: Loader.Choice? { styles.first { $0.id == selection } }
 	private var available: Bool { !library.disconnected && !library.working }
 	private var idle: Bool { available && !saving && !importing && request == nil }
 
@@ -35,8 +37,16 @@ struct WordStylesheetList: View {
 			if let error { Text(verbatim: error) }
 			VStack(spacing: 0) {
 				List(selection: $selection) {
-					row(nil)
-					ForEach(entries) { entry in row(entry) }
+					Section {
+						row(nil)
+						ForEach(Loader.bundled) { entry in row(entry) }
+					} header: { Text("Built-in Styles").ghostHeading() }
+					let personal = entries.filter { !$0.originalSample }
+					if !personal.isEmpty {
+						Section {
+							ForEach(personal) { entry in row(entry) }
+						} header: { Text("Custom Styles").ghostHeading() }
+					}
 				}
 				.ghostList("Word Stylesheets")
 				.contextMenu(forSelectionType: String.self) { ids in
@@ -50,7 +60,9 @@ struct WordStylesheetList: View {
 						if commands.canSetDefault {
 							Button("Set as Default") { commands.perform(.use) }.ghostSecondary()
 						}
-						if selected != nil {
+						if selected?.builtIn != nil {
+							Button("Duplicate…") { commands.perform(.duplicate) }.ghostSecondary()
+						} else if selected != nil {
 							Button("Rename…") { commands.perform(.rename) }.ghostSecondary()
 						}
 					}
@@ -58,15 +70,22 @@ struct WordStylesheetList: View {
 					ViewThatFits(in: .horizontal) {
 						HStack(spacing: GhostSpace.row) {
 							styleActions
-							if selected != nil { reveal }
+							if selected != nil && selected?.builtIn == nil { reveal }
 						}
 						VStack(alignment: .leading, spacing: GhostSpace.row) {
 							styleActions
-							if selected != nil { reveal }
+							if selected != nil && selected?.builtIn == nil { reveal }
 						}
 					}
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(GhostSpace.row)
+				}
+				if let theme = selected?.builtIn {
+					Divider()
+					ThemeDescription(text: theme.wordDescription)
+				} else if selection == "" {
+					Divider()
+					ThemeDescription(text: String(localized: "Word’s standard fonts, headings and paragraph spacing."))
 				}
 			}
 			.background(GhostPalette.panel)
@@ -111,7 +130,7 @@ struct WordStylesheetList: View {
 	private func row(_ entry: Loader.Choice?) -> some View {
 		let id = entry?.id ?? ""
 		let name = entry?.name ?? String(localized: "Standard Word output")
-		let status = entry?.error != nil ? String(localized: "Unavailable") : settings.wordStylesheet == id ? String(localized: "Default") : ""
+		let status = entry?.error != nil ? String(localized: "Unavailable") : defaultID == id ? String(localized: "Default") : ""
 		return Text(verbatim: status.isEmpty ? name : "\(name), \(status)")
 			.ghostRow()
 			.tag(id)
@@ -121,20 +140,21 @@ struct WordStylesheetList: View {
 	}
 
 	private func commands(for id: String?) -> WordStylesheetCommands? {
-		let target = entries.first { $0.id == id }
+		let target = styles.first { $0.id == id }
 		guard id == nil || id == "" || target != nil else { return nil }
 		return WordStylesheetCommands(startImport: startImport, selection: target,
-			canSetDefault: id != nil && id != settings.wordStylesheet && target?.error == nil) { action in
+			canSetDefault: id != nil && id != defaultID && target?.error == nil) { action in
 			guard idle, let id else { return }
 			selection = id
 			error = nil
 			if action == .use {
-				if let target {
+				if let target, target.builtIn == nil {
 					do { _ = try Loader.file(target, in: library.root) }
 					catch { operationError = error.localizedDescription; return }
 				}
 				settings.wordStylesheet = id
 			} else if let target {
+				guard target.builtIn == nil || action == .duplicate else { return }
 				if action == .reveal {
 					do {
 						let file = try Loader.file(target, in: library.root)
@@ -160,8 +180,12 @@ struct WordStylesheetList: View {
 		let filename: String
 		switch action.action {
 		case .duplicate:
-			let url = try Loader.file(entry, in: action.root)
-			filename = try await Loader.add(url, in: action.root, name: name, original: entry)
+			if let theme = entry.builtIn {
+				filename = try await Loader.add(theme.resource("json"), in: action.root, name: name)
+			} else {
+				let url = try Loader.file(entry, in: action.root)
+				filename = try await Loader.add(url, in: action.root, name: name, original: entry)
+			}
 		case .rename:
 			filename = try await Loader.rename(entry, to: name, in: action.root)
 		case .delete:
@@ -183,13 +207,17 @@ struct WordStylesheetList: View {
 	}
 
 	private func refresh() async {
-		guard available else { entries = []; return }
+		guard available else {
+			entries = []
+			selection = BuiltInExportTheme.find(settings.wordStylesheet)?.id ?? ""
+			return
+		}
 		do {
-			let choices = try await Loader.choices(in: library.root)
+			let choices = try await Loader.choices(in: library.root, installExample: false)
 			try Task.checkCancellation()
 			entries = choices
 			if selection != "" && selected == nil {
-				selection = choices.contains { $0.id == settings.wordStylesheet } ? settings.wordStylesheet : ""
+				selection = styles.contains { $0.id == defaultID } ? defaultID : ""
 			}
 			error = nil
 		} catch is CancellationError {

@@ -19,8 +19,41 @@ enum WordStylesheetChecks {
 		let storage = DocumentStorage(root: root)
 		try storage.prepare()
 		let folder = WordStylesheetLoader.directory(in: storage.root)
+		typealias Loader = WordStylesheetLoader
+		let fresh = try await Loader.choices(in: storage.root, installExample: false)
+		try verify(fresh.isEmpty && Loader.combined(fresh).count == 9)
+		try verify(!FileManager.default.fileExists(atPath: folder.path))
+		try verify(try await Loader.choices(in: storage.root, installExample: false).isEmpty)
+		for theme in BuiltInExportTheme.allCases {
+			let selected = try await Loader.loadSelection(theme.id, in: root)
+			try verify(try selected == theme.wordStyle())
+			guard let preview = WordStylesheetPreviewRenderer.Selection(root: root, filename: theme.id, entries: []) else { throw CheckFailure() }
+			let document = try await WordStylesheetPreviewRenderer.document(for: preview)
+			try verify(!document.isEmpty)
+			do {
+				try await Loader.delete(Loader.Choice(filename: theme.id), in: root)
+				throw CheckFailure()
+			} catch is WordThemeError {}
+		}
 		let choices = try await WordStylesheetLoader.choices(in: storage.root)
+		// The standalone runner links to the built app. Exercise duplication with its regular file.
+		let bundled = try BuiltInExportTheme.evergreen.resource("json").resolvingSymlinksInPath()
+		let copied = try await Loader.add(bundled, in: root, name: "Evergreen")
+		let duplicated = try await Loader.choices(in: root)
+		guard let copy = duplicated.first(where: { $0.id == copied }) else { throw CheckFailure() }
+		try verify(copy.builtIn == nil && copy.name != BuiltInExportTheme.evergreen.name)
+		try verify(try await Loader.loadSelection(copied, in: root) == BuiltInExportTheme.evergreen.wordStyle())
+		try await Loader.delete(copy, in: root)
 		try verify(choices.count == 1 && choices.first?.error == nil)
+		try verify(Loader.combined(choices).count == 9)
+		try verify(Loader.selectionID("Large Print.json", in: choices) == BuiltInExportTheme.largePrint.id)
+		let sample = folder.appendingPathComponent("Large Print.json")
+		let old = try Data(contentsOf: sample)
+		try Data(#"{"version":1,"body":{"size":21}}"#.utf8).write(to: sample)
+		let modified = try await Loader.choices(in: root)
+		try verify(Loader.combined(modified).count == 10 && Loader.selectionID("Large Print.json", in: modified) == "Large Print.json")
+		try verify(try await Loader.loadSelection("Large Print.json", in: root)?.body?.size == 21)
+		try old.write(to: sample)
 		let theme = try await WordStylesheetLoader.loadSelection("Large Print.json", in: storage.root)
 		try verify(theme?.body?.size == 18)
 		try verify(try storage.items(in: storage.root).isEmpty)
