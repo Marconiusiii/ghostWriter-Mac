@@ -23,7 +23,7 @@ nonisolated struct PortableStylesheet: Codable, Equatable, Sendable, Identifiabl
 			!name.dropLast(suffix.count).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 	}
 
-	var filename: String { id.uuidString + Self.suffix }
+	var legacyFilename: String { id.uuidString + Self.suffix }
 
 	func validated() throws -> Self {
 		guard version == 1, !name.isEmpty, !name.contains("\0"), description?.contains("\0") != true,

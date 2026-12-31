@@ -52,8 +52,9 @@ enum StylesheetStorageChecks {
 		} catch StylesheetStorage.Failure.changed {}
 		try verify(try cloud.load().entries.count == 2)
 
-		let file = cloud.folder.appendingPathComponent(revised.filename)
-		let placeholder = cloud.folder.appendingPathComponent("." + revised.filename + ".icloud")
+		let file = cloud.folder.appendingPathComponent("Forest.ghostwriter-css.json")
+		let placeholder = cloud.folder.appendingPathComponent("." + file.lastPathComponent + ".icloud")
+		try verify(files.fileExists(atPath: file.path))
 		try files.moveItem(at: file, to: placeholder)
 		let pending = try cloud.load()
 		try verify(pending.problem != nil && pending.entries == [other])
@@ -69,7 +70,7 @@ enum StylesheetStorageChecks {
 		for bad in ["{", json.replacingOccurrences(of: "\"version\":1", with: "\"version\":2"),
 			json.replacingOccurrences(of: revised.css, with: "@import 'local.css';"),
 			json.replacingOccurrences(of: revised.css, with: "</style>"),
-			json.replacingOccurrences(of: revised.id.uuidString, with: UUID().uuidString)] {
+			json.replacingOccurrences(of: revised.id.uuidString, with: "invalid")] {
 			try Data(bad.utf8).write(to: file, options: .atomic)
 			let partial = try cloud.load()
 			try verify(partial.problem != nil && partial.entries == [other])
@@ -89,13 +90,21 @@ enum StylesheetStorageChecks {
 
 		let arriving = StylesheetStorage(root: root.appendingPathComponent("Arriving", isDirectory: true))
 		try files.createDirectory(at: arriving.folder, withIntermediateDirectories: true)
-		try valid.write(to: arriving.folder.appendingPathComponent(revised.filename))
+		let wrong = arriving.folder.appendingPathComponent(UUID().uuidString + Entry.suffix)
+		try valid.write(to: wrong)
+		try verify(try arriving.load().problem != nil)
+		try files.removeItem(at: wrong)
+		try valid.write(to: arriving.folder.appendingPathComponent(revised.legacyFilename))
 		try verify(StylesheetStorage.managed(arriving.folder))
 		try verify(try arriving.load().entries == [revised])
 
-		let legacy = arriving.folder.appendingPathComponent(revised.filename)
+		let legacy = arriving.folder.appendingPathComponent(revised.legacyFilename)
 		let named = arriving.folder.appendingPathComponent("Verde suave.ghostwriter-css.json")
-		try files.moveItem(at: legacy, to: named)
+		try verify(files.fileExists(atPath: legacy.path))
+		try arriving.write(revised, replacing: revised)
+		let readable = arriving.folder.appendingPathComponent("Forest.ghostwriter-css.json")
+		try verify(!files.fileExists(atPath: legacy.path) && files.fileExists(atPath: readable.path))
+		try files.moveItem(at: readable, to: named)
 		try verify(try arriving.load().entries == [revised])
 		try files.copyItem(at: named, to: legacy)
 		let conflict = try arriving.load()
@@ -106,10 +115,22 @@ enum StylesheetStorageChecks {
 		} catch StylesheetStorage.Failure.invalid {}
 		try files.removeItem(at: legacy)
 		try arriving.write(original, replacing: revised)
-		try verify(!files.fileExists(atPath: legacy.path) && files.fileExists(atPath: named.path))
+		let moss = arriving.folder.appendingPathComponent("Moss.ghostwriter-css.json")
+		try verify(!files.fileExists(atPath: named.path) && files.fileExists(atPath: moss.path))
 		try verify(try arriving.load().entries == [original])
-		try arriving.delete(original)
-		try verify(!files.fileExists(atPath: named.path))
+		let upper = Entry(id: original.id, name: "MOSS", description: original.description, css: css)
+		try arriving.write(upper, replacing: original)
+		try verify(try files.contentsOfDirectory(atPath: arriving.folder.path) == ["MOSS.ghostwriter-css.json"])
+		try arriving.delete(upper)
+		try verify(try files.contentsOfDirectory(atPath: arriving.folder.path).isEmpty)
+		try files.removeItem(at: arriving.folder)
+		let first = Entry(id: UUID(), name: "Búhos/Claros", description: nil, css: css)
+		let second = Entry(id: UUID(), name: "Búhos:Claros", description: nil, css: css)
+		try arriving.merge([first, second])
+		try arriving.merge([first, second])
+		let names = try files.contentsOfDirectory(atPath: arriving.folder.path)
+		try verify(names.contains("Búhos-Claros.ghostwriter-css.json") && names.contains("Búhos-Claros 2.ghostwriter-css.json"))
+		try verify(try arriving.load().entries.count == 2)
 
 		let personal = StylesheetStorage(root: root)
 		let waiting = root.appendingPathComponent("." + StylesheetStorage.folderName + ".icloud")

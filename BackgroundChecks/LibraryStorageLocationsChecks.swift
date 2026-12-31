@@ -201,7 +201,26 @@ enum LibraryStorageLocationsChecks {
 	}
 
 	@MainActor private static func checkStyleFolders(root: URL) async throws {
+		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+		let long = try StyleFilename.destination(for: "../" + String(repeating: "海", count: 150),
+			suffix: PortableStylesheet.suffix, in: root)
+		try verify(long.lastPathComponent.utf8.count <= 240 && !long.lastPathComponent.hasPrefix("."))
+		try verify(long.deletingLastPathComponent().path == root.path)
 		let id = UUID().uuidString
+		let reserved = try StyleFilename.destination(for: id, suffix: PortableStylesheet.suffix, in: root)
+		try verify(reserved.lastPathComponent != id + PortableStylesheet.suffix)
+		let source = root.appendingPathComponent("Source.json")
+		let occupied = root.appendingPathComponent("Occupied.json")
+		try Data("original".utf8).write(to: source)
+		try Data("existing".utf8).write(to: occupied)
+		do {
+			try CoordinatedFileAccess.coordinatedWrite(root) { _, coordinator in
+				try StyleFilename.save(Data("new".utf8), to: occupied, replacing: source, coordinator: coordinator)
+			}
+			throw CheckFailure()
+		} catch let error as CocoaError where error.code == .fileWriteFileExists {}
+		try verify(try Data(contentsOf: source) == Data("original".utf8))
+		try verify(try Data(contentsOf: occupied) == Data("existing".utf8))
 		let kinds = [
 			("CSS Stylesheets", ".ghostwriter-css", id + ".ghostwriter-css.json"),
 			("PowerPoint Styles", ".ghostwriter-styles", id + ".json"),

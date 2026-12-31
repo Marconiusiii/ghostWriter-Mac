@@ -70,7 +70,7 @@ nonisolated struct StylesheetStorage: Sendable {
 		let name = url.lastPathComponent
 		guard Entry.recognizes(name) else { throw Failure.invalid }
 		if UUID(uuidString: String(name.dropLast(Entry.suffix.count))) != nil,
-			name != entry.filename { throw Failure.invalid }
+			name != entry.legacyFilename { throw Failure.invalid }
 		return try entry.validated()
 	}
 
@@ -127,9 +127,9 @@ nonisolated struct StylesheetStorage: Sendable {
 	}
 
 	// Coordinate sibling name checks and the change together, including first creation.
-	private func update(create: Bool, _ action: (URL, Snapshot) throws -> Void) throws {
+	private func update(create: Bool, _ action: (URL, Snapshot, NSFileCoordinator) throws -> Void) throws {
 		try Task.checkCancellation()
-		try CoordinatedFileAccess.write(folder) { directory in
+		try CoordinatedFileAccess.coordinatedWrite(folder) { directory, coordinator in
 			let files = FileManager.default
 			if !files.fileExists(atPath: directory.path) {
 				guard !hasPendingFolder else { throw Failure.unavailable }
@@ -140,26 +140,27 @@ nonisolated struct StylesheetStorage: Sendable {
 			let snapshot = try Self.snapshot(in: directory)
 			if let problem = snapshot.problem { throw problem }
 			try Task.checkCancellation()
-			try action(directory, snapshot)
+			try action(directory, snapshot, coordinator)
 		}
 	}
 
 	func write(_ entry: Entry, replacing previous: Entry? = nil) throws {
 		let data = try entry.encoded()
-		try update(create: previous == nil) { directory, snapshot in
+		try update(create: previous == nil) { directory, snapshot, coordinator in
 			let entries = snapshot.entries
 			let current = entries.first { $0.id == entry.id }
 			guard current == previous else { throw Failure.changed }
 			guard !entries.contains(where: { $0.id != entry.id && $0.name.caseInsensitiveCompare(entry.name) == .orderedSame })
 				else { throw Failure.duplicate }
-			let file = snapshot.locations[entry.id] ?? directory.appendingPathComponent(entry.filename)
-			try data.write(to: file, options: previous == nil ? .withoutOverwriting : .atomic)
+			let source = snapshot.locations[entry.id]
+			let file = try StyleFilename.destination(for: entry.name, suffix: Entry.suffix, in: directory, replacing: source)
+			try StyleFilename.save(data, to: file, replacing: source, coordinator: coordinator)
 			guard try Self.read(file) == entry else { throw Failure.invalid }
 		}
 	}
 
 	func delete(_ entry: Entry) throws {
-		try update(create: false) { _, snapshot in
+		try update(create: false) { _, snapshot, _ in
 			guard snapshot.entries.contains(entry), let file = snapshot.locations[entry.id] else { throw Failure.changed }
 			try FileManager.default.removeItem(at: file)
 		}
@@ -168,7 +169,7 @@ nonisolated struct StylesheetStorage: Sendable {
 	// Retrying a partial transfer skips identical copies. Never guess which revision wins.
 	func merge(_ incoming: [Entry]) throws {
 		guard !incoming.isEmpty else { return }
-		try update(create: true) { directory, snapshot in
+		try update(create: true) { directory, snapshot, _ in
 			var combined = snapshot.entries
 			var pending = [(URL, Data)]()
 			for entry in incoming {
@@ -179,7 +180,9 @@ nonisolated struct StylesheetStorage: Sendable {
 				}
 				guard !combined.contains(where: { $0.name.caseInsensitiveCompare(entry.name) == .orderedSame })
 					else { throw Failure.duplicate }
-				pending.append((directory.appendingPathComponent(entry.filename), try entry.encoded()))
+				let target = try StyleFilename.destination(for: entry.name, suffix: Entry.suffix,
+					in: directory, reserved: pending.map { $0.0 })
+				pending.append((target, try entry.encoded()))
 				combined.append(entry)
 			}
 			for (file, data) in pending {

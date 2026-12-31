@@ -21,7 +21,7 @@ nonisolated struct PresentationStyleStorage: Sendable {
 	}
 
 	static func readableName(_ name: String) -> Bool {
-		let suffix = ".ghostwriter-ppt.json"
+		let suffix = StyleFilename.presentationSuffix
 		return name.hasSuffix(suffix) && !name.hasPrefix(".") &&
 			!name.dropLast(suffix.count).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 	}
@@ -50,7 +50,7 @@ nonisolated struct PresentationStyleStorage: Sendable {
 		name.hasPrefix(".") && name.hasSuffix(".icloud") ? String(name.dropFirst().dropLast(7)) : name
 	}
 
-	private func prepare() throws {
+	private func prepare(_ folder: URL) throws {
 		let fm = FileManager.default
 		if fm.fileExists(atPath: folder.path) {
 			guard Self.managed(folder) else { throw Failure.collision }
@@ -75,6 +75,10 @@ nonisolated struct PresentationStyleStorage: Sendable {
 	}
 
 	func load() throws -> Snapshot {
+		try snapshot(in: folder, coordinatingReads: true)
+	}
+
+	private func snapshot(in folder: URL, coordinatingReads: Bool) throws -> Snapshot {
 		var result = Snapshot()
 		let fm = FileManager.default
 		guard fm.fileExists(atPath: folder.path) else { return result }
@@ -91,8 +95,12 @@ nonisolated struct PresentationStyleStorage: Sendable {
 				try DocumentAvailability.requireLocal(file)
 				var error: NSError?
 				var entry: Result<Entry, Error>?
-				NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &error) { url in
-					entry = Result { try read(url) }
+				if coordinatingReads {
+					NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &error) { url in
+						entry = Result { try read(url) }
+					}
+				} else {
+					entry = Result { try read(file) }
 				}
 				if let error { throw error }
 				guard let entry else { throw Failure.unavailable }
@@ -114,22 +122,22 @@ nonisolated struct PresentationStyleStorage: Sendable {
 	// editor must never replace a newer copy from another device.
 	func write(_ entry: Entry, replacing previous: Entry? = nil) throws {
 		let data = try entry.encoded()
-		try prepare()
+		try Task.checkCancellation()
 		guard previous == nil || previous?.id == entry.id else { throw Failure.changed }
-		let snapshot = try load()
-		guard snapshot.problem == nil else { throw Failure.unavailable }
-		guard snapshot.entries.first(where: { $0.id == entry.id }) == previous else { throw Failure.changed }
-		let target = snapshot.locations[entry.id] ?? folder.appendingPathComponent(entry.id + ".json")
-		try CoordinatedFileAccess.write(target) { file in
-			if let previous {
-				try DocumentAvailability.requireLocal(file)
-				guard try read(file) == previous else { throw Failure.changed }
-				try data.write(to: file, options: .atomic)
-			} else {
-				guard !FileManager.default.fileExists(atPath: folder.appendingPathComponent(".\(entry.id).json.icloud").path)
-				else { throw Failure.changed }
-				try data.write(to: file, options: .withoutOverwriting)
+		try CoordinatedFileAccess.coordinatedWrite(folder) { directory, coordinator in
+			if !FileManager.default.fileExists(atPath: directory.path) {
+				guard previous == nil else { throw Failure.changed }
+				guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("." + Self.folderName + ".icloud").path)
+					else { throw Failure.unavailable }
 			}
+			try prepare(directory)
+			let current = try snapshot(in: directory, coordinatingReads: false)
+			guard current.problem == nil else { throw Failure.unavailable }
+			guard current.entries.first(where: { $0.id == entry.id }) == previous else { throw Failure.changed }
+			let source = current.locations[entry.id]
+			let file = try StyleFilename.destination(for: entry.name, suffix: StyleFilename.presentationSuffix,
+				in: directory, replacing: source)
+			try StyleFilename.save(data, to: file, replacing: source, coordinator: coordinator)
 			guard try read(file) == entry else { throw Failure.invalid }
 		}
 	}
