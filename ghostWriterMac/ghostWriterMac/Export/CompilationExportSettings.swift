@@ -35,6 +35,7 @@ struct CompilationExportSettings {
 	/// Capture the same shared preferences as individual exports before opening the Save panel.
 	func request(settings: AppSettings, presentation: PresentationStyle) -> Request {
 		var options = current.exporter
+		settings.refreshStyles(in: &options)
 		options.separator = settings.thematicSeparator
 		options.usesSmartPunctuation = settings.usesSmartPunctuation
 		options.presentationStyle = presentation

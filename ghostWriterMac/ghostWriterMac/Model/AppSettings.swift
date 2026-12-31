@@ -216,12 +216,18 @@ enum LibrarySidebarItem: String, CaseIterable {
 		}
 	}
 
-	private(set) var cssStylesheets: [CustomStylesheet] {
-		didSet {
-			if let data = try? PropertyListEncoder().encode(cssStylesheets) {
-				defaults.set(data, forKey: Self.stylesheetKey)
-			}
-		}
+	let stylesheetLibrary: StylesheetLibrary
+	var cssStylesheets: [CustomStylesheet] { stylesheetLibrary.files }
+
+	func currentStyle(_ choice: DocumentStyle) -> DocumentStyle {
+		guard case .saved(let id) = choice.key,
+			let file = cssStylesheets.first(where: { $0.savedID == id }) else { return choice }
+		return .custom(file)
+	}
+
+	func refreshStyles(in options: inout DocumentExporter) {
+		options.style = currentStyle(options.style)
+		options.epubStyle = currentStyle(options.epubStyle)
 	}
 
 	// Validate and bookmark the file before showing the sheet. Only Save or
@@ -241,7 +247,7 @@ enum LibrarySidebarItem: String, CaseIterable {
 	}
 
 	@discardableResult
-	func saveStylesheet(_ draft: CustomStylesheet.Draft) throws -> DocumentStyle.Key {
+	func saveStylesheet(_ draft: CustomStylesheet.Draft) async throws -> DocumentStyle.Key {
 		guard let id = draft.file.savedID else { throw CustomStylesheet.RenameFailure.missing }
 		let key = DocumentStyle.Key.saved(id)
 		let index = cssStylesheets.firstIndex { $0.savedID == id }
@@ -256,21 +262,24 @@ enum LibrarySidebarItem: String, CaseIterable {
 		file.displayName = name
 		let description = draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
 		file.styleDescription = description.isEmpty ? nil : description
-		if let index { cssStylesheets[index] = file }
-		else { cssStylesheets.append(file) }
-		if defaultStyle.key == key { defaultStyle = .custom(file) }
+		try await stylesheetLibrary.save(file, importing: draft.importing)
+		if defaultStyle.key == key { defaultStyle = currentStyle(.custom(file)) }
 		return key
 	}
 
-	func removeStylesheet(_ key: DocumentStyle.Key) {
-		guard case .saved(let id) = key else { return }
-		if defaultStyle.key == key { defaultStyle = .ghostWriter }
-		cssStylesheets.removeAll { $0.savedID == id }
+	func removeStylesheet(_ style: DocumentStyle) async throws {
+		guard case .custom(let file) = style else { throw CustomStylesheet.RenameFailure.missing }
+		try await stylesheetLibrary.remove(file)
 	}
 
 	var defaultStyle: DocumentStyle {
+		get { currentStyle(preferredStyle) }
+		set { preferredStyle = newValue }
+	}
+
+	private var preferredStyle: DocumentStyle {
 		didSet {
-			if let data = try? PropertyListEncoder().encode(defaultStyle) {
+			if let data = try? PropertyListEncoder().encode(preferredStyle) {
 				defaults.set(data, forKey: "defaultDocumentStyle")
 			}
 		}
@@ -333,8 +342,8 @@ enum LibrarySidebarItem: String, CaseIterable {
 		editorVerbosity = defaults.string(forKey: "editorVerbosity").flatMap(EditorVerbosity.init(rawValue:)) ?? .light
 		automaticLists = defaults.object(forKey: "automaticLists") as? Bool ?? true
 		indentUnit = defaults.string(forKey: "indentUnit").flatMap(IndentUnit.init(rawValue:)) ?? .twoSpaces
-		cssStylesheets = Self.stylesheets(from: defaults.data(forKey: Self.stylesheetKey))
-		defaultStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
+		stylesheetLibrary = StylesheetLibrary(defaults: defaults)
+		preferredStyle = defaults.data(forKey: "defaultDocumentStyle").flatMap {
 			try? PropertyListDecoder().decode(DocumentStyle.self, from: $0)
 		} ?? .ghostWriter
 		renderLocation = RenderLocation(rawValue: defaults.string(forKey: "renderLocation") ?? "") ?? .window
@@ -354,5 +363,9 @@ enum LibrarySidebarItem: String, CaseIterable {
 		appearance = AppearanceMode(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
 		let saved = defaults.integer(forKey: "textZoom")
 		zoom = TextZoom.levels.contains(saved) ? saved : TextZoom.standard
+		stylesheetLibrary.removed = { [weak self] id in
+			guard let self, preferredStyle.key == .saved(id) else { return }
+			defaultStyle = .ghostWriter
+		}
 	}
 }

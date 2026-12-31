@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 	private(set) var filename: String
@@ -6,6 +7,33 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 	var savedID: UUID?
 	var displayName: String?
 	var styleDescription: String?
+
+	// The CSS lives in the Library. Preferences only remember the bookmark and
+	// which source revision this Mac last published.
+	var sourceDigest: Data?
+	var snapshot: PortableStylesheet?
+	private enum CodingKeys: String, CodingKey {
+		case filename, bookmark, savedID, displayName, styleDescription, sourceDigest
+	}
+
+	var hasSource: Bool { !bookmark.isEmpty }
+	static func digest(_ css: String) -> Data { Data(SHA256.hash(data: Data(css.utf8))) }
+
+	init(snapshot: PortableStylesheet, source: Self?) {
+		filename = source?.filename ?? snapshot.name
+		bookmark = source?.bookmark ?? Data()
+		savedID = snapshot.id
+		displayName = snapshot.name
+		styleDescription = snapshot.description
+		sourceDigest = source?.sourceDigest
+		self.snapshot = snapshot
+	}
+
+	func sourceURL() throws -> URL {
+		guard hasSource else { throw Failure.unavailable(filename) }
+		var stale = false
+		return try resolvedURL(stale: &stale)
+	}
 
 	struct Draft: Identifiable {
 		let file: CustomStylesheet
@@ -84,9 +112,11 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 		let target = url.standardizedFileURL.resolvingSymlinksInPath()
 		for entry in existing {
 			try Task.checkCancellation()
+			guard entry.hasSource else { continue }
 			var stale = false
 			if let source = try? entry.resolvedURL(stale: &stale),
 				source.standardizedFileURL.resolvingSymlinksInPath().path == target.path {
+				file.snapshot = entry.snapshot
 				file.savedID = entry.savedID
 				file.displayName = entry.displayName
 				file.styleDescription = entry.styleDescription
@@ -98,11 +128,26 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 	}
 
 	mutating func read() throws -> String {
+		guard let snapshot else { return try readSource() }
+		// A different Mac may have published a newer revision of this style.
+		guard hasSource, sourceDigest == Self.digest(snapshot.css) else { return snapshot.css }
+		do { return try readSource() }
+		catch { return snapshot.css }
+	}
+
+	mutating func readSource() throws -> String {
+		guard hasSource else { throw Failure.unavailable(filename) }
 		var stale = false
 		let url = try resolvedURL(stale: &stale)
 		let granted = url.startAccessingSecurityScopedResource()
 		defer { if granted { url.stopAccessingSecurityScopedResource() } }
-		let css = try Self.contents(at: url)
+		var result: Result<String, Error>?
+		var error: NSError?
+		NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { file in
+			result = Result { try Self.contents(at: file) }
+		}
+		guard error == nil, let result else { throw Failure.unavailable(filename) }
+		let css = try result.get()
 		if stale { bookmark = try Self.bookmark(for: url) }
 		filename = url.lastPathComponent
 		return css
@@ -120,7 +165,7 @@ nonisolated struct CustomStylesheet: Codable, Equatable, Sendable {
 
 	mutating func portable() throws -> PortableStylesheet {
 		guard let savedID else { throw RenameFailure.missing }
-		let css = try read()
+		let css = try readSource()
 		return try PortableStylesheet(id: savedID, name: displayName ?? filename,
 			description: styleDescription, css: css).validated()
 	}

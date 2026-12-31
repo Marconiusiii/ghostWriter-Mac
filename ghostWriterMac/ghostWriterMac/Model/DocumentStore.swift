@@ -45,6 +45,26 @@ enum LibrarySheet: Identifiable {
 	private(set) var remoteOnly = Set<URL>()
 	var storageStatus: String?
 	let presentationStyles: PresentationStyleStore
+	private var stylesheets: StylesheetLibrary?
+
+	func attachStylesheets(_ library: StylesheetLibrary) {
+		stylesheets = library
+		library.suspend()
+		library.available = { [weak self] in
+			guard let self else { return false }
+			guard storage.cloud else { return true }
+			guard let cloudIdentity else { return cloudStorage != nil }
+			guard let current = cloudAccess.identity() else { return false }
+			return cloudIdentity.isEqual(current)
+		}
+	}
+
+	private func connectStyles() async {
+		let destination = storage
+		await stylesheets?.connect(to: destination)
+		guard root == destination.root else { return }
+		await presentationStyles.connect(to: root)
+	}
 	let editorSessions: EditorSessionManager
 	var sessions: [EditorSession] { editorSessions.library.map(\.session) }
 	@ObservationIgnored var presentEditor: ((EditorSession, DocumentOpeningPreference?) -> Void)?
@@ -1009,12 +1029,17 @@ extension DocumentStore {
 		guard !restored else { return }
 		restored = true
 		guard cloudEnabled else {
-			await presentationStyles.connect(to: root)
+			await connectStyles()
 			return
 		}
 		fallbackLocation = (location, selection, search)
 		await enableCloud()
-		if cloudStorage == nil { await presentationStyles.connect(to: local.root) }
+		if cloudStorage == nil {
+			if defaults.object(forKey: "defaultCloudDocuments") as? Bool ?? true {
+				stylesheets?.suspend()
+				await presentationStyles.connect(to: local.root)
+			} else { await connectStyles() }
+		}
 	}
 
 	func enableCloud() async {
@@ -1170,11 +1195,11 @@ extension DocumentStore {
 			resumeLocation = nil
 		}
 		fallbackLocation = nil
-		if startup || preferred { await presentationStyles.connect(to: root) }
+		if startup || preferred || (stylesheets != nil && stylesheets?.root == nil) { await connectStyles() }
 	}
 
 	private func reviewStorageChange() async throws {
-		guard sheet == nil, !presentationStyles.writing, !presentationStyles.loading else {
+		guard sheet == nil, stylesheets?.busy != true, !presentationStyles.writing, !presentationStyles.loading else {
 			throw DocumentAvailability.busy
 		}
 		if let review = presentationStyles.beforeSwitch, !(await review()) { throw CancellationError() }
@@ -1190,7 +1215,7 @@ extension DocumentStore {
 			storage = destination
 			defaults.set(cloud, forKey: "defaultCloudDocuments")
 			storageStatus = nil
-			await presentationStyles.connect(to: root)
+			await connectStyles()
 		} catch is CancellationError { return }
 		catch { storageStatus = error.localizedDescription }
 	}
@@ -1199,6 +1224,7 @@ extension DocumentStore {
 		guard !working, cloudEnabled else { return }
 		if cloudStorage == nil {
 			clearCloudPreference()
+			await stylesheets?.connect(to: local)
 			return
 		}
 		working = true
@@ -1216,6 +1242,7 @@ extension DocumentStore {
 			}
 			clearCloudPreference()
 			detachCloud()
+			await stylesheets?.connect(to: local)
 		} catch is CancellationError { return }
 		catch { storageStatus = error.localizedDescription }
 	}
@@ -1258,6 +1285,7 @@ extension DocumentStore {
 		if storage.cloud {
 			storage = local
 			presentationStyles.disconnect()
+			stylesheets?.suspend()
 			Task { [weak self] in
 				guard let self, !storage.cloud else { return }
 				await presentationStyles.connect(to: local.root)
@@ -1284,7 +1312,7 @@ extension DocumentStore {
 			for file in remoteOnly { try FileManager.default.startDownloadingUbiquitousItem(at: file) }
 			throw DocumentAvailability.downloading(String(localized: "The Library"))
 		}
-		guard !presentationStyles.writing, !presentationStyles.loading else { throw DocumentAvailability.busy }
+		guard stylesheets?.busy != true, !presentationStyles.writing, !presentationStyles.loading else { throw DocumentAvailability.busy }
 		if let review = presentationStyles.beforeSwitch, !(await review()) { throw CancellationError() }
 		try destination.prepare()
 		guard saveLibraryEditors() else { throw DocumentAvailability.saveFailed }
@@ -1336,7 +1364,7 @@ extension DocumentStore {
 		if let last = metadata.lastDocument, let url = documents.first(where: { $0.path == last.path }) {
 			select(url)
 		}
-		await presentationStyles.connect(to: root)
+		await connectStyles()
 	}
 
 	func applyCloudSnapshot(_ items: [URL: Document], structureChanged: Bool) throws {
@@ -1397,6 +1425,12 @@ extension DocumentStore {
 	private func startMonitor() {
 		guard let cloudStorage else { return }
 		monitor.stop()
+		monitor.onStylesheetChange = { [weak self] in
+			Task { [weak self] in
+				guard let self, storage.cloud, storage.root == cloudStorage.root, validateCloudAccount() else { return }
+				await stylesheets?.refresh()
+			}
+		}
 		monitor.onStyleChange = { [weak self] in
 			Task { [weak self] in
 				guard let self, storage.cloud, storage.root == cloudStorage.root, validateCloudAccount() else { return }

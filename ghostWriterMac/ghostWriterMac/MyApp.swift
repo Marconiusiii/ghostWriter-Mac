@@ -92,8 +92,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 			PresentationStylePreviewWindow.closeAll()
 			return true
 		}
-		return EditorWindowManager(store: store, settings: AppSettings())
+		let settings = AppSettings()
+		store.attachStylesheets(settings.stylesheetLibrary)
+		return EditorWindowManager(store: store, settings: settings)
 	}()
+
+	func applicationDidBecomeActive(_ notification: Notification) {
+		Task { await editors.settings.stylesheetLibrary.refresh() }
+	}
 
 	func application(_ application: NSApplication, open urls: [URL]) {
 		editors.openFiles(urls)

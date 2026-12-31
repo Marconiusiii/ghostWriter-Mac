@@ -66,7 +66,10 @@ struct StylerLibraryView: View {
 			? StylerCommands(newStyle: newStyle, selected: selected, perform: perform) : nil)
 		.onChange(of: state, initial: true) { _, value in
 			guard value == .key, deleting == nil else { return }
-			Task { await store.refresh() }
+			Task {
+				if category == .css { await settings.stylesheetLibrary.refresh() }
+				await store.refresh()
+			}
 		}
 		.onChange(of: store.root, initial: true) { selection = store.selectedID }
 		.sheet(item: $request) { action in

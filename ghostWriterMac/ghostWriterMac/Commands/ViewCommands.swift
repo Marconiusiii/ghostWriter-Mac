@@ -91,6 +91,7 @@ struct ViewCommands: Commands {
 						get: { session.details.style },
 						set: { session.setStyle($0) }
 					), inherited: settings.defaultStyle) { session.render.error = $0 }
+					.environment(settings)
 					.pickerStyle(.inline)
 				}
 				.disabled(unavailable)

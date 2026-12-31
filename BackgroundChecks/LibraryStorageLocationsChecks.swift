@@ -100,16 +100,23 @@ enum LibraryStorageLocationsChecks {
 		try Data("Original".utf8).write(to: file)
 		let style = PresentationStyleFile(name: "Report", style: PresentationStyle())
 		try PresentationStyleStorage(root: cloud.root).write(style)
+		let css = PortableStylesheet(id: UUID(), name: "Ocean", description: nil, css: "p {color:navy}")
+		let styles = StylesheetStorage(root: cloud.root)
+		try styles.write(css)
+		let settings = AppSettings(defaults: defaults)
 		let access = Access(cloud.root)
 		defaults.set(true, forKey: "useICloudLibrary")
 		defaults.set(true, forKey: "defaultCloudDocuments")
 		let store = DocumentStore(storage: local, defaults: defaults, cloudAccess: access.provider)
+		store.attachStylesheets(settings.stylesheetLibrary)
 		access.account = nil
 		await store.restorePreferredLibrary()
 		try verify(store.cloudEnabled && store.cloudStorage == nil && store.storageStatus != nil)
 		access.account = "first"
 		await store.verifyCloudConnection()
 		try verify(store.directory == cloud.root)
+		guard let synced = settings.cssStylesheets.first, synced.snapshot == css else { throw CheckFailure() }
+		settings.defaultStyle = .custom(synced)
 		try verify(store.cloudEnabled && store.cloudStorage != nil && store.storageStatus != nil && access.starts == 1)
 		store.navigate(.folder(folder))
 		store.select(file)
@@ -137,6 +144,11 @@ enum LibraryStorageLocationsChecks {
 		access.account = "other"
 		await store.verifyCloudConnection()
 		try verify(store.cloudStorage == nil && editor.cloudDisconnected && editor.buffer.dirty)
+		try verify(settings.defaultStyle.key == .saved(css.id) && settings.cssStylesheets == [synced])
+		let renamed = PortableStylesheet(id: css.id, name: "Deep Ocean", description: nil, css: css.css)
+		try styles.write(renamed, replacing: css)
+		await settings.stylesheetLibrary.refresh()
+		try verify(settings.defaultStyle.name == "Ocean")
 		try verify(try String(contentsOf: file, encoding: .utf8) == "Original")
 		access.account = "first"
 		access.url = root.appendingPathComponent("Other", isDirectory: true)
@@ -147,6 +159,7 @@ enum LibraryStorageLocationsChecks {
 		try verify(store.storage.cloud && store.directory == folder && store.selected == file)
 		try verify(store.session(for: file) === editor && !editor.cloudDisconnected && editor.buffer.position == 4)
 		try verify(store.presentationStyles.root == cloud.root && store.presentationStyles.custom == [style])
+		try verify(settings.defaultStyle.name == "Deep Ocean" && settings.cssStylesheets.first?.snapshot == renamed)
 		for _ in 0..<60 where editor.buffer.dirty { try await Task.sleep(for: .milliseconds(50)) }
 		try verify(!editor.buffer.dirty && editor.buffer.position == 4)
 		try verify(try String(contentsOf: file, encoding: .utf8) == "Pending")

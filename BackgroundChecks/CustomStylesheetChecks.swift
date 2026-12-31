@@ -100,15 +100,15 @@ enum CustomStylesheetChecks {
 		let settings = AppSettings(defaults: defaults)
 		func importFile(_ url: URL, into library: AppSettings) async throws -> DocumentStyle.Key {
 			let draft = try await library.prepareStylesheet(url)
-			return try library.saveStylesheet(draft)
+			return try await library.saveStylesheet(draft)
 		}
-		func edit(_ key: DocumentStyle.Key, in library: AppSettings, name: String, description: String = "") throws {
+		func edit(_ key: DocumentStyle.Key, in library: AppSettings, name: String, description: String = "") async throws {
 			guard let file = library.cssStylesheets.first(where: { DocumentStyle.custom($0).key == key }) else {
 				throw CheckFailure()
 			}
 			var draft = CustomStylesheet.Draft(file: file, name: name, importing: false)
 			draft.description = description
-			try library.saveStylesheet(draft)
+			try await library.saveStylesheet(draft)
 		}
 		var draft = try await settings.prepareStylesheet(file)
 		try verify(draft.name == file.lastPathComponent && draft.description.isEmpty)
@@ -117,7 +117,7 @@ enum CustomStylesheetChecks {
 		try verify(settings.cssStylesheets.isEmpty && settings.defaultStyle == .ghostWriter)
 		var initial = try await settings.prepareStylesheet(file)
 		initial.description = "  A dark heading.  "
-		let key = try settings.saveStylesheet(initial)
+		let key = try await settings.saveStylesheet(initial)
 		try verify(settings.cssStylesheets.first?.styleDescription == "A dark heading.")
 		var legacy = initial.file
 		legacy.styleDescription = nil
@@ -153,12 +153,12 @@ enum CustomStylesheetChecks {
 		settings.defaultStyle = firstEntry.style
 		for invalid in ["  ", "standard", "GHOSTWRITER", "None", "evergreen", "MIDNIGHT LIBRARY", secondEntry.name.uppercased()] {
 			do {
-				try edit(key, in: settings, name: invalid)
+				try await edit(key, in: settings, name: invalid)
 				throw CheckFailure()
 			} catch is CustomStylesheet.RenameFailure {}
 		}
 		try verify(DocumentStyle.entries(settings.cssStylesheets) == entries)
-		try edit(key, in: settings, name: "  Midnight  ", description: "  Cream text.\nGold links.  ")
+		try await edit(key, in: settings, name: "  Midnight  ", description: "  Cream text.\nGold links.  ")
 		let renamed = DocumentStyle.entries(settings.cssStylesheets)
 		guard let changed = renamed.first(where: { $0.id == key }) else { throw CheckFailure() }
 		try verify(changed.name == "Midnight")
@@ -176,16 +176,16 @@ enum CustomStylesheetChecks {
 		try verify(reimported == key && reopened.defaultStyle.name == "Midnight")
 		try verify(DocumentStyle.entries(reopened.cssStylesheets).map(\.name) == renamed.map(\.name))
 		do {
-			try edit(second, in: reopened, name: "midnight")
+			try await edit(second, in: reopened, name: "midnight")
 			throw CheckFailure()
 		} catch CustomStylesheet.RenameFailure.duplicate {}
-		try edit(second, in: reopened, name: "Daylight")
+		try await edit(second, in: reopened, name: "Daylight")
 		try verify(reopened.defaultStyle.name == "Midnight")
 		try verify(reopened.cssStylesheets[1].styleDescription == nil)
 		var rejected = try await reopened.prepareStylesheet(other)
 		rejected.name = "Midnight"
 		do {
-			try reopened.saveStylesheet(rejected)
+			try await reopened.saveStylesheet(rejected)
 			throw CheckFailure()
 		} catch CustomStylesheet.RenameFailure.duplicate {}
 		try verify(reopened.cssStylesheets.count == 2 && reopened.cssStylesheets[1].displayName == "Daylight")
@@ -241,9 +241,9 @@ enum CustomStylesheetChecks {
 			_ = try await secondEntry.style.sampleDocument()
 			throw CheckFailure()
 		} catch is CustomStylesheet.Failure {}
-		reopened.removeStylesheet(second)
+		try await reopened.removeStylesheet(reopened.currentStyle(secondEntry.style))
 		try verify(reopened.defaultStyle.key == key)
-		reopened.removeStylesheet(key)
+		try await reopened.removeStylesheet(reopened.defaultStyle)
 		let empty = AppSettings(defaults: defaults)
 		try verify(empty.cssStylesheets.isEmpty && empty.defaultStyle == .ghostWriter)
 		try verify(try options.style.resolve() == .custom(css))

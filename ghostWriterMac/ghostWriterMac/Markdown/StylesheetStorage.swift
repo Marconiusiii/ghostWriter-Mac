@@ -9,8 +9,19 @@ nonisolated struct StylesheetStorage: Sendable {
 	let root: URL
 	var folder: URL { root.appendingPathComponent(Self.folderName, isDirectory: true) }
 
-	enum Failure: Error {
+	enum Failure: LocalizedError {
 		case collision, invalid, changed, duplicate, unavailable, tooLarge
+
+		var errorDescription: String? {
+			switch self {
+			case .collision: String(localized: "CSS Stylesheets is already in use. Rename that folder in the Library.")
+			case .invalid: String(localized: "Could not read a CSS stylesheet. Import the original file again.")
+			case .changed: String(localized: "This style changed elsewhere. Reopen it before editing.")
+			case .duplicate: CustomStylesheet.RenameFailure.duplicate.localizedDescription
+			case .unavailable: String(localized: "Could not access the style. Check the selected Library in Settings.")
+			case .tooLarge: String(localized: "Choose a smaller CSS file or reduce the size of embedded images.")
+			}
+		}
 	}
 
 	struct Snapshot: Sendable {

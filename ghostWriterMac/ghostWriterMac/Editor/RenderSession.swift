@@ -83,7 +83,7 @@ import Observation
 		guard settings.liveRendering, !session.closed else { return }
 		attached = true
 		let details = session.details
-		let style = details.style ?? settings.defaultStyle
+		let style = settings.currentStyle(details.style ?? settings.defaultStyle)
 		let text = session.buffer.readText?() ?? session.buffer.text
 		if page != nil, lastFile == session.url, lastSource == text,
 			(session.externalURL == nil || !projectChanged(session, settings: settings)),
@@ -140,7 +140,7 @@ import Observation
 							settings: AppSettings, fontSize: CGFloat, explicit: Bool, live: Bool, allowRequest: Bool = false, selected: DocumentAssets.Images = [:], allowRecovery: Bool = false) async {
 		let file = session.url
 		let details = session.details
-		let selection = details.style ?? settings.defaultStyle
+		let selection = settings.currentStyle(details.style ?? settings.defaultStyle)
 		let title = session.title
 		let language = DocumentLanguage.resolvedTag(details.language)
 		let external = session.externalURL
@@ -206,7 +206,7 @@ import Observation
 			}
 			// A default or override may have changed during a long parse.
 			let current = session.details.style
-			guard (current ?? settings.defaultStyle) == selection else {
+			guard settings.currentStyle(current ?? settings.defaultStyle) == selection else {
 				if live { return }
 				render(session, settings: settings, fontSize: fontSize, explicit: explicit, allowRequest: allowRequest)
 				return

@@ -179,7 +179,7 @@ private struct RenderWindowContent: View {
 
 	var body: some View {
 		@Bindable var surface = surface
-		let style = session.details.style ?? settings.defaultStyle
+		let style = settings.currentStyle(session.details.style ?? settings.defaultStyle)
 		if let page = session.render.page {
 			RenderedDocumentView(page: page, zoom: settings.renderZoom, surface: surface)
 				.documentPresentation(session, store: store, inRender: true)

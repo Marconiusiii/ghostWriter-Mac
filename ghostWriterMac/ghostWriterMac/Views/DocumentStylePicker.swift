@@ -8,10 +8,10 @@ struct DocumentStylePicker: View {
 	let reportError: (String) -> Void
 
 	// Commands and sheets both use this picker, including menus outside a themed window.
-	@AppStorage(AppSettings.stylesheetKey) private var saved = Data()
+	@Environment(AppSettings.self) private var settings
 
 	var body: some View {
-		let entries = DocumentStyle.entries(AppSettings.stylesheets(from: saved))
+		let entries = DocumentStyle.entries(settings.cssStylesheets)
 		let key = selection(in: entries)
 		Picker(title, selection: Binding(get: { key }, set: { value in
 			switch value {

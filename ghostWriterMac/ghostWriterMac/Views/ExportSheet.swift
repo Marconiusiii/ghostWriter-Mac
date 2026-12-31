@@ -64,7 +64,7 @@ struct ExportSheet: View {
 		.onAppear {
 			options.brf = settings.brfOptions(for: details.language)
 			options.setEBrailleDefaults(settings.eBrailleMetadataDefaults, language: details.language)
-			options.style = details.style ?? settings.defaultStyle
+			options.style = settings.currentStyle(details.style ?? settings.defaultStyle)
 		}
 	}
 
@@ -76,6 +76,7 @@ struct ExportSheet: View {
 	private func export() {
 		guard !exporting, let window = NSApp.keyWindow else { return }
 		var request = options
+		settings.refreshStyles(in: &request)
 		request.presentationStyle = store.presentationStyles.selected.style
 		request.separator = settings.thematicSeparator
 		request.usesSmartPunctuation = settings.usesSmartPunctuation

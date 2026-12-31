@@ -33,7 +33,7 @@ struct CSSStylesheetList: View {
 				.contextMenu(forSelectionType: DocumentStyle.Key.self) { ids in
 					if let id = ids.first { CSSStylesheetActions(commands: commands(for: id)) }
 				}
-				if actions.setDefault != nil || actions.reveal != nil {
+				if actions.setDefault != nil || actions.remove != nil {
 					Divider()
 					let styleActions = HStack(spacing: GhostSpace.row) {
 						if let use = actions.setDefault { Button("Set as Default", action: use).ghostSecondary() }
@@ -55,6 +55,9 @@ struct CSSStylesheetList: View {
 					}
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(GhostSpace.row)
+				}
+				if let problem = settings.stylesheetLibrary.problem {
+					Text(verbatim: problem).fixedSize(horizontal: false, vertical: true).padding(GhostSpace.row)
 				}
 				if let description = entries.first(where: { $0.id == selection })?.style.styleDescription {
 					Divider()
@@ -78,6 +81,9 @@ struct CSSStylesheetList: View {
 		.onAppear {
 			if selection == nil { selectDefault() }
 		}
+		.onChange(of: entries.map(\.id)) {
+			if !entries.contains(where: { $0.id == selection }) { selectDefault() }
+		}
 		.fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "css") ?? .plainText]) { result in
 			perform { draft = try await settings.prepareStylesheet(result.get()) }
 		}
@@ -85,8 +91,9 @@ struct CSSStylesheetList: View {
 			CSSStylesheetDetailsSheet(draft: item) { selection = $0 }
 		}
 		.sheet(item: $removing) { entry in
-			RemoveCSSStylesheetSheet(entry: entry, isDefault: settings.defaultStyle.key == entry.id) {
-				settings.removeStylesheet(entry.id)
+			RemoveCSSStylesheetSheet(entry: entry, isDefault: settings.defaultStyle.key == entry.id,
+				cloud: settings.stylesheetLibrary.cloud) {
+				try await settings.removeStylesheet(entry.style)
 				if selection == entry.id { selectDefault() }
 			}
 		}
@@ -129,10 +136,12 @@ struct CSSStylesheetList: View {
 		}
 		if case .custom(let file) = entry.style {
 			actions.editDetails = { draft = .init(file: file, name: entry.name, importing: false) }
-			actions.reveal = {
-				do {
-					try file.withFile { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
-				} catch { failure = error.localizedDescription }
+			if file.hasSource {
+				actions.reveal = {
+					do {
+						try file.withFile { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+					} catch { failure = error.localizedDescription }
+				}
 			}
 			actions.remove = { removing = entry }
 		}

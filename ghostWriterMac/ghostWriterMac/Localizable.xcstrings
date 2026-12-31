@@ -9440,6 +9440,174 @@
         }
       }
     },
+		"CSS Stylesheets is already in use. Rename that folder in the Library." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "CSS Stylesheets wird bereits verwendet. Benenne den Ordner in der Mediathek um."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "CSS Stylesheets wird bereits verwendet. Benenne den Ordner in der Mediathek um."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "CSS Stylesheets ya está en uso. Cambia el nombre de esa carpeta en la biblioteca."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "CSS Stylesheets is al in gebruik. Wijzig de naam van die map in de bibliotheek."
+					}
+				}
+			}
+		},
+		"Could not read a CSS stylesheet. Import the original file again." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Ein CSS-Stylesheet konnte nicht gelesen werden. Importiere die Originaldatei erneut."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Ein CSS-Stylesheet konnte nicht gelesen werden. Importiere die Originaldatei erneut."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "No se ha podido leer una hoja de estilos CSS. Vuelve a importar el archivo original."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Een CSS-stijlblad kon niet worden gelezen. Importeer het oorspronkelijke bestand opnieuw."
+					}
+				}
+			}
+		},
+		"Choose a smaller CSS file or reduce the size of embedded images." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Wähle eine kleinere CSS-Datei oder verkleinere die eingebetteten Bilder."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Wähle eine kleinere CSS-Datei oder verkleinere die eingebetteten Bilder."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Elige un archivo CSS más pequeño o reduce el tamaño de las imágenes incrustadas."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Kies een kleiner CSS-bestand of verklein de ingesloten afbeeldingen."
+					}
+				}
+			}
+		},
+		"Remove “%@” from Styler?" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "„%@“ aus Styler entfernen?"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "«%@» aus Styler entfernen?"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "¿Quieres quitar «%@» de Styler?"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Wil je ‘%@’ uit Styler verwijderen?"
+					}
+				}
+			}
+		},
+		"Remove “%@” from Styler on all devices using this iCloud Library?" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "„%@“ auf allen Geräten mit dieser iCloud-Mediathek aus Styler entfernen?"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "«%@» auf allen Geräten mit dieser iCloud-Mediathek aus Styler entfernen?"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "¿Quieres quitar «%@» de Styler en todos los dispositivos que usan esta biblioteca de iCloud?"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Wil je ‘%@’ uit Styler verwijderen op alle apparaten die deze iCloud-bibliotheek gebruiken?"
+					}
+				}
+			}
+		},
+		"The original CSS file and the saved style both changed. Import the file again to use its changes." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Die ursprüngliche CSS-Datei und der gesicherte Stil wurden geändert. Importiere die Datei erneut, um ihre Änderungen zu übernehmen."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Die ursprüngliche CSS-Datei und der gesicherte Stil wurden geändert. Importiere die Datei erneut, um ihre Änderungen zu übernehmen."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Han cambiado tanto el archivo CSS original como el estilo guardado. Vuelve a importar el archivo para usar sus cambios."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Het oorspronkelijke CSS-bestand en de bewaarde stijl zijn allebei gewijzigd. Importeer het bestand opnieuw om de wijzigingen toe te passen."
+					}
+				}
+			}
+		},
     "CSS Stylesheets" : {
       "localizations" : {
         "de" : {
