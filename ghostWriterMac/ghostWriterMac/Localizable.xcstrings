@@ -4,6 +4,426 @@
     "" : {
 
     },
+		"Capitalize": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Wortanfänge großschreiben"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Wortanfänge grossschreiben"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Poner en mayúscula la inicial de cada palabra"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Beginletters in hoofdletters"
+					}
+				}
+			}
+		},
+		"Check Document Now": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Dokument jetzt prüfen"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Dokument jetzt prüfen"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Comprobar documento ahora"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Controleer document nu"
+					}
+				}
+			}
+		},
+		"Check Grammar With Spelling": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreib- und Grammatikprüfung"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreib- und Grammatikprüfung"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Comprobar gramática con la ortografía"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Controleer grammatica tegelijk met spelling"
+					}
+				}
+			}
+		},
+		"Check Spelling While Typing": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung während der Eingabe prüfen"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung während der Eingabe prüfen"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Comprobar ortografía mientras se escribe"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Controleer spelling tijdens typen"
+					}
+				}
+			}
+		},
+		"Correct Spelling Automatically": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung automatisch korrigieren"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung automatisch korrigieren"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Corregir ortografía automáticamente"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Corrigeer spelling automatisch"
+					}
+				}
+			}
+		},
+		"Jump to Selection": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Zur Auswahl springen"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Zur Auswahl springen"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Ir a la selección"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Ga naar selectie"
+					}
+				}
+			}
+		},
+		"Make Lowercase": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Kleinbuchstaben"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Kleinbuchstaben"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Pasar a minúsculas"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Maak kleine letters"
+					}
+				}
+			}
+		},
+		"Make Uppercase": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Großbuchstaben"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Grossbuchstaben"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Pasar a mayúsculas"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Maak hoofdletters"
+					}
+				}
+			}
+		},
+		"Show Spelling and Grammar": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung und Grammatik einblenden"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung und Grammatik einblenden"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Mostrar ortografía y gramática"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Toon spelling en grammatica"
+					}
+				}
+			}
+		},
+		"Speech": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sprachausgabe"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sprachausgabe"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Habla"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Spraak"
+					}
+				}
+			}
+		},
+		"Spelling and Grammar": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung und Grammatik"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Rechtschreibung und Grammatik"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Ortografía y gramática"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Spelling en grammatica"
+					}
+				}
+			}
+		},
+		"Start Speaking": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sprachausgabe starten"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sprachausgabe starten"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Iniciar locución"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Start spraak"
+					}
+				}
+			}
+		},
+		"Stop Speaking": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sprachausgabe stoppen"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sprachausgabe stoppen"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Detener locución"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Stop spraak"
+					}
+				}
+			}
+		},
+		"Text Replacement": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Textersetzung"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Textersetzung"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sustitución de texto"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Tekstvervanging"
+					}
+				}
+			}
+		},
+		"Transformations": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Umwandlungen"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Umwandlungen"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Transformaciones"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Omzettingen"
+					}
+				}
+			}
+		},
     " Check available disk space and file permissions." : {
       "localizations" : {
         "de" : {
