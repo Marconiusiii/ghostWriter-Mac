@@ -43,6 +43,18 @@ import Foundation
 		Task { @MainActor [weak self] in await self?.onIdentityChange?() }
 	}
 
+	// The first style can arrive after its empty folder. Track membership
+	// separately from style contents so edits don't rebuild the Library.
+	func updateStructure(other: Set<URL>, css: Dictionary<URL, String>.Keys,
+							presentations: Dictionary<URL, String>.Keys) -> Bool {
+		var paths = other
+		paths.formUnion(css)
+		paths.formUnion(presentations)
+		guard paths != otherPaths else { return false }
+		otherPaths = paths
+		return true
+	}
+
 	@objc private func changed() {
 		guard pending == nil else { return }
 		pending = Task { [weak self] in
@@ -64,7 +76,6 @@ import Foundation
 				guard components.starts(with: rootComponents), !relative.isEmpty else { continue }
 				let css = relative.count == 2 && relative.first == StylesheetStorage.folderName &&
 					StylesheetStorage.isStorageItem(url.lastPathComponent)
-				if css && !url.lastPathComponent.hasSuffix(".json") { other.insert(url) }
 				if css || (relative.first == PresentationStyleStorage.folderName && url.pathExtension == "json") {
 					let date = item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date
 					let status = item.value(forAttribute: NSMetadataUbiquitousItemDownloadingStatusKey) as? String
@@ -77,7 +88,6 @@ import Foundation
 					}
 					continue
 				}
-				if relative.first == WordStylesheetLoader.folderName, url.pathExtension.lowercased() == "json" { continue }
 				guard !relative.contains(where: { $0.hasPrefix(".") }), Document.isLibraryFile(url) else {
 					// Empty folders and companion image inventories can change
 					// which folders belong in the sidebar without changing a file.
@@ -114,8 +124,7 @@ import Foundation
 				styles = currentStyles
 				onStyleChange?()
 			}
-			let structureChanged = otherPaths != other
-			otherPaths = other
+			let structureChanged = updateStructure(other: other, css: currentCSS.keys, presentations: currentStyles.keys)
 			onChange?(documents, structureChanged)
 		}
 	}

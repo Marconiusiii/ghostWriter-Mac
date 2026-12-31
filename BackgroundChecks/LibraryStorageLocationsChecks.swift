@@ -200,7 +200,7 @@ enum LibraryStorageLocationsChecks {
 		print("Cloud monitoring retry, account and folder checks, recovery, conflicts, styles and explicit disabling passed")
 	}
 
-	@MainActor private static func checkStyleFolders(root: URL) throws {
+	@MainActor private static func checkStyleFolders(root: URL) async throws {
 		let id = UUID().uuidString
 		let kinds = [
 			("CSS Stylesheets", ".ghostwriter-css", id + ".ghostwriter-css.json"),
@@ -217,14 +217,32 @@ enum LibraryStorageLocationsChecks {
 				try Data("1".utf8).write(to: nested.appendingPathComponent(marker))
 				try verify(try storage.items(in: book).contains(nested))
 				try verify(try storage.items(in: storage.root).contains(folder))
-				for item in ["." + filename + ".icloud", filename, marker] {
+				let monitor = ICloudDocumentMonitor()
+				let empty = [URL: String]()
+				try verify(monitor.updateStructure(other: [folder], css: empty.keys, presentations: empty.keys))
+				for item in ["." + filename + ".icloud", filename, "." + marker + ".icloud", marker] {
 					let file = folder.appendingPathComponent(item)
 					try Data("1".utf8).write(to: file)
+					func changed(_ state: String) -> Bool {
+						let css = name == "CSS Stylesheets" ? [file: state] : empty
+						let slides = name == "PowerPoint Styles" && item == filename ? [file: state] : empty
+						return monitor.updateStructure(other: css.isEmpty && slides.isEmpty ? [folder, file] : [folder],
+							css: css.keys, presentations: slides.keys)
+					}
+					try verify(changed("arrived"))
+					try verify(!changed("edited"))
+					if name == "Word Stylesheets" && item == "." + marker + ".icloud" {
+						let choices = try await WordStylesheetLoader.choices(in: storage.root)
+						try verify(choices.isEmpty)
+						try verify(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [item])
+					}
 					try verify(try !storage.items(in: storage.root).contains(folder))
 					var documents = [URL]()
 					let folders = try storage.scan(storage.root, documents: &documents)
 					try verify(!folders.contains { $0.id == folder } && documents.isEmpty)
 					try FileManager.default.removeItem(at: file)
+					try verify(monitor.updateStructure(other: [folder], css: empty.keys, presentations: empty.keys))
+					try verify(try storage.items(in: storage.root).contains(folder))
 				}
 				try Data("1".utf8).write(to: folder.appendingPathComponent(marker))
 				let notes = try storage.create("Notes", in: folder, folder: false)
@@ -236,7 +254,7 @@ enum LibraryStorageLocationsChecks {
 	}
 
 	@MainActor static func run(root: URL) async throws {
-		try checkStyleFolders(root: root.appendingPathComponent("Style Visibility"))
+		try await checkStyleFolders(root: root.appendingPathComponent("Style Visibility"))
 		try await checkRecovery(root: root.appendingPathComponent("Recovery", isDirectory: true))
 		try await checkOrders(root: root.appendingPathComponent("Sorting"))
 		let suite = UUID().uuidString

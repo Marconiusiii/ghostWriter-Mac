@@ -4,6 +4,7 @@ nonisolated enum WordStylesheetLoader {
 	static let folderName = "Word Stylesheets"
 	static func directory(in root: URL) -> URL { root.appendingPathComponent(folderName, isDirectory: true) }
 	private static let markerName = ".large-print-installed"
+	private static let pendingMarker = "." + markerName + ".icloud"
 
 	// A folder name alone doesn't distinguish an existing Library folder.
 	static func managed(_ folder: URL) -> Bool {
@@ -15,11 +16,8 @@ nonisolated enum WordStylesheetLoader {
 		for item in items {
 			let name = item.lastPathComponent
 			if name == ".DS_Store" { continue }
-			if name.hasPrefix(".") && name.lowercased().hasSuffix(".json.icloud") {
-				recognized = true
-				continue
-			}
-			guard name == markerName || item.pathExtension.lowercased() == "json",
+			let pendingStyle = name.hasPrefix(".") && name.lowercased().hasSuffix(".json.icloud")
+			guard name == markerName || name == pendingMarker || pendingStyle || item.pathExtension.lowercased() == "json",
 				let values = try? item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
 				values.isRegularFile == true, values.isSymbolicLink != true else { return false }
 			recognized = true
@@ -64,8 +62,10 @@ nonisolated enum WordStylesheetLoader {
 		let sample = folder.appendingPathComponent("Large Print.json")
 		// Install the optional example once per library; respect subsequent deletion.
 		let marker = folder.appendingPathComponent(markerName)
-		if !FileManager.default.fileExists(atPath: marker.path) {
-			if !FileManager.default.fileExists(atPath: sample.path) {
+		if !FileManager.default.fileExists(atPath: marker.path),
+			!FileManager.default.fileExists(atPath: folder.appendingPathComponent(pendingMarker).path) {
+			if !FileManager.default.fileExists(atPath: sample.path),
+				!FileManager.default.fileExists(atPath: folder.appendingPathComponent(".Large Print.json.icloud").path) {
 				try Data(largePrint.utf8).write(to: sample, options: .withoutOverwriting)
 			}
 			try Data().write(to: marker, options: .withoutOverwriting)
