@@ -93,6 +93,24 @@ enum StylesheetStorageChecks {
 		try verify(StylesheetStorage.managed(arriving.folder))
 		try verify(try arriving.load().entries == [revised])
 
+		let legacy = arriving.folder.appendingPathComponent(revised.filename)
+		let named = arriving.folder.appendingPathComponent("Verde suave.ghostwriter-css.json")
+		try files.moveItem(at: legacy, to: named)
+		try verify(try arriving.load().entries == [revised])
+		try files.copyItem(at: named, to: legacy)
+		let conflict = try arriving.load()
+		try verify(conflict.entries.isEmpty && conflict.problem != nil)
+		do {
+			try arriving.delete(revised)
+			throw CheckFailure()
+		} catch StylesheetStorage.Failure.invalid {}
+		try files.removeItem(at: legacy)
+		try arriving.write(original, replacing: revised)
+		try verify(!files.fileExists(atPath: legacy.path) && files.fileExists(atPath: named.path))
+		try verify(try arriving.load().entries == [original])
+		try arriving.delete(original)
+		try verify(!files.fileExists(atPath: named.path))
+
 		let personal = StylesheetStorage(root: root)
 		let waiting = root.appendingPathComponent("." + StylesheetStorage.folderName + ".icloud")
 		try Data().write(to: waiting)

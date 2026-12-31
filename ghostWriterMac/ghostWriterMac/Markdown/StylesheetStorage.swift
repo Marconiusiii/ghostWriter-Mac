@@ -26,6 +26,7 @@ nonisolated struct StylesheetStorage: Sendable {
 
 	struct Snapshot: Sendable {
 		var entries = [Entry]()
+		var locations = [UUID: URL]()
 		var problem: (any Error)?
 	}
 
@@ -35,8 +36,7 @@ nonisolated struct StylesheetStorage: Sendable {
 
 	static func isStorageItem(_ filename: String) -> Bool {
 		let name = original(filename)
-		return name == marker || (name.hasSuffix(Entry.suffix) &&
-			UUID(uuidString: String(name.dropLast(Entry.suffix.count))) != nil)
+		return name == marker || Entry.recognizes(name)
 	}
 
 	private static func regular(_ url: URL) throws -> Bool {
@@ -67,13 +67,17 @@ nonisolated struct StylesheetStorage: Sendable {
 		try DocumentAvailability.requireLocal(url)
 		let data = try BoundedFile.read(url, maximumBytes: limit)
 		let entry = try JSONDecoder().decode(Entry.self, from: data)
-		guard url.lastPathComponent == entry.filename else { throw Failure.invalid }
+		let name = url.lastPathComponent
+		guard Entry.recognizes(name) else { throw Failure.invalid }
+		if UUID(uuidString: String(name.dropLast(Entry.suffix.count))) != nil,
+			name != entry.filename { throw Failure.invalid }
 		return try entry.validated()
 	}
 
 	private static func snapshot(in directory: URL) throws -> Snapshot {
 		var result = Snapshot()
 		let files = try contents(directory).sorted { $0.lastPathComponent < $1.lastPathComponent }
+		var ambiguous = Set<UUID>()
 		for file in files {
 			try Task.checkCancellation()
 			let name = original(file.lastPathComponent)
@@ -86,6 +90,13 @@ nonisolated struct StylesheetStorage: Sendable {
 					throw Failure.unavailable
 				}
 				let entry = try read(file)
+				guard result.locations[entry.id] == nil, !ambiguous.contains(entry.id) else {
+					ambiguous.insert(entry.id)
+					result.locations[entry.id] = nil
+					result.entries.removeAll { $0.id == entry.id }
+					throw Failure.invalid
+				}
+				result.locations[entry.id] = file
 				guard !result.entries.contains(where: { $0.name.caseInsensitiveCompare(entry.name) == .orderedSame })
 					else { throw Failure.duplicate }
 				result.entries.append(entry)
@@ -116,7 +127,7 @@ nonisolated struct StylesheetStorage: Sendable {
 	}
 
 	// Coordinate sibling name checks and the change together, including first creation.
-	private func update(create: Bool, _ action: (URL, [Entry]) throws -> Void) throws {
+	private func update(create: Bool, _ action: (URL, Snapshot) throws -> Void) throws {
 		try Task.checkCancellation()
 		try CoordinatedFileAccess.write(folder) { directory in
 			let files = FileManager.default
@@ -129,35 +140,36 @@ nonisolated struct StylesheetStorage: Sendable {
 			let snapshot = try Self.snapshot(in: directory)
 			if let problem = snapshot.problem { throw problem }
 			try Task.checkCancellation()
-			try action(directory, snapshot.entries)
+			try action(directory, snapshot)
 		}
 	}
 
 	func write(_ entry: Entry, replacing previous: Entry? = nil) throws {
 		let data = try entry.encoded()
-		try update(create: previous == nil) { directory, entries in
+		try update(create: previous == nil) { directory, snapshot in
+			let entries = snapshot.entries
 			let current = entries.first { $0.id == entry.id }
 			guard current == previous else { throw Failure.changed }
 			guard !entries.contains(where: { $0.id != entry.id && $0.name.caseInsensitiveCompare(entry.name) == .orderedSame })
 				else { throw Failure.duplicate }
-			let file = directory.appendingPathComponent(entry.filename)
+			let file = snapshot.locations[entry.id] ?? directory.appendingPathComponent(entry.filename)
 			try data.write(to: file, options: previous == nil ? .withoutOverwriting : .atomic)
 			guard try Self.read(file) == entry else { throw Failure.invalid }
 		}
 	}
 
 	func delete(_ entry: Entry) throws {
-		try update(create: false) { directory, entries in
-			guard entries.contains(entry) else { throw Failure.changed }
-			try FileManager.default.removeItem(at: directory.appendingPathComponent(entry.filename))
+		try update(create: false) { _, snapshot in
+			guard snapshot.entries.contains(entry), let file = snapshot.locations[entry.id] else { throw Failure.changed }
+			try FileManager.default.removeItem(at: file)
 		}
 	}
 
 	// Retrying a partial transfer skips identical copies. Never guess which revision wins.
 	func merge(_ incoming: [Entry]) throws {
 		guard !incoming.isEmpty else { return }
-		try update(create: true) { directory, entries in
-			var combined = entries
+		try update(create: true) { directory, snapshot in
+			var combined = snapshot.entries
 			var pending = [(URL, Data)]()
 			for entry in incoming {
 				try Task.checkCancellation()

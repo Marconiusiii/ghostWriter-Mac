@@ -44,6 +44,27 @@ enum PresentationStyleStorageChecks {
 			throw CheckFailure()
 		} catch PresentationStyleStorage.Failure.changed {}
 		try verify(try storage.load().entries.first == session.original)
+		let old = storage.folder.appendingPathComponent(entry.id + ".json")
+		let named = storage.folder.appendingPathComponent("Conference 2.ghostwriter-ppt.json")
+		let fm = FileManager.default
+		try fm.moveItem(at: old, to: named)
+		await store.refresh()
+		try verify(store.selected == session.original && store.problem == nil)
+		try verify(try local.items(in: local.root).isEmpty)
+		try fm.copyItem(at: named, to: old)
+		let conflictSnapshot = try storage.load()
+		try verify(conflictSnapshot.problem != nil && conflictSnapshot.entries.isEmpty)
+		do {
+			try storage.delete(session.original)
+			throw CheckFailure()
+		} catch PresentationStyleStorage.Failure.unavailable {}
+		try fm.removeItem(at: old)
+		try storage.write(entry, replacing: session.original)
+		try verify(!fm.fileExists(atPath: old.path) && fm.fileExists(atPath: named.path))
+		try verify(try storage.load().entries == [entry])
+		try storage.delete(entry)
+		try verify(!fm.fileExists(atPath: named.path))
+		try storage.write(entry)
 		object["version"] = 99
 		let invalid = storage.folder.appendingPathComponent(UUID().uuidString + ".json")
 		try JSONSerialization.data(withJSONObject: object).write(to: invalid)

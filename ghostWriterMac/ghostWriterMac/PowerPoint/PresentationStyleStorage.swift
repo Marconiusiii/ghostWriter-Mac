@@ -20,6 +20,12 @@ nonisolated struct PresentationStyleStorage: Sendable {
 		}
 	}
 
+	static func readableName(_ name: String) -> Bool {
+		let suffix = ".ghostwriter-ppt.json"
+		return name.hasSuffix(suffix) && !name.hasPrefix(".") &&
+			!name.dropLast(suffix.count).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+	}
+
 	static func managed(_ url: URL) -> Bool {
 		guard url.lastPathComponent == folderName,
 			let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
@@ -34,7 +40,7 @@ nonisolated struct PresentationStyleStorage: Sendable {
 				info.isRegularFile == true, info.isSymbolicLink == false else { return false }
 			let actual = originalName(name)
 			if actual == marker { recognized = true; continue }
-			guard actual.hasSuffix(".json"), UUID(uuidString: String(actual.dropLast(5))) != nil else { return false }
+			guard readableName(actual) || (actual.hasSuffix(".json") && UUID(uuidString: String(actual.dropLast(5))) != nil) else { return false }
 			recognized = true
 		}
 		return recognized
@@ -58,12 +64,13 @@ nonisolated struct PresentationStyleStorage: Sendable {
 		let info = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
 		guard info.isRegularFile == true, info.isSymbolicLink == false,
 			let entry = try? JSONDecoder().decode(Entry.self, from: BoundedFile.read(file, maximumBytes: Self.limit)),
-			entry.id == file.deletingPathExtension().lastPathComponent else { throw Failure.invalid }
+			Self.readableName(file.lastPathComponent) || file.lastPathComponent == entry.id + ".json" else { throw Failure.invalid }
 		return try entry.validated()
 	}
 
 	struct Snapshot: Sendable {
 		var entries = [Entry]()
+		var locations = [String: URL]()
 		var problem: String?
 	}
 
@@ -72,6 +79,7 @@ nonisolated struct PresentationStyleStorage: Sendable {
 		let fm = FileManager.default
 		guard fm.fileExists(atPath: folder.path) else { return result }
 		guard Self.managed(folder) else { throw Failure.collision }
+		var ambiguous = Set<String>()
 		for file in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
 			let name = Self.originalName(file.lastPathComponent)
 			guard name.hasSuffix(".json") else { continue }
@@ -88,7 +96,15 @@ nonisolated struct PresentationStyleStorage: Sendable {
 				}
 				if let error { throw error }
 				guard let entry else { throw Failure.unavailable }
-				result.entries.append(try entry.get())
+				let value = try entry.get()
+				guard result.locations[value.id] == nil, !ambiguous.contains(value.id) else {
+					ambiguous.insert(value.id)
+					result.locations[value.id] = nil
+					result.entries.removeAll { $0.id == value.id }
+					throw Failure.invalid
+				}
+				result.locations[value.id] = file
+				result.entries.append(value)
 			} catch { result.problem = error.localizedDescription }
 		}
 		return result
@@ -99,7 +115,11 @@ nonisolated struct PresentationStyleStorage: Sendable {
 	func write(_ entry: Entry, replacing previous: Entry? = nil) throws {
 		let data = try entry.encoded()
 		try prepare()
-		let target = folder.appendingPathComponent(entry.id + ".json")
+		guard previous == nil || previous?.id == entry.id else { throw Failure.changed }
+		let snapshot = try load()
+		guard snapshot.problem == nil else { throw Failure.unavailable }
+		guard snapshot.entries.first(where: { $0.id == entry.id }) == previous else { throw Failure.changed }
+		let target = snapshot.locations[entry.id] ?? folder.appendingPathComponent(entry.id + ".json")
 		try CoordinatedFileAccess.write(target) { file in
 			if let previous {
 				try DocumentAvailability.requireLocal(file)
@@ -116,7 +136,10 @@ nonisolated struct PresentationStyleStorage: Sendable {
 
 	func delete(_ entry: Entry) throws {
 		guard Self.managed(folder), UUID(uuidString: entry.id) != nil else { throw Failure.invalid }
-		try CoordinatedFileAccess.write(folder.appendingPathComponent(entry.id + ".json"), options: .forDeleting) { file in
+		let snapshot = try load()
+		guard snapshot.problem == nil else { throw Failure.unavailable }
+		guard let target = snapshot.locations[entry.id] else { throw Failure.changed }
+		try CoordinatedFileAccess.write(target, options: .forDeleting) { file in
 			try DocumentAvailability.requireLocal(file)
 			guard try read(file) == entry else { throw Failure.changed }
 			try FileManager.default.removeItem(at: file)

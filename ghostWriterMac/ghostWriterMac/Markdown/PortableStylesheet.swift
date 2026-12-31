@@ -18,6 +18,11 @@ nonisolated struct PortableStylesheet: Codable, Equatable, Sendable, Identifiabl
 	}
 
 	static let suffix = ".ghostwriter-css.json"
+	static func recognizes(_ name: String) -> Bool {
+		name.hasSuffix(suffix) && !name.hasPrefix(".") &&
+			!name.dropLast(suffix.count).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+	}
+
 	var filename: String { id.uuidString + Self.suffix }
 
 	func validated() throws -> Self {

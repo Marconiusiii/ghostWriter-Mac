@@ -220,12 +220,17 @@ enum LibraryStorageLocationsChecks {
 				let monitor = ICloudDocumentMonitor()
 				let empty = [URL: String]()
 				try verify(monitor.updateStructure(other: [folder], css: empty.keys, presentations: empty.keys))
-				for item in ["." + filename + ".icloud", filename, "." + marker + ".icloud", marker] {
+				var arrivals = ["." + filename + ".icloud", filename, "." + marker + ".icloud", marker]
+				if name != "Word Stylesheets" {
+					let readable = name == "CSS Stylesheets" ? "Ocean.ghostwriter-css.json" : "Berry.ghostwriter-ppt.json"
+					arrivals += [readable, "." + readable + ".icloud"]
+				}
+				for item in arrivals {
 					let file = folder.appendingPathComponent(item)
 					try Data("1".utf8).write(to: file)
 					func changed(_ state: String) -> Bool {
 						let css = name == "CSS Stylesheets" ? [file: state] : empty
-						let slides = name == "PowerPoint Styles" && item == filename ? [file: state] : empty
+						let slides = name == "PowerPoint Styles" && item.hasSuffix(".json") ? [file: state] : empty
 						return monitor.updateStructure(other: css.isEmpty && slides.isEmpty ? [folder, file] : [folder],
 							css: css.keys, presentations: slides.keys)
 					}
