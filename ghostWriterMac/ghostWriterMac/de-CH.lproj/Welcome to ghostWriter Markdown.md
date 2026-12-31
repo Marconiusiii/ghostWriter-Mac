@@ -144,4 +144,12 @@ Aussagekräftige Spaltenüberschriften helfen allen, eine Tabelle zu verstehen, 
 
 Drücke Befehl+R, um den formatierten Text zu lesen. Mit Befehl+Umschalt+R kehrst du zum Editor zurück.
 
-Mit Befehl+1 öffnest du die Mediathek. Mit Befehl+E exportierst du eine Kopie.
+Mit Befehl+Umschalt+O öffnest du die Dokumentgliederung. Im Editor springst du mit Befehl+Wahl+Abwärtspfeil zur nächsten und mit Befehl+Wahl+Aufwärtspfeil zur vorherigen Überschrift.
+
+Mit Befehl+Wahl+R kannst du schreiben und das formatierte Ergebnis daneben lesen.
+
+## Sichern und teilen
+
+Mit Befehl+1 öffnest du die Mediathek. Öffne über das Menü Ablage eine Markdown-Datei in ihrem ursprünglichen Ordner. Mit Befehl+Wahl+S sicherst du eine Kopie in der Mediathek.
+
+Mit Befehl+E exportierst du eine Kopie. Wähle Braille Ready Format für feste Zeilen und Seiten oder eBraille für ein Buch mit Navigation nach Überschriften.

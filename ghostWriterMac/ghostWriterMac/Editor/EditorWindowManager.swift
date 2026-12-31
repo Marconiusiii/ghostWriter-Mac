@@ -34,6 +34,15 @@ import Observation
 		store.updateTitle = { [weak self] _ in self?.refreshWindowTitles() }
 	}
 
+	func openWelcomeDocument() {
+		do {
+			let session = try store.editorSessions.untitled(text: WelcomeDocument.markdown())
+			show(session, mode: nil)
+		} catch {
+			ExternalDocumentController.report([String(localized: "Could not load the Welcome document. Reinstall ghostWriter Markdown to restore it.")])
+		}
+	}
+
 	func newDocument(tabIn parent: EditorWindowController? = nil) {
 		do {
 			let session = try store.editorSessions.untitled()

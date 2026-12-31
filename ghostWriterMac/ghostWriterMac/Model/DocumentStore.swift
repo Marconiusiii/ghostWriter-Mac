@@ -392,9 +392,9 @@ enum LibrarySheet: Identifiable {
 		}
 	}
 
-	convenience init() { self.init(storage: .local) }
+	convenience init() { self.init(storage: .local, welcomeBundle: .main) }
 
-	init(storage: DocumentStorage, defaults: UserDefaults = .standard) {
+	init(storage: DocumentStorage, defaults: UserDefaults = .standard, welcomeBundle: Bundle? = nil) {
 		presentationStyles = PresentationStyleStore(defaults: defaults)
 		editorSessions = EditorSessionManager(defaults: defaults)
 		local = storage
@@ -406,7 +406,13 @@ enum LibrarySheet: Identifiable {
 		positions = EditorPositionStore(defaults: defaults)
 		positions.useLibraryRoot(storage.root)
 		perform {
+			// Only a new Library gets a sample. An empty existing Library may be intentional.
+			let isNew = !FileManager.default.fileExists(atPath: storage.root.path)
 			try storage.prepare()
+			if isNew, let welcomeBundle, !defaults.bool(forKey: "useICloudLibrary") {
+				do { try WelcomeDocument.install(in: storage, from: welcomeBundle) }
+				catch { failure = String(localized: "Could not add the Welcome document. Choose Open Welcome Document in the Help menu to open a copy.") }
+			}
 			try reload()
 			if let last = metadata.lastDocument, let url = documents.first(where: { $0.path == last.path }) {
 				select(url)

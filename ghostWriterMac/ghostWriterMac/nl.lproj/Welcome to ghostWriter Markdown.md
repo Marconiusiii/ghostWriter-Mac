@@ -144,4 +144,12 @@ Met Voeg in kun je deze structuur laten maken. Kies het aantal kolommen en rijen
 
 Druk op Command+R om het opgemaakte document te lezen. Met Command+Shift+R ga je terug naar de editor.
 
-Druk op Command+1 om de bibliotheek te openen of op Command+E om een kopie te exporteren.
+Open het documentoverzicht met Command+Shift+O. Ga in de editor met Command+Option+Pijl-omlaag naar de volgende kop of met Command+Option+Pijl-omhoog naar de vorige.
+
+Druk op Command+Option+R om te schrijven en ernaast het opgemaakte resultaat te lezen.
+
+## Je werk bewaren en delen
+
+Druk op Command+1 om de bibliotheek te openen. Open een Markdown-bestand via het menu Archief om het in de oorspronkelijke map te bewerken. Bewaar met Command+Option+S een kopie in de bibliotheek.
+
+Druk op Command+E om een kopie te exporteren. Kies Braille Ready Format voor vaste regels en pagina’s of eBraille voor een boek waarin je per kop kunt navigeren.

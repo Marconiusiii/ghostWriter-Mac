@@ -3318,6 +3318,34 @@
 				}
 			}
 		},
+		"App Version: %@ (%@)": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "App-Version: %@ (%@)"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "App-Version: %@ (%@)"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Versión de la app: %@ (%@)"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Appversie: %@ (%@)"
+					}
+				}
+			}
+		},
 		"Appearance": {
 			"localizations": {
 				"de": {
@@ -7306,6 +7334,34 @@
 				}
 			}
 		},
+		"Could not add the Welcome document. Choose Open Welcome Document in the Help menu to open a copy.": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Das Willkommensdokument konnte nicht hinzugefügt werden. Wähle im Menü „Hilfe“ die Option „Willkommensdokument öffnen“, um eine Kopie zu öffnen."
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Das Willkommensdokument konnte nicht hinzugefügt werden. Wähle im Menü «Hilfe» die Option «Willkommensdokument öffnen», um eine Kopie zu öffnen."
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "No se pudo añadir el documento de bienvenida. En el menú Ayuda, elige Abrir el documento de bienvenida para abrir una copia."
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Het welkomstdocument kon niet worden toegevoegd. Kies ‘Open welkomstdocument’ in het Help-menu om een kopie te openen."
+					}
+				}
+			}
+		},
 		"Could not copy HTML to the clipboard. Choose Copy HTML again or select File as the destination.": {
 			"localizations": {
 				"de": {
@@ -7726,6 +7782,34 @@
 				}
 			}
 		},
+		"Could not load the Welcome document. Reinstall ghostWriter Markdown to restore it.": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Das Willkommensdokument konnte nicht geladen werden. Installiere ghostWriter Markdown erneut, um es wiederherzustellen."
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Das Willkommensdokument konnte nicht geladen werden. Installiere ghostWriter Markdown erneut, um es wiederherzustellen."
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "No se pudo cargar el documento de bienvenida. Vuelve a instalar ghostWriter Markdown para restaurarlo."
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Het welkomstdocument kon niet worden geladen. Installeer ghostWriter Markdown opnieuw om het te herstellen."
+					}
+				}
+			}
+		},
 		"Could not open %@.": {
 			"localizations": {
 				"de": {
@@ -7918,6 +8002,34 @@
 					"stringUnit": {
 						"state": "translated",
 						"value": "iCloud Drive kon niet worden geopend. %@"
+					}
+				}
+			}
+		},
+		"Could not open your email app.": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Die E-Mail-App konnte nicht geöffnet werden."
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Die E-Mail-App konnte nicht geöffnet werden."
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "No se pudo abrir la app de correo."
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "De e-mailapp kon niet worden geopend."
 					}
 				}
 			}
@@ -18843,6 +18955,34 @@
 				}
 			}
 		},
+		"OS: macOS %@": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Betriebssystem: macOS %@"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Betriebssystem: macOS %@"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sistema operativo: macOS %@"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Besturingssysteem: macOS %@"
+					}
+				}
+			}
+		},
 		"Observation times": {
 			"localizations": {
 				"de": {
@@ -19148,6 +19288,34 @@
 					"stringUnit": {
 						"state": "translated",
 						"value": "Open bestand…"
+					}
+				}
+			}
+		},
+		"Open Welcome Document": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Willkommensdokument öffnen"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Willkommensdokument öffnen"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Abrir el documento de bienvenida"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Open welkomstdocument"
 					}
 				}
 			}
@@ -19795,6 +19963,34 @@
 					"stringUnit": {
 						"state": "translated",
 						"value": "Platte tekst"
+					}
+				}
+			}
+		},
+		"Please describe your feedback below:": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Schreibe dein Feedback hier:"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Schreibe dein Feedback hier:"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Escribe tus comentarios aquí:"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Schrijf hier je feedback:"
 					}
 				}
 			}
@@ -22489,6 +22685,62 @@
 					"stringUnit": {
 						"state": "translated",
 						"value": "Aantal geselecteerde woorden"
+					}
+				}
+			}
+		},
+		"Send Feedback…": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Feedback senden…"
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Feedback senden…"
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Enviar comentarios…"
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Stuur feedback…"
+					}
+				}
+			}
+		},
+		"Send feedback to %@.": {
+			"localizations": {
+				"de": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sende dein Feedback an %@."
+					}
+				},
+				"de-CH": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Sende dein Feedback an %@."
+					}
+				},
+				"es": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Envía tus comentarios a %@."
+					}
+				},
+				"nl": {
+					"stringUnit": {
+						"state": "translated",
+						"value": "Stuur je feedback naar %@."
 					}
 				}
 			}

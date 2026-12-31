@@ -144,4 +144,12 @@ Insertar puede crear esta estructura por ti. Elige el número de columnas y fila
 
 Pulsa Comando+R para leer el documento con formato. Pulsa Comando+Mayúsculas+R para volver al editor.
 
-Pulsa Comando+1 para abrir la biblioteca o Comando+E para exportar una copia.
+Pulsa Comando+Mayúsculas+O para abrir el esquema del documento. En el editor, pulsa Comando+Opción+Flecha abajo para ir al encabezado siguiente o Comando+Opción+Flecha arriba para volver al anterior.
+
+Pulsa Comando+Opción+R para escribir y leer el resultado con formato en paralelo.
+
+## Guardar y compartir tu trabajo
+
+Pulsa Comando+1 para abrir la biblioteca. Abre un archivo Markdown desde el menú Archivo para editarlo en su carpeta original. Pulsa Comando+Opción+S para guardar una copia en la biblioteca.
+
+Pulsa Comando+E para exportar una copia. Elige Formato Braille Ready para obtener líneas y páginas fijas o eBraille para crear un libro con navegación por encabezados.

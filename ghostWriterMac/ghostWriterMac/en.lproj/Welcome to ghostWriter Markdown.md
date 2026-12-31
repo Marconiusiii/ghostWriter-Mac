@@ -144,4 +144,12 @@ Insert can build this structure for you. Choose the number of columns and rows, 
 
 Press Command+R to read the formatted document. Press Command+Shift+R to return to the editor.
 
-Press Command+1 to open the Library or Command+E to export a copy.
+Press Command+Shift+O to open the Document Outline. In the editor, press Command+Option+Down Arrow for the next heading or Command+Option+Up Arrow for the previous one.
+
+Press Command+Option+R to write and read the formatted result side by side.
+
+## Save and share your work
+
+Press Command+1 to open the Library. To edit a Markdown file in its original folder, choose File > Open File. Press Command+Option+S to save a copy to the Library.
+
+Press Command+E to export a copy. Choose Braille Ready Format for fixed lines and pages or eBraille for a book with navigable headings.
