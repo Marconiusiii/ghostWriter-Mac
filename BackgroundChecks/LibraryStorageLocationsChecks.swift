@@ -200,7 +200,43 @@ enum LibraryStorageLocationsChecks {
 		print("Cloud monitoring retry, account and folder checks, recovery, conflicts, styles and explicit disabling passed")
 	}
 
+	@MainActor private static func checkStyleFolders(root: URL) throws {
+		let id = UUID().uuidString
+		let kinds = [
+			("CSS Stylesheets", ".ghostwriter-css", id + ".ghostwriter-css.json"),
+			("PowerPoint Styles", ".ghostwriter-styles", id + ".json"),
+			("Word Stylesheets", ".large-print-installed", "Evergreen.json")
+		]
+		for cloud in [false, true] {
+			let storage = DocumentStorage(root: root.appendingPathComponent(cloud ? "Remote" : "Local"), cloud: cloud)
+			try storage.prepare()
+			let book = try storage.create("Book", in: storage.root, folder: true)
+			for (name, marker, filename) in kinds {
+				let folder = try storage.create(name, in: storage.root, folder: true)
+				let nested = try storage.create(name, in: book, folder: true)
+				try Data("1".utf8).write(to: nested.appendingPathComponent(marker))
+				try verify(try storage.items(in: book).contains(nested))
+				try verify(try storage.items(in: storage.root).contains(folder))
+				for item in ["." + filename + ".icloud", filename, marker] {
+					let file = folder.appendingPathComponent(item)
+					try Data("1".utf8).write(to: file)
+					try verify(try !storage.items(in: storage.root).contains(folder))
+					var documents = [URL]()
+					let folders = try storage.scan(storage.root, documents: &documents)
+					try verify(!folders.contains { $0.id == folder } && documents.isEmpty)
+					try FileManager.default.removeItem(at: file)
+				}
+				try Data("1".utf8).write(to: folder.appendingPathComponent(marker))
+				let notes = try storage.create("Notes", in: folder, folder: false)
+				try verify(try storage.items(in: storage.root).contains(folder))
+				try verify(try storage.items(in: folder).contains(notes))
+				try FileManager.default.removeItem(at: notes)
+			}
+		}
+	}
+
 	@MainActor static func run(root: URL) async throws {
+		try checkStyleFolders(root: root.appendingPathComponent("Style Visibility"))
 		try await checkRecovery(root: root.appendingPathComponent("Recovery", isDirectory: true))
 		try await checkOrders(root: root.appendingPathComponent("Sorting"))
 		let suite = UUID().uuidString

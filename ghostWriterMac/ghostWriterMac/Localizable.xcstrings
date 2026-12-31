@@ -4,426 +4,6 @@
     "" : {
 
     },
-		"Capitalize": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Wortanfänge großschreiben"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Wortanfänge grossschreiben"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Poner en mayúscula la inicial de cada palabra"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Beginletters in hoofdletters"
-					}
-				}
-			}
-		},
-		"Check Document Now": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Dokument jetzt prüfen"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Dokument jetzt prüfen"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Comprobar documento ahora"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Controleer document nu"
-					}
-				}
-			}
-		},
-		"Check Grammar With Spelling": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreib- und Grammatikprüfung"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreib- und Grammatikprüfung"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Comprobar gramática con la ortografía"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Controleer grammatica tegelijk met spelling"
-					}
-				}
-			}
-		},
-		"Check Spelling While Typing": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung während der Eingabe prüfen"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung während der Eingabe prüfen"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Comprobar ortografía mientras se escribe"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Controleer spelling tijdens typen"
-					}
-				}
-			}
-		},
-		"Correct Spelling Automatically": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung automatisch korrigieren"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung automatisch korrigieren"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Corregir ortografía automáticamente"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Corrigeer spelling automatisch"
-					}
-				}
-			}
-		},
-		"Jump to Selection": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Zur Auswahl springen"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Zur Auswahl springen"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Ir a la selección"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Ga naar selectie"
-					}
-				}
-			}
-		},
-		"Make Lowercase": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Kleinbuchstaben"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Kleinbuchstaben"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Pasar a minúsculas"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Maak kleine letters"
-					}
-				}
-			}
-		},
-		"Make Uppercase": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Großbuchstaben"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Grossbuchstaben"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Pasar a mayúsculas"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Maak hoofdletters"
-					}
-				}
-			}
-		},
-		"Show Spelling and Grammar": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung und Grammatik einblenden"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung und Grammatik einblenden"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Mostrar ortografía y gramática"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Toon spelling en grammatica"
-					}
-				}
-			}
-		},
-		"Speech": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sprachausgabe"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sprachausgabe"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Habla"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Spraak"
-					}
-				}
-			}
-		},
-		"Spelling and Grammar": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung und Grammatik"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Rechtschreibung und Grammatik"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Ortografía y gramática"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Spelling en grammatica"
-					}
-				}
-			}
-		},
-		"Start Speaking": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sprachausgabe starten"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sprachausgabe starten"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Iniciar locución"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Start spraak"
-					}
-				}
-			}
-		},
-		"Stop Speaking": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sprachausgabe stoppen"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sprachausgabe stoppen"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Detener locución"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Stop spraak"
-					}
-				}
-			}
-		},
-		"Text Replacement": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Textersetzung"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Textersetzung"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Sustitución de texto"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Tekstvervanging"
-					}
-				}
-			}
-		},
-		"Transformations": {
-			"localizations": {
-				"de": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Umwandlungen"
-					}
-				},
-				"de-CH": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Umwandlungen"
-					}
-				},
-				"es": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Transformaciones"
-					}
-				},
-				"nl": {
-					"stringUnit": {
-						"state": "translated",
-						"value": "Omzettingen"
-					}
-				}
-			}
-		},
     " Check available disk space and file permissions." : {
       "localizations" : {
         "de" : {
@@ -5398,6 +4978,34 @@
         }
       }
     },
+    "Capitalize" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wortanfänge großschreiben"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wortanfänge grossschreiben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poner en mayúscula la inicial de cada palabra"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginletters in hoofdletters"
+          }
+        }
+      }
+    },
     "Categories" : {
       "localizations" : {
         "de" : {
@@ -5653,6 +5261,90 @@
         }
       }
     },
+    "Check Document Now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument jetzt prüfen"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument jetzt prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar documento ahora"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer document nu"
+          }
+        }
+      }
+    },
+    "Check Grammar With Spelling" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreib- und Grammatikprüfung"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreib- und Grammatikprüfung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar gramática con la ortografía"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer grammatica tegelijk met spelling"
+          }
+        }
+      }
+    },
+    "Check Spelling While Typing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung während der Eingabe prüfen"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung während der Eingabe prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar ortografía mientras se escribe"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer spelling tijdens typen"
+          }
+        }
+      }
+    },
     "Check that the file is available and you have permission to read it." : {
       "localizations" : {
         "de" : {
@@ -5677,6 +5369,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Controleer of het bestand beschikbaar is en of je het mag lezen."
+          }
+        }
+      }
+    },
+    "Check that you’re signed in and iCloud Drive is on. ghostWriter will retry automatically." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe, ob du angemeldet bist und iCloud Drive aktiviert ist. ghostWriter versucht es automatisch erneut."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe, ob du angemeldet bist und iCloud Drive aktiviert ist. ghostWriter versucht es automatisch erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que hayas iniciado sesión y que iCloud Drive esté activado. ghostWriter volverá a intentarlo automáticamente."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer of je bent ingelogd en iCloud Drive is ingeschakeld. ghostWriter probeert het automatisch opnieuw."
           }
         }
       }
@@ -6265,6 +5985,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kies een gewoon Word-stijlbladbestand."
+          }
+        }
+      }
+    },
+    "Choose a smaller CSS file or reduce the size of embedded images." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine kleinere CSS-Datei oder verkleinere die eingebetteten Bilder."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine kleinere CSS-Datei oder verkleinere die eingebetteten Bilder."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un archivo CSS más pequeño o reduce el tamaño de las imágenes incrustadas."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een kleiner CSS-bestand of verklein de ingesloten afbeeldingen."
           }
         }
       }
@@ -7423,6 +7171,34 @@
         }
       }
     },
+    "Connecting to iCloud Drive…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung mit iCloud Drive wird hergestellt…"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung mit iCloud Drive wird hergestellt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando con iCloud Drive…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinding maken met iCloud Drive…"
+          }
+        }
+      }
+    },
     "Content Only" : {
       "localizations" : {
         "de" : {
@@ -7839,6 +7615,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copyrightdatum"
+          }
+        }
+      }
+    },
+    "Correct Spelling Automatically" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung automatisch korrigieren"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung automatisch korrigieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregir ortografía automáticamente"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigeer spelling automatisch"
           }
         }
       }
@@ -8600,6 +8404,7 @@
       }
     },
     "Could not open iCloud Drive. %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8819,6 +8624,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ kon niet worden gelezen. Kies een CSS-bestand in UTF-8."
+          }
+        }
+      }
+    },
+    "Could not read a CSS stylesheet. Import the original file again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein CSS-Stylesheet konnte nicht gelesen werden. Importiere die Originaldatei erneut."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein CSS-Stylesheet konnte nicht gelesen werden. Importiere die Originaldatei erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer una hoja de estilos CSS. Vuelve a importar el archivo original."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een CSS-stijlblad kon niet worden gelezen. Importeer het oorspronkelijke bestand opnieuw."
           }
         }
       }
@@ -9440,174 +9273,6 @@
         }
       }
     },
-		"CSS Stylesheets is already in use. Rename that folder in the Library." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "CSS Stylesheets wird bereits verwendet. Benenne den Ordner in der Mediathek um."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "CSS Stylesheets wird bereits verwendet. Benenne den Ordner in der Mediathek um."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "CSS Stylesheets ya está en uso. Cambia el nombre de esa carpeta en la biblioteca."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "CSS Stylesheets is al in gebruik. Wijzig de naam van die map in de bibliotheek."
-					}
-				}
-			}
-		},
-		"Could not read a CSS stylesheet. Import the original file again." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Ein CSS-Stylesheet konnte nicht gelesen werden. Importiere die Originaldatei erneut."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Ein CSS-Stylesheet konnte nicht gelesen werden. Importiere die Originaldatei erneut."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "No se ha podido leer una hoja de estilos CSS. Vuelve a importar el archivo original."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Een CSS-stijlblad kon niet worden gelezen. Importeer het oorspronkelijke bestand opnieuw."
-					}
-				}
-			}
-		},
-		"Choose a smaller CSS file or reduce the size of embedded images." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Wähle eine kleinere CSS-Datei oder verkleinere die eingebetteten Bilder."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Wähle eine kleinere CSS-Datei oder verkleinere die eingebetteten Bilder."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Elige un archivo CSS más pequeño o reduce el tamaño de las imágenes incrustadas."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Kies een kleiner CSS-bestand of verklein de ingesloten afbeeldingen."
-					}
-				}
-			}
-		},
-		"Remove “%@” from Styler?" : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "„%@“ aus Styler entfernen?"
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "«%@» aus Styler entfernen?"
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "¿Quieres quitar «%@» de Styler?"
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Wil je ‘%@’ uit Styler verwijderen?"
-					}
-				}
-			}
-		},
-		"Remove “%@” from Styler on all devices using this iCloud Library?" : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "„%@“ auf allen Geräten mit dieser iCloud-Mediathek aus Styler entfernen?"
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "«%@» auf allen Geräten mit dieser iCloud-Mediathek aus Styler entfernen?"
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "¿Quieres quitar «%@» de Styler en todos los dispositivos que usan esta biblioteca de iCloud?"
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Wil je ‘%@’ uit Styler verwijderen op alle apparaten die deze iCloud-bibliotheek gebruiken?"
-					}
-				}
-			}
-		},
-		"The original CSS file and the saved style both changed. Import the file again to use its changes." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Die ursprüngliche CSS-Datei und der gesicherte Stil wurden geändert. Importiere die Datei erneut, um ihre Änderungen zu übernehmen."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Die ursprüngliche CSS-Datei und der gesicherte Stil wurden geändert. Importiere die Datei erneut, um ihre Änderungen zu übernehmen."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Han cambiado tanto el archivo CSS original como el estilo guardado. Vuelve a importar el archivo para usar sus cambios."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Het oorspronkelijke CSS-bestand en de bewaarde stijl zijn allebei gewijzigd. Importeer het bestand opnieuw om de wijzigingen toe te passen."
-					}
-				}
-			}
-		},
     "CSS Stylesheets" : {
       "localizations" : {
         "de" : {
@@ -9632,6 +9297,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CSS-stijlbladen"
+          }
+        }
+      }
+    },
+    "CSS Stylesheets is already in use. Rename that folder in the Library." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS Stylesheets wird bereits verwendet. Benenne den Ordner in der Mediathek um."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS Stylesheets wird bereits verwendet. Benenne den Ordner in der Mediathek um."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS Stylesheets ya está en uso. Cambia el nombre de esa carpeta en la biblioteca."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS Stylesheets is al in gebruik. Wijzig de naam van die map in de bibliotheek."
           }
         }
       }
@@ -12055,34 +11748,6 @@
         }
       }
     },
-		"Enable Markdown Syntax Coloring" : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Markdown-Syntax farbig darstellen"
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Markdown-Syntax farbig darstellen"
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Colorear la sintaxis de Markdown"
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Markdown-syntaxis kleuren"
-					}
-				}
-			}
-		},
     "Enable iCloud Drive" : {
       "localizations" : {
         "de" : {
@@ -12107,6 +11772,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schakel iCloud Drive in"
+          }
+        }
+      }
+    },
+    "Enable Markdown Syntax Coloring" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown-Syntax farbig darstellen"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown-Syntax farbig darstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colorear la sintaxis de Markdown"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown-syntaxis kleuren"
           }
         }
       }
@@ -15110,174 +14803,6 @@
         }
       }
     },
-		"Connecting to iCloud Drive…" : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Verbindung mit iCloud Drive wird hergestellt…"
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Verbindung mit iCloud Drive wird hergestellt…"
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Conectando con iCloud Drive…"
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Verbinding maken met iCloud Drive…"
-					}
-				}
-			}
-		},
-		"Retrying iCloud Drive updates…" : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Aktualisierungen von iCloud Drive werden erneut abgerufen…"
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Aktualisierungen von iCloud Drive werden erneut abgerufen…"
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Reintentando obtener las actualizaciones de iCloud Drive…"
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Updates van iCloud Drive worden opnieuw opgehaald…"
-					}
-				}
-			}
-		},
-		"iCloud Drive is temporarily unavailable. Retrying…" : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive ist vorübergehend nicht verfügbar. Neuer Versuch…"
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive ist vorübergehend nicht verfügbar. Neuer Versuch…"
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive no está disponible temporalmente. Reintentando…"
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive is tijdelijk niet beschikbaar. Opnieuw proberen…"
-					}
-				}
-			}
-		},
-		"Check that you’re signed in and iCloud Drive is on. ghostWriter will retry automatically." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Prüfe, ob du angemeldet bist und iCloud Drive aktiviert ist. ghostWriter versucht es automatisch erneut."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Prüfe, ob du angemeldet bist und iCloud Drive aktiviert ist. ghostWriter versucht es automatisch erneut."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Comprueba que hayas iniciado sesión y que iCloud Drive esté activado. ghostWriter volverá a intentarlo automáticamente."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Controleer of je bent ingelogd en iCloud Drive is ingeschakeld. ghostWriter probeert het automatisch opnieuw."
-					}
-				}
-			}
-		},
-		"The iCloud account changed. Sign back in to the previous account or turn iCloud Drive off and on here to use the new account." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Der iCloud-Account wurde gewechselt. Melde dich wieder mit dem bisherigen Account an oder deaktiviere und aktiviere iCloud Drive hier, um den neuen Account zu verwenden."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Der iCloud-Account wurde gewechselt. Melde dich wieder mit dem bisherigen Account an oder deaktiviere und aktiviere iCloud Drive hier, um den neuen Account zu verwenden."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "La cuenta de iCloud ha cambiado. Vuelve a iniciar sesión con la cuenta anterior o desactiva y vuelve a activar iCloud Drive aquí para usar la nueva cuenta."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "De iCloud-account is gewijzigd. Log opnieuw in met de vorige account of zet iCloud Drive hier uit en weer aan om de nieuwe account te gebruiken."
-					}
-				}
-			}
-		},
-		"iCloud Drive is unavailable. Choose Save a Copy to save your edits on this Mac." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive ist nicht verfügbar. Wähle „Kopie sichern“, um deine Änderungen auf diesem Mac zu sichern."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive ist nicht verfügbar. Wähle «Kopie sichern», um deine Änderungen auf diesem Mac zu sichern."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive no está disponible. Elige Guardar una copia para guardar los cambios en este Mac."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "iCloud Drive is niet beschikbaar. Kies ‘Bewaar een kopie’ om je wijzigingen op deze Mac te bewaren."
-					}
-				}
-			}
-		},
     "iCloud Drive" : {
       "localizations" : {
         "de" : {
@@ -15306,7 +14831,36 @@
         }
       }
     },
+    "iCloud Drive is temporarily unavailable. Retrying…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive ist vorübergehend nicht verfügbar. Neuer Versuch…"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive ist vorübergehend nicht verfügbar. Neuer Versuch…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive no está disponible temporalmente. Reintentando…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive is tijdelijk niet beschikbaar. Opnieuw proberen…"
+          }
+        }
+      }
+    },
     "iCloud Drive is unavailable. Check your Apple Account and enable iCloud Drive in Library Settings." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15330,6 +14884,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud Drive is niet beschikbaar. Controleer je Apple Account en schakel iCloud Drive in de bibliotheekinstellingen in."
+          }
+        }
+      }
+    },
+    "iCloud Drive is unavailable. Choose Save a Copy to save your edits on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive ist nicht verfügbar. Wähle „Kopie sichern“, um deine Änderungen auf diesem Mac zu sichern."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive ist nicht verfügbar. Wähle «Kopie sichern», um deine Änderungen auf diesem Mac zu sichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive no está disponible. Elige Guardar una copia para guardar los cambios en este Mac."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive is niet beschikbaar. Kies ‘Bewaar een kopie’ om je wijzigingen op deze Mac te bewaren."
           }
         }
       }
@@ -17250,6 +16832,34 @@
         }
       }
     },
+    "Jump to Selection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Auswahl springen"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Auswahl springen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir a la selección"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga naar selectie"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "de" : {
@@ -18569,6 +18179,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De tekst heeft te weinig contrast. Kies kleuren met een contrast van minstens 4,5:1."
+          }
+        }
+      }
+    },
+    "Make Lowercase" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleinbuchstaben"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleinbuchstaben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasar a minúsculas"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak kleine letters"
+          }
+        }
+      }
+    },
+    "Make Uppercase" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Großbuchstaben"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grossbuchstaben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasar a mayúsculas"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak hoofdletters"
           }
         }
       }
@@ -22816,6 +22482,62 @@
         }
       }
     },
+    "Remove “%@” from Styler on all devices using this iCloud Library?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ auf allen Geräten mit dieser iCloud-Mediathek aus Styler entfernen?"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» auf allen Geräten mit dieser iCloud-Mediathek aus Styler entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quieres quitar «%@» de Styler en todos los dispositivos que usan esta biblioteca de iCloud?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wil je ‘%@’ uit Styler verwijderen op alle apparaten die deze iCloud-bibliotheek gebruiken?"
+          }
+        }
+      }
+    },
+    "Remove “%@” from Styler?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ aus Styler entfernen?"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» aus Styler entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quieres quitar «%@» de Styler?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wil je ‘%@’ uit Styler verwijderen?"
+          }
+        }
+      }
+    },
     "Remove “%@” from Styler? The original file will stay in Finder." : {
       "localizations" : {
         "de" : {
@@ -23457,6 +23179,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Probeer opnieuw"
+          }
+        }
+      }
+    },
+    "Retrying iCloud Drive updates…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisierungen von iCloud Drive werden erneut abgerufen…"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisierungen von iCloud Drive werden erneut abgerufen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentando obtener las actualizaciones de iCloud Drive…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates van iCloud Drive worden opnieuw opgehaald…"
           }
         }
       }
@@ -24953,6 +24703,34 @@
         }
       }
     },
+    "Show Spelling and Grammar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung und Grammatik einblenden"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung und Grammatik einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ortografía y gramática"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon spelling en grammatica"
+          }
+        }
+      }
+    },
     "Show Split View" : {
       "localizations" : {
         "de" : {
@@ -25937,6 +25715,62 @@
         }
       }
     },
+    "Speech" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habla"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spraak"
+          }
+        }
+      }
+    },
+    "Spelling and Grammar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung und Grammatik"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtschreibung und Grammatik"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ortografía y gramática"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelling en grammatica"
+          }
+        }
+      }
+    },
     "Split View" : {
       "localizations" : {
         "de" : {
@@ -26134,6 +25968,34 @@
         }
       }
     },
+    "Start Speaking" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe starten"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar locución"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start spraak"
+          }
+        }
+      }
+    },
     "Startling Scream" : {
       "localizations" : {
         "de" : {
@@ -26214,6 +26076,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Statusbalk, %@"
+          }
+        }
+      }
+    },
+    "Stop Speaking" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe stoppen"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener locución"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop spraak"
           }
         }
       }
@@ -27488,6 +27378,34 @@
         }
       }
     },
+    "Text Replacement" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textersetzung"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textersetzung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustitución de texto"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekstvervanging"
+          }
+        }
+      }
+    },
     "Text Size" : {
       "localizations" : {
         "de" : {
@@ -27825,6 +27743,7 @@
       }
     },
     "The iCloud account changed. Choose Save a Copy to save your edits on this Mac." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27848,6 +27767,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De iCloud-account is gewijzigd. Kies ‘Bewaar een kopie’ om je wijzigingen op deze Mac te bewaren."
+          }
+        }
+      }
+    },
+    "The iCloud account changed. Sign back in to the previous account or turn iCloud Drive off and on here to use the new account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der iCloud-Account wurde gewechselt. Melde dich wieder mit dem bisherigen Account an oder deaktiviere und aktiviere iCloud Drive hier, um den neuen Account zu verwenden."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der iCloud-Account wurde gewechselt. Melde dich wieder mit dem bisherigen Account an oder deaktiviere und aktiviere iCloud Drive hier, um den neuen Account zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cuenta de iCloud ha cambiado. Vuelve a iniciar sesión con la cuenta anterior o desactiva y vuelve a activar iCloud Drive aquí para usar la nueva cuenta."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De iCloud-account is gewijzigd. Log opnieuw in met de vorige account of zet iCloud Drive hier uit en weer aan om de nieuwe account te gebruiken."
           }
         }
       }
@@ -28072,6 +28019,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De bewerking is mislukt. Controleer de bestandsnamen en toegangsrechten."
+          }
+        }
+      }
+    },
+    "The original CSS file and the saved style both changed. Import the file again to use its changes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ursprüngliche CSS-Datei und der gesicherte Stil wurden geändert. Importiere die Datei erneut, um ihre Änderungen zu übernehmen."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ursprüngliche CSS-Datei und der gesicherte Stil wurden geändert. Importiere die Datei erneut, um ihre Änderungen zu übernehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han cambiado tanto el archivo CSS original como el estilo guardado. Vuelve a importar el archivo para usar sus cambios."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het oorspronkelijke CSS-bestand en de bewaarde stijl zijn allebei gewijzigd. Importeer het bestand opnieuw om de wijzigingen toe te passen."
           }
         }
       }
@@ -28328,34 +28303,6 @@
         }
       }
     },
-		"The title “%@” doesn’t fit on the slide. Shorten the title." : {
-			"localizations" : {
-				"de" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Der Titel „%@“ passt nicht auf die Folie. Kürze den Titel."
-					}
-				},
-				"de-CH" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "Der Titel «%@» passt nicht auf die Folie. Kürze den Titel."
-					}
-				},
-				"es" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "El título «%@» no cabe en la diapositiva. Acorta el título."
-					}
-				},
-				"nl" : {
-					"stringUnit" : {
-						"state" : "translated",
-						"value" : "De titel ‘%@’ past niet op de dia. Maak de titel korter."
-					}
-				}
-			}
-		},
     "The slide “%@” contains too much content. Add another level 2 heading." : {
       "localizations" : {
         "de" : {
@@ -28520,6 +28467,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De voelbare afbeelding %@ kon niet worden gelezen. Kies een geldig SVG-, PNG- of JPG-bestand."
+          }
+        }
+      }
+    },
+    "The title “%@” doesn’t fit on the slide. Shorten the title." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Titel „%@“ passt nicht auf die Folie. Kürze den Titel."
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Titel «%@» passt nicht auf die Folie. Kürze den Titel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título «%@» no cabe en la diapositiva. Acorta el título."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De titel ‘%@’ past niet op de dia. Maak de titel korter."
           }
         }
       }
@@ -29641,6 +29616,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Totaal aantal woorden"
+          }
+        }
+      }
+    },
+    "Transformations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umwandlungen"
+          }
+        },
+        "de-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umwandlungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformaciones"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omzettingen"
           }
         }
       }
