@@ -63,7 +63,6 @@ struct DocumentStorage {
 
 	nonisolated static func cloudRoot() throws -> URL {
 		let files = FileManager.default
-		guard files.ubiquityIdentityToken != nil else { throw DocumentAvailability.signedOut }
 		guard let container = files.url(forUbiquityContainerIdentifier: containerID) else {
 			throw DocumentAvailability.unavailable
 		}

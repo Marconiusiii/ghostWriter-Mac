@@ -14942,6 +14942,174 @@
         }
       }
     },
+		"Connecting to iCloud Drive…" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Verbindung mit iCloud Drive wird hergestellt…"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Verbindung mit iCloud Drive wird hergestellt…"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Conectando con iCloud Drive…"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Verbinding maken met iCloud Drive…"
+					}
+				}
+			}
+		},
+		"Retrying iCloud Drive updates…" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Aktualisierungen von iCloud Drive werden erneut abgerufen…"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Aktualisierungen von iCloud Drive werden erneut abgerufen…"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Reintentando obtener las actualizaciones de iCloud Drive…"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Updates van iCloud Drive worden opnieuw opgehaald…"
+					}
+				}
+			}
+		},
+		"iCloud Drive is temporarily unavailable. Retrying…" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive ist vorübergehend nicht verfügbar. Neuer Versuch…"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive ist vorübergehend nicht verfügbar. Neuer Versuch…"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive no está disponible temporalmente. Reintentando…"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive is tijdelijk niet beschikbaar. Opnieuw proberen…"
+					}
+				}
+			}
+		},
+		"Check that you’re signed in and iCloud Drive is on. ghostWriter will retry automatically." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Prüfe, ob du angemeldet bist und iCloud Drive aktiviert ist. ghostWriter versucht es automatisch erneut."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Prüfe, ob du angemeldet bist und iCloud Drive aktiviert ist. ghostWriter versucht es automatisch erneut."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Comprueba que hayas iniciado sesión y que iCloud Drive esté activado. ghostWriter volverá a intentarlo automáticamente."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Controleer of je bent ingelogd en iCloud Drive is ingeschakeld. ghostWriter probeert het automatisch opnieuw."
+					}
+				}
+			}
+		},
+		"The iCloud account changed. Sign back in to the previous account or turn iCloud Drive off and on here to use the new account." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Der iCloud-Account wurde gewechselt. Melde dich wieder mit dem bisherigen Account an oder deaktiviere und aktiviere iCloud Drive hier, um den neuen Account zu verwenden."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Der iCloud-Account wurde gewechselt. Melde dich wieder mit dem bisherigen Account an oder deaktiviere und aktiviere iCloud Drive hier, um den neuen Account zu verwenden."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "La cuenta de iCloud ha cambiado. Vuelve a iniciar sesión con la cuenta anterior o desactiva y vuelve a activar iCloud Drive aquí para usar la nueva cuenta."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "De iCloud-account is gewijzigd. Log opnieuw in met de vorige account of zet iCloud Drive hier uit en weer aan om de nieuwe account te gebruiken."
+					}
+				}
+			}
+		},
+		"iCloud Drive is unavailable. Choose Save a Copy to save your edits on this Mac." : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive ist nicht verfügbar. Wähle „Kopie sichern“, um deine Änderungen auf diesem Mac zu sichern."
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive ist nicht verfügbar. Wähle «Kopie sichern», um deine Änderungen auf diesem Mac zu sichern."
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive no está disponible. Elige Guardar una copia para guardar los cambios en este Mac."
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "iCloud Drive is niet beschikbaar. Kies ‘Bewaar een kopie’ om je wijzigingen op deze Mac te bewaren."
+					}
+				}
+			}
+		},
     "iCloud Drive" : {
       "localizations" : {
         "de" : {

@@ -26,14 +26,31 @@ enum EditorSheet: Identifiable {
 	@ObservationIgnored private var refresh: Task<Void, Never>?
 	@ObservationIgnored private var reportedExternalChange = false
 	var cloudDisconnected = false
+	@ObservationIgnored var canSaveLibraryFile: ((URL) -> Bool)?
 
 	func disconnectCloud() {
+		guard !cloudDisconnected else { return }
+		autosave.cancel()
 		localDetails = details
 		metadata = nil
 		positions = nil
 		cloudDisconnected = true
 		refresh?.cancel()
 	}
+
+	func resumeCloud(positions: EditorPositionStore, metadata: DocumentLibraryMetadataStore) {
+		guard cloudDisconnected, !closed else { return }
+		self.positions = positions
+		self.metadata = metadata
+		cloudDisconnected = false
+		if buffer.dirty {
+			// The normal coordinated save still checks the original bytes for a conflict.
+			autosave.schedule { [weak self] in self?.save() }
+		} else {
+			checkForExternalChanges()
+		}
+	}
+
 	// Keep a sheet on its originating window even when the sheet becomes key.
 	private(set) var sheetInRender = false
 	var sheet: EditorSheet? {
@@ -157,7 +174,7 @@ enum EditorSheet: Identifiable {
 
 	func changed() {
 		guard !closed else { return }
-		if libraryURL != nil { autosave.schedule { [weak self] in self?.save() } }
+		if libraryURL != nil && !cloudDisconnected { autosave.schedule { [weak self] in self?.save() } }
 		if buffer.dirty {
 			if libraryURL == nil { editedStateChanged?(true) }
 			render.scheduleUpdate(self)
@@ -178,8 +195,8 @@ enum EditorSheet: Identifiable {
 		if externalDocument?.fromProject == true && buffer.dirty {
 			guard access?.permitsSaving(url) == true else { return false }
 		}
-		if cloudDisconnected && buffer.dirty {
-			failure = String(localized: "The iCloud account changed. Choose Save a Copy to save your edits on this Mac.")
+		if buffer.dirty && (cloudDisconnected || (libraryURL != nil && canSaveLibraryFile?(url) == false)) {
+			failure = String(localized: "iCloud Drive is unavailable. Choose Save a Copy to save your edits on this Mac.")
 			return false
 		}
 		do {

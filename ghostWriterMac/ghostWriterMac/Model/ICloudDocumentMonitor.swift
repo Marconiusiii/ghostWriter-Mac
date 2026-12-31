@@ -9,10 +9,9 @@ import Foundation
 	var onChange: (([URL: Document], Bool) -> Void)?
 	var onStyleChange: (() -> Void)?
 	private var styles: [URL: String] = [:]
-	var onIdentityChange: (() -> Void)?
+	var onIdentityChange: (() async -> Void)?
 
-	func start(at root: URL) {
-		stop()
+	func start(at root: URL, startQuery: (NSMetadataQuery) -> Bool) -> Bool {
 		self.root = root
 		query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
 		query.predicate = NSPredicate(value: true)
@@ -23,7 +22,7 @@ import Foundation
 		}
 		NotificationCenter.default.addObserver(self, selector: #selector(accountChanged),
 												name: .NSUbiquityIdentityDidChange, object: nil)
-		if !query.start() { onIdentityChange?() }
+		return startQuery(query)
 	}
 
 	func stop() {
@@ -31,13 +30,14 @@ import Foundation
 		pending = nil
 		NotificationCenter.default.removeObserver(self)
 		if query.isStarted { query.stop() }
+		onIdentityChange = nil
 		root = nil
 		otherPaths = nil
 		styles = [:]
 	}
 
 	@objc nonisolated private func accountChanged() {
-		Task { @MainActor [weak self] in self?.onIdentityChange?() }
+		Task { @MainActor [weak self] in await self?.onIdentityChange?() }
 	}
 
 	@objc private func changed() {

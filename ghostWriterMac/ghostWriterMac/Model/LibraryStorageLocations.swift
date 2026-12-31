@@ -1,5 +1,14 @@
 import Foundation
 
+// Keep the opaque identity on the main actor. Resolving the container can block.
+@MainActor struct CloudLibraryAccess {
+	var identity: () -> (any NSObjectProtocol)? = { FileManager.default.ubiquityIdentityToken }
+	var resolve: () async throws -> URL = {
+		try await Task.detached { try DocumentStorage.cloudRoot() }.value
+	}
+	var startQuery: (NSMetadataQuery) -> Bool = { $0.start() }
+}
+
 extension DocumentStorage {
 	func contains(_ url: URL) -> Bool {
 		url.path == root.path || url.path.hasPrefix(root.path + "/")

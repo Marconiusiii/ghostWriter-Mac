@@ -29,6 +29,16 @@ enum LibrarySheet: Identifiable {
 	private(set) var cloudStorage: DocumentStorage?
 	private let defaults: UserDefaults
 	private let monitor = ICloudDocumentMonitor()
+	private let cloudAccess: CloudLibraryAccess
+	private(set) var cloudEnabled: Bool
+	@ObservationIgnored private var cloudIdentity: (any NSObjectProtocol)?
+	@ObservationIgnored private var connectedRoot: URL?
+	@ObservationIgnored private var retry: Task<Void, Never>?
+	@ObservationIgnored private var retrySeconds = 1
+	@ObservationIgnored private var cloudRevision = 0
+	@ObservationIgnored private var monitoring = false
+	@ObservationIgnored private var resumeLocation: (location: Location, selection: Set<URL>, search: String)?
+	@ObservationIgnored private var fallbackLocation: (location: Location, selection: Set<URL>, search: String)?
 	private var restored = false
 	private(set) var working = false
 	private(set) var disconnected = false
@@ -366,6 +376,11 @@ enum LibrarySheet: Identifiable {
 
 	// Keep the window's edited-state callback and refresh only the saved file.
 	private func observeLibrarySaves(_ session: EditorSession) {
+		session.canSaveLibraryFile = { [weak self] url in
+			guard let self, let cloud = cloudStorage, cloud.contains(url), let cloudIdentity else { return true }
+			guard let current = cloudAccess.identity() else { return false }
+			return cloudIdentity.isEqual(current)
+		}
 		let updateWindow = session.editedStateChanged
 		session.editedStateChanged = { [weak self, weak session] edited in
 			updateWindow?(edited)
@@ -394,7 +409,10 @@ enum LibrarySheet: Identifiable {
 
 	convenience init() { self.init(storage: .local, welcomeBundle: .main) }
 
-	init(storage: DocumentStorage, defaults: UserDefaults = .standard, welcomeBundle: Bundle? = nil) {
+	init(storage: DocumentStorage, defaults: UserDefaults = .standard, welcomeBundle: Bundle? = nil,
+		cloudAccess: CloudLibraryAccess? = nil) {
+		self.cloudAccess = cloudAccess ?? CloudLibraryAccess()
+		cloudEnabled = defaults.bool(forKey: "useICloudLibrary")
 		presentationStyles = PresentationStyleStore(defaults: defaults)
 		editorSessions = EditorSessionManager(defaults: defaults)
 		local = storage
@@ -437,7 +455,8 @@ enum LibrarySheet: Identifiable {
 				// Discard the partial scan and rebuild from the local Library only.
 				guard !connecting, location.root == cloudStorage?.root,
 					!FileManager.default.fileExists(atPath: location.root.path) else { throw error }
-				cloudUnavailable()
+				if cloudIdentity != nil { cloudUnavailable() }
+				else { detachCloud() }
 				return
 			}
 		}
@@ -989,39 +1008,131 @@ extension DocumentStore {
 	func restorePreferredLibrary() async {
 		guard !restored else { return }
 		restored = true
-		guard defaults.bool(forKey: "useICloudLibrary") else {
+		guard cloudEnabled else {
 			await presentationStyles.connect(to: root)
 			return
 		}
-		await enableCloud(startup: true)
-		if cloudStorage == nil {
-			await presentationStyles.connect(to: local.root)
-			failure = storageStatus
-		}
+		fallbackLocation = (location, selection, search)
+		await enableCloud()
+		if cloudStorage == nil { await presentationStyles.connect(to: local.root) }
 	}
 
-	func enableCloud(startup: Bool = false) async {
+	func enableCloud() async {
 		guard !working, cloudStorage == nil else { return }
-		working = true
-		defer { working = false }
 		guard !sessions.contains(where: { $0.cloudDisconnected }) else {
 			storageStatus = String(localized: "Close the disconnected iCloud documents before reconnecting. Use Save a Copy for unsaved edits.")
 			return
 		}
-		do {
-			let url = try await Task.detached { try DocumentStorage.cloudRoot() }.value
-			try await connectCloud(DocumentStorage(root: url, cloud: true), startup: startup)
-			if cloudStorage != nil { startMonitor() }
-		} catch {
-			storageStatus = String(localized: "Could not open iCloud Drive. \(error.localizedDescription)")
+		if !cloudEnabled {
+			defaults.set(false, forKey: "defaultCloudDocuments")
+			defaults.set(true, forKey: "useICloudLibrary")
+			cloudEnabled = true
+		}
+		await verifyCloudConnection()
+	}
+
+	private func scheduleCloudCheck() {
+		guard cloudEnabled, retry == nil else { return }
+		let delay = retrySeconds
+		retrySeconds = min(60, delay * 2)
+		retry = Task { [weak self] in
+			do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+			guard !Task.isCancelled, let self else { return }
+			retry = nil
+			await verifyCloudConnection()
 		}
 	}
 
+	private func invalidateCloudCheck() {
+		cloudRevision &+= 1
+		retry?.cancel()
+		retry = nil
+	}
+
+	// A notification can mean a sync setting changed, even for the same account.
+	// Never reattach an existing editor using only the path of the container.
+	func verifyCloudConnection() async {
+		guard cloudEnabled else { return }
+		invalidateCloudCheck()
+		guard let token = cloudAccess.identity() else {
+			cloudUnavailable(signedOut: true)
+			return
+		}
+		if let cloudIdentity, !cloudIdentity.isEqual(token) {
+			cloudUnavailable(changedAccount: true)
+			return
+		}
+		guard !working else { scheduleCloudCheck(); return }
+		cloudIdentity = token
+		let revision = cloudRevision
+		if cloudStorage == nil { storageStatus = String(localized: "Connecting to iCloud Drive…") }
+		do {
+			let url = try await cloudAccess.resolve()
+			guard revision == cloudRevision, cloudEnabled else { return }
+			guard validateCloudAccount() else { return }
+			let cloud = DocumentStorage(root: url, cloud: true)
+			if let connectedRoot {
+				guard connectedRoot == cloud.root else {
+					cloudUnavailable()
+					return
+				}
+				// Never recreate a temporarily missing Library as an empty one.
+				guard try cloud.root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+					else { throw DocumentAvailability.unavailable }
+			}
+			guard !working else { scheduleCloudCheck(); return }
+			if cloudStorage == nil {
+				let returning = connectedRoot != nil
+				connectedRoot = cloud.root
+				do {
+					let startup = !returning && fallbackLocationUnchanged
+					try await connectCloud(cloud, startup: startup, resuming: returning)
+				} catch {
+					if !returning { connectedRoot = nil }
+					throw error
+				}
+				guard revision == cloudRevision, cloudEnabled, cloudStorage?.root == cloud.root else { return }
+				guard validateCloudAccount() else { return }
+			}
+			if !monitoring { startMonitor() }
+			if monitoring {
+				retrySeconds = 1
+				storageStatus = nil
+			} else {
+				storageStatus = String(localized: "Retrying iCloud Drive updates…")
+				scheduleCloudCheck()
+			}
+		} catch {
+			guard revision == cloudRevision, cloudEnabled else { return }
+			// A failed lookup alone does not invalidate an accessible, verified Library.
+			guard validateCloudAccount() else { return }
+			if let active = cloudStorage,
+				(try? active.root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+				if !monitoring { startMonitor() }
+				storageStatus = String(localized: "Retrying iCloud Drive updates…")
+				scheduleCloudCheck()
+			} else {
+				cloudUnavailable()
+			}
+		}
+	}
+
+	private var fallbackLocationUnchanged: Bool {
+		guard let fallbackLocation else { return false }
+		return location == fallbackLocation.location && selection == fallbackLocation.selection &&
+			search == fallbackLocation.search
+	}
+
 	func connectCloud(_ cloud: DocumentStorage, startup: Bool = false) async throws {
+		try await connectCloud(cloud, startup: startup, resuming: false)
+	}
+
+	private func connectCloud(_ cloud: DocumentStorage, startup: Bool, resuming: Bool) async throws {
 		guard cloudStorage == nil, cloud.cloud, !local.contains(cloud.root), !cloud.contains(local.root) else {
 			throw LibraryError.invalidLocation
 		}
-		guard !sessions.contains(where: { $0.cloudDisconnected }) else { throw DocumentAvailability.busy }
+		guard !sessions.contains(where: { $0.cloudDisconnected && (!resuming || $0.libraryURL.map(cloud.contains) != true) })
+			else { throw DocumentAvailability.busy }
 		try cloud.prepare()
 		cloudStorage = cloud
 		do { try reload(connecting: true) }
@@ -1036,6 +1147,7 @@ extension DocumentStore {
 		let preferred = defaults.object(forKey: "defaultCloudDocuments") as? Bool
 			?? defaults.bool(forKey: "useICloudLibrary")
 		defaults.set(true, forKey: "useICloudLibrary")
+		cloudEnabled = true
 		defaults.set(preferred, forKey: "defaultCloudDocuments")
 		if preferred {
 			storage = cloud
@@ -1046,6 +1158,18 @@ extension DocumentStore {
 				}
 			}
 		}
+		if resuming {
+			for editor in cloudSessions where editor.cloudDisconnected {
+				editor.resumeCloud(positions: positions, metadata: metadata)
+			}
+			if let resumeLocation, fallbackLocationUnchanged {
+				navigate(resumeLocation.location)
+				search = resumeLocation.search
+				setSelection(resumeLocation.selection)
+			}
+			resumeLocation = nil
+		}
+		fallbackLocation = nil
 		if startup || preferred { await presentationStyles.connect(to: root) }
 	}
 
@@ -1072,7 +1196,11 @@ extension DocumentStore {
 	}
 
 	func disableCloud() async {
-		guard !working, cloudStorage != nil else { return }
+		guard !working, cloudEnabled else { return }
+		if cloudStorage == nil {
+			clearCloudPreference()
+			return
+		}
 		working = true
 		defer { working = false }
 		do {
@@ -1086,27 +1214,54 @@ extension DocumentStore {
 				finish(session)
 				dismissEditor?(session)
 			}
-			defaults.set(false, forKey: "useICloudLibrary")
-			defaults.set(false, forKey: "defaultCloudDocuments")
-			storageStatus = nil
+			clearCloudPreference()
 			detachCloud()
 		} catch is CancellationError { return }
 		catch { storageStatus = error.localizedDescription }
 	}
 
-	private func cloudUnavailable() {
-		detachCloud()
-		failure = String(localized: "iCloud Drive is unavailable. Check your Apple Account and enable iCloud Drive in Library Settings.")
+	private func clearCloudPreference() {
+		invalidateCloudCheck()
+		cloudEnabled = false
+		defaults.set(false, forKey: "useICloudLibrary")
+		defaults.set(false, forKey: "defaultCloudDocuments")
+		cloudIdentity = nil
+		connectedRoot = nil
+		resumeLocation = nil
+		fallbackLocation = nil
+		retrySeconds = 1
+		storageStatus = nil
+	}
+
+	private func cloudUnavailable(signedOut: Bool = false, changedAccount: Bool = false) {
+		invalidateCloudCheck()
+		if cloudStorage != nil {
+			resumeLocation = (location, selection, search)
+			detachCloud()
+			fallbackLocation = (location, selection, search)
+		}
+		if changedAccount {
+			storageStatus = String(localized: "The iCloud account changed. Sign back in to the previous account or turn iCloud Drive off and on here to use the new account.")
+		} else if signedOut {
+			storageStatus = String(localized: "Check that you’re signed in and iCloud Drive is on. ghostWriter will retry automatically.")
+		} else {
+			storageStatus = String(localized: "iCloud Drive is temporarily unavailable. Retrying…")
+		}
+		scheduleCloudCheck()
 	}
 
 	func detachCloud() {
 		guard let cloudStorage else { return }
 		monitor.stop()
+		monitoring = false
 		for session in cloudSessions { session.disconnectCloud() }
 		if storage.cloud {
 			storage = local
 			presentationStyles.disconnect()
-			Task { await presentationStyles.connect(to: root) }
+			Task { [weak self] in
+				guard let self, !storage.cloud else { return }
+				await presentationStyles.connect(to: local.root)
+			}
 		}
 		self.cloudStorage = nil
 		cloudDetails = [:]
@@ -1226,20 +1381,37 @@ extension DocumentStore {
 		}
 	}
 
+	private func validateCloudAccount() -> Bool {
+		guard let cloudIdentity else { return false }
+		guard let current = cloudAccess.identity() else {
+			cloudUnavailable(signedOut: true)
+			return false
+		}
+		guard cloudIdentity.isEqual(current) else {
+			cloudUnavailable(changedAccount: true)
+			return false
+		}
+		return true
+	}
+
 	private func startMonitor() {
 		guard let cloudStorage else { return }
+		monitor.stop()
 		monitor.onStyleChange = { [weak self] in
-			guard self?.storage.cloud == true else { return }
-			Task { await self?.presentationStyles.refresh() }
+			Task { [weak self] in
+				guard let self, storage.cloud, storage.root == cloudStorage.root, validateCloudAccount() else { return }
+				await presentationStyles.refresh()
+			}
 		}
 		monitor.onChange = { [weak self] items, structureChanged in
 			guard let self, self.cloudStorage?.root == cloudStorage.root else { return }
+			guard validateCloudAccount() else { return }
 			perform { try self.applyCloudSnapshot(items, structureChanged: structureChanged) }
 		}
 		monitor.onIdentityChange = { [weak self] in
 			guard let self, self.cloudStorage?.root == cloudStorage.root else { return }
-			cloudUnavailable()
+			await verifyCloudConnection()
 		}
-		monitor.start(at: cloudStorage.root)
+		monitoring = monitor.start(at: cloudStorage.root, startQuery: cloudAccess.startQuery)
 	}
 }

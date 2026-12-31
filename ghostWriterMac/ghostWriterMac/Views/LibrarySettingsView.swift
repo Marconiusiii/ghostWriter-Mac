@@ -8,7 +8,7 @@ struct LibrarySettingsView: View {
 	var body: some View {
 		VStack(alignment: .leading, spacing: GhostSpace.section) {
 			Toggle("Enable iCloud Drive", isOn: Binding(
-				get: { store.cloudStorage != nil },
+				get: { store.cloudEnabled },
 				set: { enabled in
 					if enabled { Task { await store.enableCloud() } }
 					else if store.cloudSessions.isEmpty { Task { await store.disableCloud() } }

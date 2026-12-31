@@ -68,7 +68,127 @@ enum LibraryStorageLocationsChecks {
 		print("Manual movement in both views across local and cloud roots, sidebar folders, nested folders and relaunch passed")
 	}
 
+	@MainActor private final class Access {
+		var account: NSString? = "first"
+		var url: URL
+		var resolveFails = false
+		var starts = 0
+		var changeDuringLookup = false
+		init(_ url: URL) { self.url = url }
+
+		var provider: CloudLibraryAccess {
+			CloudLibraryAccess(identity: { self.account }, resolve: {
+				if self.resolveFails { throw DocumentAvailability.unavailable }
+				if self.changeDuringLookup { self.account = "other" }
+				return self.url
+			}, startQuery: { _ in
+				self.starts += 1
+				return self.starts > 1
+			})
+		}
+	}
+
+	@MainActor private static func checkRecovery(root: URL) async throws {
+		let suite = UUID().uuidString
+		let defaults = UserDefaults(suiteName: suite)!
+		defer { defaults.removePersistentDomain(forName: suite) }
+		let local = DocumentStorage(root: root.appendingPathComponent("Local", isDirectory: true))
+		let cloud = DocumentStorage(root: root.appendingPathComponent("Cloud", isDirectory: true), cloud: true)
+		try cloud.prepare()
+		let folder = try cloud.create("Book", in: cloud.root, folder: true)
+		let file = try cloud.create("Chapter", in: folder, folder: false)
+		try Data("Original".utf8).write(to: file)
+		let style = PresentationStyleFile(name: "Report", style: PresentationStyle())
+		try PresentationStyleStorage(root: cloud.root).write(style)
+		let access = Access(cloud.root)
+		defaults.set(true, forKey: "useICloudLibrary")
+		defaults.set(true, forKey: "defaultCloudDocuments")
+		let store = DocumentStore(storage: local, defaults: defaults, cloudAccess: access.provider)
+		access.account = nil
+		await store.restorePreferredLibrary()
+		try verify(store.cloudEnabled && store.cloudStorage == nil && store.storageStatus != nil)
+		access.account = "first"
+		await store.verifyCloudConnection()
+		try verify(store.directory == cloud.root)
+		try verify(store.cloudEnabled && store.cloudStorage != nil && store.storageStatus != nil && access.starts == 1)
+		store.navigate(.folder(folder))
+		store.select(file)
+		guard let editor = store.open(file) else { throw CheckFailure() }
+		editor.buffer.selection = NSRange(location: 4, length: 0)
+		// Exercise the scheduled retry, including the case where the first query failed to start.
+		for _ in 0..<60 where access.starts < 2 { try await Task.sleep(for: .milliseconds(50)) }
+		try verify(access.starts == 2 && store.storageStatus == nil && store.session(for: file) === editor)
+		access.resolveFails = true
+		await store.verifyCloudConnection()
+		try verify(!editor.cloudDisconnected && store.directory == folder && store.selected == file)
+		access.resolveFails = false
+		await store.verifyCloudConnection()
+		try verify(access.starts == 2 && store.storageStatus == nil)
+
+		editor.buffer.text = "Pending"
+		editor.buffer.dirty = true
+		editor.changed()
+		access.account = "other"
+		try verify(!editor.save() && editor.buffer.dirty)
+		access.account = nil
+		await store.verifyCloudConnection()
+		try verify(store.cloudEnabled && defaults.bool(forKey: "useICloudLibrary") && store.cloudStorage == nil)
+		try verify(defaults.bool(forKey: "defaultCloudDocuments") && editor.cloudDisconnected && !editor.closed)
+		access.account = "other"
+		await store.verifyCloudConnection()
+		try verify(store.cloudStorage == nil && editor.cloudDisconnected && editor.buffer.dirty)
+		try verify(try String(contentsOf: file, encoding: .utf8) == "Original")
+		access.account = "first"
+		access.url = root.appendingPathComponent("Other", isDirectory: true)
+		await store.verifyCloudConnection()
+		try verify(store.cloudStorage == nil && !FileManager.default.fileExists(atPath: access.url.path))
+		access.url = cloud.root
+		await store.verifyCloudConnection()
+		try verify(store.storage.cloud && store.directory == folder && store.selected == file)
+		try verify(store.session(for: file) === editor && !editor.cloudDisconnected && editor.buffer.position == 4)
+		try verify(store.presentationStyles.root == cloud.root && store.presentationStyles.custom == [style])
+		for _ in 0..<60 where editor.buffer.dirty { try await Task.sleep(for: .milliseconds(50)) }
+		try verify(!editor.buffer.dirty && editor.buffer.position == 4)
+		try verify(try String(contentsOf: file, encoding: .utf8) == "Pending")
+
+		let offline = root.appendingPathComponent("Offline", isDirectory: true)
+		try FileManager.default.moveItem(at: cloud.root, to: offline)
+		try store.reload()
+		await store.verifyCloudConnection()
+		try verify(editor.cloudDisconnected && store.cloudEnabled && store.cloudStorage == nil)
+		try verify(!FileManager.default.fileExists(atPath: cloud.root.path))
+		try FileManager.default.moveItem(at: offline, to: cloud.root)
+		try Data("Remote revision".utf8).write(to: file)
+		editor.buffer.text = "My edits"
+		editor.buffer.dirty = true
+		await store.verifyCloudConnection()
+		try verify(!editor.save() && editor.buffer.dirty && editor.buffer.currentText == "My edits")
+		try verify(try String(contentsOf: file, encoding: .utf8) == "Remote revision")
+		access.account = nil
+		await store.verifyCloudConnection()
+		await store.disableCloud()
+		access.account = "first"
+		await store.verifyCloudConnection()
+		try verify(!store.cloudEnabled && !defaults.bool(forKey: "useICloudLibrary") && store.cloudStorage == nil)
+		try verify(editor.cloudDisconnected && !editor.closed && editor.buffer.dirty)
+		store.saveCopy(editor)
+		try verify(editor.closed && store.documents.count == 1)
+		try verify(try String(contentsOf: store.documents[0], encoding: .utf8) == "My edits")
+
+		access.changeDuringLookup = true
+		await store.enableCloud()
+		try verify(store.cloudStorage == nil && store.cloudEnabled)
+		access.changeDuringLookup = false
+		access.account = "first"
+		await store.verifyCloudConnection()
+		try verify(store.cloudStorage != nil && !store.storage.cloud)
+		await store.disableCloud()
+		try verify(!store.cloudEnabled && store.cloudStorage == nil)
+		print("Cloud monitoring retry, account and folder checks, recovery, conflicts, styles and explicit disabling passed")
+	}
+
 	@MainActor static func run(root: URL) async throws {
+		try await checkRecovery(root: root.appendingPathComponent("Recovery", isDirectory: true))
 		try await checkOrders(root: root.appendingPathComponent("Sorting"))
 		let suite = UUID().uuidString
 		let defaults = UserDefaults(suiteName: suite)!
