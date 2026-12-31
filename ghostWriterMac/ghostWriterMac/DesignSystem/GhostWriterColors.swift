@@ -16,6 +16,15 @@ enum GhostPalette {
 	static let ink = NSColor(resource: .ghostText)
 	static let insertion = NSColor(resource: .ghostAccent)
 
+	static let syntax: [MarkdownSyntax.Role: NSColor] = [
+		.heading: NSColor(resource: .syntaxHeading),
+		.emphasis: NSColor(resource: .syntaxEmphasis),
+		.link: NSColor(resource: .syntaxLink),
+		.code: NSColor(resource: .syntaxCode),
+		.quote: NSColor(resource: .syntaxQuote),
+		.structure: NSColor(resource: .syntaxStructure),
+	]
+
 	static let writing = EditorTheme(text: ink, background: editor, insertion: insertion)
 	static let parchment = EditorTheme(
 		text: NSColor(resource: .parchmentText),

@@ -49,6 +49,11 @@ enum ThemeContrastChecks {
 					try check(theme + "Text", theme + "Background", 4.5)
 					try check(theme + "Insertion", theme + "Background", 3)
 				}
+				for name in ["Heading", "Emphasis", "Link", "Code", "Quote", "Structure"] {
+					for theme in ["Editor", "Parchment", "Forest", "Midnight", "HighContrast"] {
+						try check("Syntax" + name, theme + "Background", theme == "HighContrast" ? 7 : 4.5)
+					}
+				}
 				let surfaces = ["PageBackground", "PanelBackground", "EditorBackground"]
 				for surface in surfaces + ["AccentSoft", "CodeBackground"] {
 					for color in ["GhostText", "GhostMuted", "GhostLink", "GhostAccent"] {
@@ -76,9 +81,16 @@ enum ThemeContrastChecks {
 		let white = WritingColor(.white)
 		try verify(abs(black.contrast(with: white) - 21) < 0.001)
 		try verify(white.contrast(with: white) == 1)
+		try verify(!white.supportsSyntaxColor(white, theme: .custom))
+		try verify(black.supportsSyntaxColor(white, theme: .custom))
+		let gray = WritingColor(NSColor(srgbRed: 0.45, green: 0.45, blue: 0.45, alpha: 1))
+		try verify(white.supportsSyntaxColor(gray, theme: .custom))
+		try verify(!white.supportsSyntaxColor(gray, theme: .highContrast))
 		settings.zoom = 150
 		settings.renderZoom = 200
 		var preferences = EditorAppearance()
+		try verify(!preferences.syntaxColoring)
+		preferences.syntaxColoring = true
 		preferences.font = .custom
 		preferences.customFontName = "Menlo-Bold"
 		preferences.pointSize = 16.5

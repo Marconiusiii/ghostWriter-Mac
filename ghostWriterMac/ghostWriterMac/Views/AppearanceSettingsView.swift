@@ -17,6 +17,7 @@ struct AppearanceSettingsView: View {
 				Text("Editor Colors").ghostHeading()
 				EditorPalettePicker(dark: false, palette: $settings.editorAppearance.light)
 				EditorPalettePicker(dark: true, palette: $settings.editorAppearance.dark)
+				Toggle("Enable Markdown Syntax Coloring", isOn: $settings.editorAppearance.syntaxColoring)
 			}
 			VStack(alignment: .leading, spacing: GhostSpace.row) {
 				Text("Editor Font").ghostHeading()

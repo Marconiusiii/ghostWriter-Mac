@@ -35,6 +35,13 @@ struct EditorAppearance: Codable, Equatable {
 		var custom: WritingColors?
 	}
 
+	// Older preference records have no syntax coloring key.
+	private var useSyntaxColors: Bool?
+	var syntaxColoring: Bool {
+		get { useSyntaxColors ?? false }
+		set { useSyntaxColors = newValue ? true : nil }
+	}
+
 	var light = Palette()
 	var dark = Palette()
 	var font: WritingFont = .monospaced
@@ -74,6 +81,10 @@ struct WritingColor: Codable, Equatable {
 			value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
 		}
 		return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+	}
+
+	func supportsSyntaxColor(_ ink: Self, theme: WritingTheme) -> Bool {
+		contrast(with: ink) >= (theme == .highContrast ? 7 : 4.5)
 	}
 
 	func contrast(with other: Self) -> Double {

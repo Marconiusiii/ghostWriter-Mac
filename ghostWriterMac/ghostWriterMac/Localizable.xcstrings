@@ -11887,6 +11887,34 @@
         }
       }
     },
+		"Enable Markdown Syntax Coloring" : {
+			"localizations" : {
+				"de" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Markdown-Syntax farbig darstellen"
+					}
+				},
+				"de-CH" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Markdown-Syntax farbig darstellen"
+					}
+				},
+				"es" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Colorear la sintaxis de Markdown"
+					}
+				},
+				"nl" : {
+					"stringUnit" : {
+						"state" : "translated",
+						"value" : "Markdown-syntaxis kleuren"
+					}
+				}
+			}
+		},
     "Enable iCloud Drive" : {
       "localizations" : {
         "de" : {

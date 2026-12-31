@@ -41,6 +41,12 @@ Store custom colors as opaque sRGB values separately for light and dark. Use the
 
 Apply the editor font at its base point size multiplied by editor zoom. Default to the system monospaced font at the preferred body size. The shared Fonts panel selects an installed face and base size for the Custom choice. Fall back to system monospaced if the face is unavailable. Keep font changes local to the editor and defer them during marked text composition. Restore Editor Appearance Defaults resets both palettes and the font while preserving app appearance and zoom.
 
+### Markdown syntax coloring
+
+Keep Enable Markdown Syntax Coloring off by default. Use the six Syntax color assets for headings, emphasis, links and images, code, quotations and structural markers. Resolve each color against the current editor background. Require 4.5:1 for normal themes and 7:1 for High Contrast. Omit an override that fails contrast so the writer’s own text color remains visible.
+
+Apply foreground colors through the TextKit 2 rendering layer. Preserve literal syntax, native selection and spelling feedback. Keep the source, clipboard, exports, cursor, undo history and accessibility structure independent of coloring. Reuse line analysis and update fence boundaries on character edits.
+
 ## Components
 
 - Use GhostType, GhostSpace and GhostSize for typography, spacing and dimensions.

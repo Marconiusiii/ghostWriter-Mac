@@ -49,6 +49,7 @@ struct MarkdownTextView: NSViewRepresentable {
 	let zoom: Int
 	let appearance: EditorAppearance
 	@Environment(\.colorScheme) private var scheme
+	@Environment(\.colorSchemeContrast) private var contrast
 
 	func makeCoordinator() -> Coordinator { Coordinator(session: session) }
 
@@ -70,7 +71,7 @@ struct MarkdownTextView: NSViewRepresentable {
 		MarkdownEditingOptions.shared.apply(to: text)
 		text.textContainerInset = GhostSize.inset
 		text.string = buffer.text
-		style.apply(to: text, in: scroll)
+		style.apply(to: text, in: scroll, coloring: context.coordinator.coloring)
 		text.setSelectedRange(buffer.selection)
 		text.scrollRangeToVisible(buffer.selection)
 		buffer.readText = { [weak text] in text?.string }
@@ -81,6 +82,7 @@ struct MarkdownTextView: NSViewRepresentable {
 
 	static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
 		guard let text = scroll.documentView as? NSTextView else { return }
+		if let layout = text.textLayoutManager { coordinator.coloring.apply([:], to: layout) }
 		coordinator.session.headings.detach()
 		text.delegate = nil
 		if !coordinator.session.closed {
@@ -97,34 +99,42 @@ struct MarkdownTextView: NSViewRepresentable {
 			context.coordinator.pendingStyle = style
 		} else {
 			context.coordinator.pendingStyle = nil
-			style.apply(to: text, in: scroll)
+			style.apply(to: text, in: scroll, coloring: context.coordinator.coloring)
 		}
 	}
 
 	private var style: WritingStyle {
-		WritingStyle(font: GhostType.editor(zoom: zoom, appearance: appearance),
-					colors: EditorTheme.resolve(scheme == .dark ? appearance.dark : appearance.light))
+		let palette = scheme == .dark ? appearance.dark : appearance.light
+		let theme = EditorTheme.resolve(palette)
+		let syntax = appearance.syntaxColoring ? theme.syntaxColors(for: palette.theme,
+			dark: scheme == .dark, increasedContrast: contrast == .increased) : [:]
+		return WritingStyle(font: GhostType.editor(zoom: zoom, appearance: appearance), colors: theme, syntax: syntax)
 	}
 
 	struct WritingStyle {
 		let font: NSFont
 		let colors: EditorTheme
+		let syntax: [MarkdownSyntax.Role: NSColor]
 
-		func apply(to text: NSTextView, in scroll: NSScrollView) {
+		func apply(to text: NSTextView, in scroll: NSScrollView, coloring: MarkdownSyntaxColoring) {
 			if text.font != font { text.font = font }
 			if text.textColor != colors.text { text.textColor = colors.text }
 			if text.backgroundColor != colors.background { text.backgroundColor = colors.background }
 			if text.insertionPointColor != colors.insertion { text.insertionPointColor = colors.insertion }
 			if scroll.backgroundColor != colors.background { scroll.backgroundColor = colors.background }
+			if let layout = text.textLayoutManager { coloring.apply(syntax, to: layout) }
 		}
 	}
 
 	final class Coordinator: NSObject, NSTextViewDelegate {
+		let coloring = MarkdownSyntaxColoring()
 		var pendingStyle: WritingStyle?
 		private func finishComposition(in text: NSTextView) {
-			guard let pendingStyle, !text.hasMarkedText(), let scroll = text.enclosingScrollView else { return }
+			guard !text.hasMarkedText() else { return }
+			if let layout = text.textLayoutManager { coloring.finishEditing(in: layout) }
+			guard let pendingStyle, let scroll = text.enclosingScrollView else { return }
 			self.pendingStyle = nil
-			pendingStyle.apply(to: text, in: scroll)
+			pendingStyle.apply(to: text, in: scroll, coloring: coloring)
 		}
 
 		let session: EditorSession
